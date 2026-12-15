@@ -92,3 +92,11 @@ Sustituir SERIAL por el identificador del teléfono. Si falla la firma, deteners
 Prueba automatizada en ChromaTest, de 0.2 (2) a 0.3 (3). Coincidieron los cinco SHA-256 del archivo de proyectos y los cuatro archivos de imágenes. Se reabrió el último de seis proyectos. Al seleccionar un SVG con máscara, Transformar quedaba fuera de pantalla. Se movió junto a Listo y se quitó Añadir, que también cerraba la selección. Al arrastrar el nuevo control de esquina, el ancho pasó de 0,77 a 0,571 del lienzo y el ángulo a −34,69°. Deshacer recuperó en un paso la geometría inicial.
 
 Pendiente de validar con personas en pantalla táctil el giro con dos dedos, la facilidad para descubrir el control y la distinción entre zoom de vista y recorte. Próxima prueba propuesta con una sola fila contextual y acciones secundarias en Más. Medir pasos, errores y necesidad de ayuda para recortar, superponer y cambiar de página.
+
+## 0.4 · Free Studio y copias portátiles
+
+En Proyectos, elegir Respaldar proyecto actual y guardar el ZIP en una ubicación privada. Incluye la composición editable y los recursos locales del álbum, incluso fotos sin usar. Las muestras integradas se identifican por número. El archivo no está cifrado. Repetir por proyecto. Para recuperar, usar Proyectos → Restaurar como copia y seleccionar el ZIP intacto. Se asigna un identificador nuevo. La copia no incluye el historial de deshacer. Límites de lectura de la versión 1 del formato de proyecto en ZIP: 24 recursos, 1 GiB de recursos, 4 MiB de manifiesto y 2048 capas. El archivo TAR técnico obtenido con run-as es independiente y no se abre desde este selector.
+
+Prueba en ChromaTest con SVG enmascarado. Guardar a través del selector de Android y abrir como copia conservó los atributos del proyecto y generó rutas independientes. Se repitió la restauración en la compilación final. Se comprobaron doble toque para encuadrar, pulsación larga para Más, arrastre a Eliminar, deshacer y navegación de página 2 a 1 sobre un área vacía. Falta validar con dedos reales la ergonomía del giro y pellizco simultáneos.
+
+La actualización por USB del Samsung de 0.2 a 0.4 conservó los tres proyectos. Se compararon 20 sumas SHA-256, incluido el archivo de preferencias, contra la copia privada del Mac y después de instalar, antes de abrir. Arranque confirmado. Las copias personales quedan fuera de Git.

@@ -19,6 +19,7 @@ import androidx.compose.foundation.gestures.*
 
 import kotlin.math.*
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.foundation.layout.*
@@ -149,14 +150,31 @@ fun Workspace(vm: Studio) {
         }
     }
     val tree = rememberLauncherForActivityResult(OpenDocumentTree()) { if (it != null) exportTo(it) }
-    suspend fun openProject(id: Long) {
-        val (album,draft,page) = withContext(Dispatchers.IO) { store.open(id) }
+    fun activate(id:Long, loaded:Triple<Album,Draft,Int>) {
+        val (album,draft,page) = loaded
         vm.project = id
         vm.album = album
         vm.draft = draft
         vm.page = page
         vm.selected = -1
         vm.history.clear(); vm.redo.clear()
+    }
+    suspend fun openProject(id:Long) = activate(id,withContext(Dispatchers.IO) { store.open(id) })
+    val backup = rememberLauncherForActivityResult(CreateDocument("application/zip")) { uri ->
+        if(uri!=null) work {
+            val id=vm.project
+            withContext(Dispatchers.IO) { store.backup(id,uri) }
+            message("Respaldo guardado con sus imágenes")
+        }
+    }
+    val restore = rememberLauncherForActivityResult(OpenDocument()) { uri ->
+        if(uri!=null) work {
+            val loaded=withContext(Dispatchers.IO) { store.restore(uri) }
+            var id=System.currentTimeMillis()
+            while(id in store.ids()) id++
+            activate(id,loaded)
+            message("Restaurado como proyecto nuevo")
+        }
     }
     LaunchedEffect(Unit) {
         if (vm.album == null) {
@@ -177,6 +195,10 @@ fun Workspace(vm: Studio) {
         title = { Text("Proyectos locales") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
+                Button(onClick={library=false;backup.launch("CHROMA-${vm.project}.zip")}) { Text("Respaldar proyecto actual") }
+                OutlinedButton(onClick={library=false;restore.launch(arrayOf("application/zip","application/x-zip-compressed"))}) { Text("Restaurar como copia") }
+                Text("El ZIP incluye tus fotos y capas. Guárdalo en una ubicación privada.",fontSize=13.sp)
+                HorizontalDivider(Modifier.padding(vertical=12.dp))
                 for (id in store.ids()) {
                     val date = android.text.format.DateFormat.format("dd/MM/yyyy · HH:mm:ss",id)
                     TextButton(onClick = {
@@ -208,7 +230,8 @@ fun Workspace(vm: Studio) {
     var dialog by remember(vm.project) { mutableStateOf("") }
     var grid by remember { mutableIntStateOf(0) }
     var guide by remember(vm.page,vm.project) { mutableStateOf<SnapResult?>(null) }
-    var crop by remember(vm.project,index) { mutableStateOf(false) }
+    var cropTarget by remember(vm.project) { mutableIntStateOf(-1) }
+    val crop=index>=0 && cropTarget==index
     val cropMode by rememberUpdatedState(crop)
     var multi by remember(vm.project) { mutableStateOf(false) }
     var extras by remember(vm.project) { mutableStateOf(emptySet<Int>()) }
@@ -221,8 +244,9 @@ fun Workspace(vm: Studio) {
     }
     val ids=(collection(index)+extras).filter { it in scene.nodes.indices }.toSet()
     val editable=ids.none { scene.nodes[it].locked }
-    fun clear() { vm.selected=-1; extras=emptySet(); multi=false; panel=""; crop=false }
+    fun clear() { vm.selected=-1; extras=emptySet(); multi=false; panel=""; cropTarget=-1 }
     fun select(i:Int) {
+        if(i!=index) cropTarget=-1
         if (multi && i>=0) {
             val group=collection(i)
             val chosen=if(i in ids) ids-group else ids+group
@@ -358,22 +382,18 @@ fun Workspace(vm: Studio) {
     }
     val canGenerate=album.photos.isNotEmpty() && !fixed
     androidx.activity.compose.BackHandler(enabled=panel!="" || node!=null || view) {
-        if(panel!="") panel="" else if(view) {view=false;magnification=1f;shift=Offset.Zero} else clear()
+        if(panel!="") panel="" else if(crop) cropTarget=-1 else if(view) {view=false;magnification=1f;shift=Offset.Zero} else clear()
     }
     Scaffold(snackbarHost = { SnackbarHost(snackbar) },containerColor=CanvasBg) { padding ->
         Column(Modifier.padding(padding).fillMaxSize(),horizontalAlignment=Alignment.CenterHorizontally) {
-            Row(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically) {
-                Text("CHROMA",fontSize=19.sp,letterSpacing=2.sp,fontWeight=FontWeight.Black,color=Lime)
-                Spacer(Modifier.weight(1f))
-                TextButton(enabled=!busy,onClick={library=true}) { Text("Proyectos",color=Color.White) }
-                Button(enabled=!busy,onClick={if(Build.VERSION.SDK_INT>=29) exportTo(null) else tree.launch(null)},
-                    contentPadding=PaddingValues(horizontal=15.dp)) {Text("Exportar")}
-            }
-            Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(horizontal=8.dp).horizontalScroll(rememberScrollState()),
+                verticalAlignment=Alignment.CenterVertically) {
                 var menu by remember { mutableStateOf(false) }
                 Box {
-                    TextButton(onClick={menu=true}) { Text(if(scene.free) "Free Studio ▾" else "Editorial ▾",color=Lime) }
+                    TextButton(onClick={menu=true}) { Text("CHROMA ▾",color=Lime,fontWeight=FontWeight.Black,letterSpacing=1.sp) }
                     DropdownMenu(expanded=menu,onDismissRequest={menu=false}) {
+                        DropdownMenuItem(text={Text("Formato · ${scene.format.label}")},enabled=!fixed,onClick={menu=false;clear();panel="format"})
+                        DropdownMenuItem(text={Text("Diseño editorial")},onClick={menu=false;clear();panel="auto"})
                         DropdownMenuItem(text={Text("Nuevo Free Studio")},onClick={menu=false;create=true})
                         DropdownMenuItem(text={Text("Nuevo proyecto automático")},onClick={
                             menu=false; picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
@@ -381,23 +401,26 @@ fun Workspace(vm: Studio) {
                         if(!scene.free) DropdownMenuItem(text={Text("Editar en Free Studio")},onClick={menu=false;commit(scene.copy(free=true))})
                     }
                 }
-                Tool(scene.format.label,enabled=!fixed){panel=if(panel=="format") "" else "format"}
-                Spacer(Modifier.weight(1f))
-                TextButton(enabled=vm.history.isNotEmpty() && !busy,onClick={
+
+                IconButton(modifier=Modifier.semantics { contentDescription="Deshacer" },enabled=vm.history.isNotEmpty() && !busy,onClick={
                     vm.redo.add(draft to album)
                     val prior=vm.history.removeAt(vm.history.lastIndex)
                     vm.draft=prior.first;vm.album=prior.second;clear()
                     vm.page=minOf(vm.page,vm.draft!!.scene.pages-1)
-                }){Text("Deshacer",fontSize=12.sp)}
-                TextButton(enabled=vm.redo.isNotEmpty() && !busy,onClick={
+                }){Text("↶",fontSize=26.sp)}
+                IconButton(modifier=Modifier.semantics { contentDescription="Rehacer" },enabled=vm.redo.isNotEmpty() && !busy,onClick={
                     vm.history.add(draft to album)
                     val next=vm.redo.removeAt(vm.redo.lastIndex)
                     vm.draft=next.first;vm.album=next.second;clear()
                     vm.page=minOf(vm.page,vm.draft!!.scene.pages-1)
-                }){Text("Rehacer",fontSize=12.sp)}
+                }){Text("↷",fontSize=26.sp)}
+                TextButton(enabled=!busy,onClick={library=true}) { Text("Proyectos",color=Color.White) }
+                Button(enabled=!busy,onClick={if(Build.VERSION.SDK_INT>=29) exportTo(null) else tree.launch(null)},
+                    contentPadding=PaddingValues(horizontal=12.dp)) {Text("Exportar")}
             }
+            if(crop && !view) Text("Encuadre · Arrastra o pellizca dentro del marco",color=Lime,fontSize=13.sp)
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-            Box(Modifier.fillMaxWidth().weight(1f).background(Color(0xff191a1d)).clipToBounds()
+            Box(Modifier.fillMaxWidth().weight(1f).background(Color(0xff191a1d)).zIndex(1f).then(if(view) Modifier.clipToBounds() else Modifier)
                 .then(if(view) Modifier.pointerInput(vm.page) {
                     detectTransformGestures { _,pan,zoom,_ ->
                         magnification=(magnification*zoom).coerceIn(1f,5f)
@@ -406,18 +429,37 @@ fun Workspace(vm: Studio) {
                             (shift.y+pan.y).coerceIn(-size.height*limit,size.height*limit))
                     }
                 } else Modifier).padding(16.dp),contentAlignment=Alignment.Center) {
+            var trash by remember { mutableIntStateOf(0) }
             val latestSelect by rememberUpdatedState<(Int)->Unit> { select(it) }
             val latestIds by rememberUpdatedState(ids)
-            Canvas(Modifier.aspectRatio(1f/scene.format.height).graphicsLayer {
+            val shortcut by rememberUpdatedState<(Int,Boolean)->Unit> { i,hold ->
+                select(i)
+                val target=scene.nodes.getOrNull(i)
+                if(target!=null && !multi) {
+                    if(hold) {cropTarget=-1;panel="more"}
+                    else if(!target.locked && target.group==0) {
+                        if(target.kind==Kind.PHOTO) cropTarget=if(crop && index==i) -1 else i
+                        if(target.kind==Kind.TEXT) dialog="edit"
+                    }
+                }
+            }
+            val navigate by rememberUpdatedState<(Int)->Unit> { step ->
+                vm.page=(vm.page+step).coerceIn(0,scene.pages-1)
+                clear()
+            }
+            var canvasHeight by remember { mutableIntStateOf(0) }
+            Canvas(Modifier.aspectRatio(1f/scene.format.height).onSizeChanged { canvasHeight=it.height }.graphicsLayer {
                 scaleX=magnification;scaleY=magnification;translationX=shift.x;translationY=shift.y;clip=true
             }
 
                 .pointerInput(vm.page, album, busy, scene.format,grid,view,multi) {
-                    if (!busy && !view) detectTapGestures { point ->
-                        val x = point.x / size.width + vm.page
-                        val y = point.y / size.width
-                        latestSelect(vm.draft!!.scene.nodes.indexOfLast { it.contains(x,y) })
+                    fun hit(p:Offset) = vm.draft!!.scene.nodes.indexOfLast {
+                        it.contains(p.x/size.width+vm.page,p.y/size.width)
                     }
+                    if (!busy && !view) detectTapGestures(
+                        onLongPress={ shortcut(hit(it),true) },
+                        onDoubleTap={ shortcut(hit(it),false) },
+                        onTap={ latestSelect(hit(it)) })
                 }
                 .pointerInput(vm.page, album, busy, scene.format,grid,view,multi) {
                     if (busy || view) return@pointerInput
@@ -431,7 +473,20 @@ fun Workspace(vm: Studio) {
                             layers[chosen].grip(vm.page,size.width.toFloat(),18.dp.toPx()) else null
                         val handle = grip != null && (grip-down.position).getDistance() <= 24.dp.toPx()
                         val id = if (handle) chosen!! else layers.indexOfLast { it.contains(x,y) }
-                        if (id < 0) return@awaitEachGesture
+                        if (id < 0) {
+                            do {
+                                val event=awaitPointerEvent()
+                                if(event.changes.size!=1) break
+                                val finger=event.changes.first()
+                                val distance=finger.position-down.position
+                                if(abs(distance.x)>48.dp.toPx() && abs(distance.x)>abs(distance.y)*1.5f) {
+                                    finger.consume()
+                                    navigate(if(distance.x<0) 1 else -1)
+                                    break
+                                }
+                            } while(finger.pressed)
+                            return@awaitEachGesture
+                        }
                         val groupId=vm.draft!!.scene.nodes[id].group
                         val groupIds=if(id in latestIds) latestIds else if(groupId==0) setOf(id)
                             else vm.draft!!.scene.nodes.indices.filter { vm.draft!!.scene.nodes[it].group==groupId }.toSet()
@@ -442,10 +497,25 @@ fun Workspace(vm: Studio) {
                         if (raw.locked || (raw.roll>0 && !inside && vm.draft!!.scene.nodes.any { it.roll==raw.roll && it.locked })) return@awaitEachGesture
                         val tolerance = 7.dp.toPx()/size.width
                         val center = Offset((raw.x-vm.page+raw.w/2)*size.width,(raw.y+raw.h/2)*size.width)
+                        var canDrop = !handle && !inside && raw.roll==0 && groupIds.size==1
                         var started = false
                         try { do {
                             val event = awaitPointerEvent()
                             val finger = event.changes.firstOrNull { it.id==down.id } ?: break
+                            if(event.changes.size>1) { canDrop=false; trash=0 }
+                            if(started && canDrop) {
+                                val over = abs(finger.position.x-size.width/2)<62.dp.toPx() &&
+                                    finger.position.y in (size.height+4.dp.toPx())..(size.height+52.dp.toPx())
+                                trash=if(over) 2 else 1
+                                if(over && !finger.pressed && finger.previousPressed && !finger.isConsumed) {
+                                    val current=vm.draft!!
+                                    vm.draft=current.copy(scene=current.scene.copy(free=true,
+                                        nodes=current.scene.nodes.filterIndexed { i,_ -> i!=id }))
+                                    clear()
+                                    finger.consume()
+                                    break
+                                }
+                            }
                             if (!started && event.changes.size==1 &&
                                 (finger.position-down.position).getDistance()<viewConfiguration.touchSlop) continue
                             val from = (if(started) finger.previousPosition else down.position)-center
@@ -462,6 +532,7 @@ fun Workspace(vm: Studio) {
                             }
                             if (delta != Offset.Zero || scale != 1f || turn != 0f) {
                                 if (!started) {
+                                    if(vm.selected!=id) {cropTarget=-1;panel=""}
                                     vm.selected = id
                                     extras=groupIds-id
                                     vm.save()
@@ -495,7 +566,7 @@ fun Workspace(vm: Studio) {
                                 vm.draft = current.copy(scene = current.scene.copy(nodes = updated))
                                 event.changes.forEach { it.consume() }
                             }
-                        } while (event.changes.any { it.pressed }) } finally { guide=null }
+                        } while (event.changes.any { it.pressed }) } finally { guide=null;trash=0 }
                     }
                 }) {
                 renderer.draw(drawContext.canvas.nativeCanvas,size.width,scene,vm.page,album.images::get)
@@ -533,21 +604,28 @@ fun Workspace(vm: Studio) {
                     }
                 }
             }
+            if(trash>0) Surface(modifier=Modifier.offset { androidx.compose.ui.unit.IntOffset(0,canvasHeight/2+28.dp.roundToPx()) }
+                .size(124.dp,48.dp),shape=CircleShape,color=if(trash==2) Color(0xffbb2340) else Panel) {
+                Box(contentAlignment=Alignment.Center) { Text(if(trash==2) "Soltar para borrar" else "Eliminar",color=Color.White,fontSize=12.sp) }
+            }
             }
             Row(Modifier.fillMaxWidth().padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically) {
+                if(scene.pages==1) TextButton(enabled=!fixed,onClick={clear();panel="format"}) {Text(scene.format.label,color=Lime)}
+                if(scene.pages>1) {
                 TextButton(enabled=vm.page>0,onClick={vm.page--;clear()}) { Text("‹",fontSize=24.sp) }
                 Text("${vm.page+1} / ${scene.pages}",fontSize=13.sp)
                 TextButton(enabled=vm.page+1<scene.pages,onClick={vm.page++;clear()}) { Text("›",fontSize=24.sp) }
+                }
                 Spacer(Modifier.weight(1f))
                 TextButton(onClick={grid=when(grid){0->3;3->4;else->0}}) {Text(if(grid==0) "Guías" else "${grid}×$grid")}
-                TextButton(onClick={view=!view;shift=Offset.Zero;magnification=1f}){Text(if(view) "Restablecer" else "Zoom")}
+                TextButton(onClick={clear();view=!view;shift=Offset.Zero;magnification=1f}){Text(if(view) "Salir" else "Vista")}
                 TextButton(onClick={dialog="layers"}){Text("Capas")}
             }
-            if(scene.pages>1 && panel=="" && node==null && !view) CarouselStrip(scene,album,vm.page){vm.page=it;clear()}
+            if(scene.pages>1 && panel=="pages" && !view) CarouselStrip(scene,album,vm.page){vm.page=it;clear()}
             Surface(color=Panel,shape=androidx.compose.foundation.shape.RoundedCornerShape(topStart=22.dp,topEnd=22.dp)) {
             Column(Modifier.fillMaxWidth().heightIn(max=210.dp).verticalScroll(rememberScrollState()).padding(vertical=6.dp)) {
                 if(view) Text("Pellizca para ampliar y arrastra para recorrer el lienzo.",Modifier.padding(12.dp))
-                else if(panel!="") {
+                else if(panel!="" && panel!="more") {
                     Row(Modifier.fillMaxWidth().padding(horizontal=15.dp),verticalAlignment=Alignment.CenterVertically) {
                         Text(when(panel) {
                             "format" -> "Formato"; "shape" -> "Formas"; "mask" -> "Máscaras"; "texture" -> "Texturas"
@@ -631,8 +709,28 @@ fun Workspace(vm: Studio) {
                     var effects by remember(vm.project,index){mutableStateOf(false)}
                     if(effects) EffectEditor(scene,index,vm.page,album,{effects=false}){change(it);effects=false}
                     Tools {
-                        Tool("Listo",true){clear()}
-                        if(editable) Tool("Transformar"){panel="size"}
+                        Tool(if(crop) "Hecho" else "Listo",true){if(crop) cropTarget=-1 else clear()}
+                        if(crop) {
+                            Tool("Zoom +"){change(node.copy(zoom=(node.zoom+.25f).coerceAtMost(4f)));cropTarget=index}
+                            Tool("Zoom −"){change(node.copy(zoom=(node.zoom-.25f).coerceAtLeast(1f)));cropTarget=index}
+                            Tool("Centrar"){change(node.copy(panX=0f,panY=0f));cropTarget=index}
+                        } else {
+                            Tool(if(panel=="more") "Menos" else "Más",panel=="more"){panel=if(panel=="more") "" else "more"}
+                            if(editable && ids.size==1) when(node.kind) {
+                                Kind.PHOTO -> {
+                                    Tool("Recortar"){cropTarget=index;panel=""}
+                                    Tool("Efectos"){effects=true}
+                                    Tool("Máscara"){panel="mask"}
+                                }
+                                Kind.TEXT -> Tool("Editar texto"){dialog="edit"}
+                                else -> Tool("Color"){dialog="ink"}
+                            }
+                            if(editable) Tool("Transformar"){panel="size"}
+                            else Tool("Desbloquear"){commit(scene.copy(nodes=scene.nodes.mapIndexed { i,n -> if(i in ids) n.copy(locked=false) else n }),index)}
+                        }
+                    }
+                    if(panel=="more" && !crop) {
+                    Tools {
                         Tool(if(multi) "Selección · ${ids.size}" else "Selección",multi){multi=!multi;extras=emptySet()}
                         if(ids.size>1 && editable) {
                             val grouped=node.group!=0 && ids.all { scene.nodes[it].group==node.group }
@@ -655,17 +753,12 @@ fun Workspace(vm: Studio) {
                     }
                     if(editable) Tools {
                         if(ids.size==1 && node.kind==Kind.PHOTO) {
-                            Tool("Efectos",true){effects=true}
-                            Tool("Máscara"){panel="mask"}
-                            Tool("Recortar",crop){crop=!crop}
                             Tool("Punto focal"){dialog="focus"}
                             Tool("Intercambiar",enabled=scene.nodes.count { it.kind==Kind.PHOTO && !it.locked }>1){dialog="swap"}
-                            Tool("Zoom +"){change(node.copy(zoom=(node.zoom+.25f).coerceAtMost(4f)))}
-                            Tool("Zoom −"){change(node.copy(zoom=(node.zoom-.25f).coerceAtLeast(1f)))}
                             Tool("Girar 90°"){change(node.copy(turns=(node.turns+1)%4))}
                         } else if(ids.size==1) {
                             if(node.kind==Kind.TEXT) {
-                                Tool("Editar texto",true){dialog="edit"}
+
                                 Tool(listOf("Negrita","Serif","Mono","Cursiva")[node.font]){change(node.copy(font=(node.font+1)%4))}
                             }
                             Tool("Color"){dialog="ink"}
@@ -675,9 +768,10 @@ fun Workspace(vm: Studio) {
                         Tool("Al frente",enabled=!fixed){commit(scene.copy(nodes=scene.nodes.filterIndexed { i,_ -> i !in ids }+scene.nodes.filterIndexed { i,_ -> i in ids }))}
                         Tool("Al fondo",enabled=!fixed){commit(scene.copy(nodes=scene.nodes.filterIndexed { i,_ -> i in ids }+scene.nodes.filterIndexed { i,_ -> i !in ids }))}
                     }
+                    }
                 } else {
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal=8.dp)) {
-                        DockItem("⊞","Nuevo",true){create=true}
+                        DockItem("▤","Páginas",true){panel="pages"}
                         DockItem("▧","Foto"){
                             if(album.images.size>=24) message("Límite de 24 imágenes por proyecto")
                             else insert.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
@@ -691,12 +785,6 @@ fun Workspace(vm: Studio) {
                         DockItem("◩","Fondo"){panel="bg"}
                         DockItem("░","Textura"){panel="texture"}
                         vm.clipboard?.let { clip -> DockItem("▣","Pegar"){paste(clip.first,clip.second,false)} }
-                    }
-                    Tools {
-                        Tool("Free Studio",scene.free){if(!scene.free) commit(scene.copy(free=true)) else message("Estás en Free Studio")}
-                        Tool("Editorial",!scene.free){panel="auto"}
-                        Tool("Páginas"){panel="pages"}
-                        Tool("Automático"){picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))}
                     }
                 }
             }

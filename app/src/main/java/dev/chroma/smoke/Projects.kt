@@ -3,6 +3,7 @@ package dev.chroma.smoke
 import android.content.Context
 import android.net.Uri
 import java.io.File
+import java.util.zip.*
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -67,8 +68,90 @@ class Projects(private val context: Context) {
         prefs.edit().putString(id.toString(),data.toString()).putLong("last",id).apply()
     }
 
-    fun open(id: Long): Triple<Album,Draft,Int> {
+    fun backup(id: Long, destination: Uri) {
         val data = JSONObject(requireNotNull(prefs.getString(id.toString(),null)))
+        val files = data.getJSONArray("files")
+        val sources = List(files.length()) { Uri.parse(files.getString(it)) }
+        val root = File(context.filesDir,"photos").canonicalPath + "/"
+        sources.forEachIndexed { i, uri ->
+            if (uri.scheme != "sample") {
+                require(uri.scheme=="file" && File(requireNotNull(uri.path)).canonicalPath.startsWith(root))
+                files.put(i,"media/$i"+if(uri.path!!.endsWith(".svg")) ".svg" else "")
+            }
+        }
+        val manifest = data.toString().toByteArray()
+        require(manifest.size<=4*1024*1024 && sources.size<=24)
+        require(sources.sumOf { if(it.scheme=="file") File(it.path!!).length() else 0L } <= 1024L*1024*1024)
+        ZipOutputStream(requireNotNull(context.contentResolver.openOutputStream(destination,"wt")).buffered()).use { zip ->
+            zip.putNextEntry(ZipEntry("project.json"))
+            zip.write(manifest)
+            sources.forEachIndexed { i,uri ->
+                if(uri.scheme=="file") {
+                    zip.putNextEntry(ZipEntry(files.getString(i)))
+                    File(uri.path!!).inputStream().use { it.copyTo(zip) }
+                }
+            }
+            zip.putNextEntry(ZipEntry("complete"))
+        }
+    }
+
+    // Only extract numbered assets into a fresh private directory. Never use an archive path on disk.
+    fun restore(source: Uri): Triple<Album,Draft,Int> {
+        val dir = File(context.filesDir,"photos/${java.util.UUID.randomUUID()}")
+        check(dir.mkdirs())
+        try {
+            val data = ZipInputStream(requireNotNull(context.contentResolver.openInputStream(source)).buffered()).use { zip ->
+                fun extract(out: java.io.OutputStream, limit:Long):Long {
+                    val buffer = ByteArray(32768)
+                    var total=0L
+                    while(true) {
+                        val count=zip.read(buffer)
+                        if(count<0) return total
+                        total+=count
+                        require(total<=limit)
+                        out.write(buffer,0,count)
+                    }
+                }
+                require(zip.nextEntry?.name=="project.json")
+                val bytes=java.io.ByteArrayOutputStream()
+                extract(bytes,4194304L)
+                val json=JSONObject(bytes.toString("UTF-8"))
+                val files=json.getJSONArray("files")
+                require(json.getInt("version")==1 && files.length()<=24 && json.getInt("pages") in 1..12)
+                require(json.getInt("page") in 0 until json.getInt("pages"))
+                require(json.getJSONArray("layers").length()<=2048)
+                var remaining=1024L*1024*1024
+                for(i in 0 until files.length()) {
+                    val name=files.getString(i)
+                    if(name.matches(Regex("sample:[0-5]"))) continue
+                    require(name=="media/$i" || name=="media/$i.svg")
+                    require(zip.nextEntry?.name==name)
+                    val svg=name.endsWith(".svg")
+                    val file=File(dir,if(svg) "$i.svg" else "$i")
+                    remaining-=file.outputStream().use { extract(it,if(svg) minOf(remaining,MAX_SVG_BYTES.toLong()) else remaining) }
+                    files.put(i,Uri.fromFile(file).toString())
+                }
+                require(zip.nextEntry?.name=="complete" && zip.read()==-1 && zip.nextEntry==null)
+                json
+            }
+            val loaded=parse(data)
+            for(node in loaded.second.scene.nodes) {
+                require(node.kind!=Kind.PHOTO || node.photo.id in loaded.first.images.indices)
+                require(node.kind!=Kind.TEXT || node.font in 0..3)
+                require(node.w>0 && node.h>0 && node.w<=64 && node.h<=64)
+                require(node.x.isFinite() && node.y.isFinite() && node.tilt.isFinite())
+                require(node.zoom.isFinite() && node.zoom>0 && node.panX.isFinite() && node.panY.isFinite())
+            }
+            return loaded
+        } catch(e:Exception) {
+            dir.deleteRecursively()
+            throw e
+        }
+    }
+
+    fun open(id: Long) = parse(JSONObject(requireNotNull(prefs.getString(id.toString(),null))))
+
+    private fun parse(data:JSONObject): Triple<Album,Draft,Int> {
         require(data.getInt("version")==1)
         val files = data.getJSONArray("files")
         val uris = List(files.length()) { Uri.parse(files.getString(it)) }
