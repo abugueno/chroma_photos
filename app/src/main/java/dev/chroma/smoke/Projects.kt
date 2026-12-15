@@ -34,6 +34,7 @@ class Projects(private val context: Context) {
         val data = JSONObject().apply {
             put("version",1)
             put("collage",s.collage)
+            put("strip",s.strip)
             put("files",JSONArray(album.uris.map { it.toString() }))
             put("format",s.format.name)
             put("page",page)
@@ -43,7 +44,7 @@ class Projects(private val context: Context) {
             put("round",draft.round)
             put("seed",s.seed)
             put("layers",JSONArray(s.nodes.map {
-                JSONArray(listOf(it.photo.id,it.x,it.y,it.w,it.h,it.zoom,it.turns,it.frame.name,it.panX,it.panY))
+                JSONArray(listOf(it.photo.id,it.x,it.y,it.w,it.h,it.zoom,it.turns,it.frame.name,it.panX,it.panY,it.tilt,it.roll,it.number))
             }))
         }
         prefs.edit().putString(id.toString(),data.toString()).putLong("last",id).apply()
@@ -60,10 +61,11 @@ class Projects(private val context: Context) {
             val a = layers.getJSONArray(index)
             Node(album.photos[a.getInt(0)],a.getDouble(1).toFloat(),a.getDouble(2).toFloat(),
                 a.getDouble(3).toFloat(),a.getDouble(4).toFloat(),a.getDouble(5).toFloat(),a.getInt(6),
-                Frame.valueOf(a.optString(7,"NONE")),a.optDouble(8,0.0).toFloat(),a.optDouble(9,0.0).toFloat())
+                Frame.valueOf(a.optString(7,"NONE")),a.optDouble(8,0.0).toFloat(),a.optDouble(9,0.0).toFloat(),
+                a.optDouble(10,0.0).toFloat(),a.optInt(11),a.optInt(12))
         }
         val scene = Scene(data.getInt("pages"),data.getInt("background"),nodes,data.getInt("seed"),
-            Format.valueOf(data.getString("format")),data.optBoolean("collage"))
+            Format.valueOf(data.getString("format")),data.optBoolean("collage"),data.optBoolean("strip"))
         return Triple(album,Draft(scene,data.getInt("style"),data.getInt("round")),data.getInt("page"))
     }
 }

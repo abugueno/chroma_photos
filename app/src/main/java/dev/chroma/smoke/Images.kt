@@ -72,13 +72,24 @@ val renderer = RenderEngine { canvas, width, scene, page, image ->
     canvas.save()
     canvas.clipRect(0f,0f,width,width*scene.format.height)
     canvas.drawColor(scene.background)
-    for (n in scene.nodes.filter { it.visible(page) }) {
+    for (n in scene.nodes.filter { it.visible(page) || (it.frame != Frame.NONE && it.x < page+1.08f && it.x+it.w > page-.08f) }) {
         val bitmap = image(n.photo.id)
         val x = (n.x-page)*width
         val y = n.y*width
         val w = n.w*width
         val h = n.h*width
         val edge = min(w,h)
+        canvas.save()
+        canvas.rotate(n.tilt,x+w/2,y+h/2)
+        if (n.frame != Frame.NONE) {
+            // Successive translucent edges work on hardware and bitmap canvases.
+            paint.color = 0x09000000
+            for (step in 1..8) {
+                val r = edge*step*.004f
+                val side = if (n.roll > 0) 0f else r
+                canvas.drawRect(x-side,y-r+edge*.014f,x+w+side,y+h+r+edge*.014f,paint)
+            }
+        }
         val border = when (n.frame) {
             Frame.PRINT -> edge*.064f
             Frame.FILM -> edge*.029f
@@ -89,19 +100,33 @@ val renderer = RenderEngine { canvas, width, scene, page, image ->
         val ih = h-2*vertical-(if (n.frame == Frame.PRINT) edge*.12f else 0f)
         if (n.frame != Frame.NONE) {
             paint.color = if (n.frame == Frame.PRINT) 0xfffffcf4.toInt() else 0xff19181a.toInt()
-            canvas.drawRect(x,y,x+w,y+h,paint)
+            val radius = if (n.frame == Frame.PRINT) edge*.016f else 0f
+            canvas.drawRoundRect(x,y,x+w,y+h,radius,radius,paint)
+            val grain = kotlin.random.Random(n.photo.id)
+            paint.color = if (n.frame == Frame.PRINT) 0x26806b51 else 0x20ffffff
+            repeat(320) {
+                canvas.drawCircle(x+grain.nextFloat()*w,y+grain.nextFloat()*h,edge*.0018f,paint)
+            }
             if (n.frame == Frame.FILM) {
                 paint.color = 0xffb7afa0.toInt()
-                val holes = (w/(edge*.115f)).toInt()
+                val holes = (w/(edge*.12f)).toInt().coerceIn(5,48)
+                paint.textSize = edge*.068f
+                paint.typeface = Typeface.MONOSPACE
+                val number = if (n.number != 0) n.number else n.photo.id+1
+                canvas.drawText(number.toString().padStart(2,'0'),x+edge*.035f,y+edge*.092f,paint)
+                canvas.drawText("CH",x+w-edge*.13f,y+h-edge*.04f,paint)
                 repeat(holes) { k ->
                     val cx = x+(k+.5f)*w/holes
                     for (cy in listOf(y+vertical/2,y+h-vertical/2)) {
+                        if ((cy < y+h/2 && cx < x+edge*.17f) ||
+                            (cy > y+h/2 && cx > x+w-edge*.17f)) continue
                         canvas.drawRoundRect(cx-edge*.028f,cy-edge*.037f,cx+edge*.028f,cy+edge*.037f,
                             edge*.009f,edge*.009f,paint)
                     }
                 }
             }
         }
+        paint.color = Color.WHITE
         val odd = n.turns % 2 != 0
         val scale = max((if (odd) ih else iw)/bitmap.width, (if (odd) iw else ih)/bitmap.height) * n.zoom
         val halfW = bitmap.width * scale / 2
@@ -113,6 +138,7 @@ val renderer = RenderEngine { canvas, width, scene, page, image ->
         canvas.translate(x+border+iw/2+dx,y+vertical+ih/2+dy)
         canvas.rotate(n.turns * 90f)
         canvas.drawBitmap(bitmap,null,RectF(-halfW,-halfH,halfW,halfH),paint)
+        canvas.restore()
         canvas.restore()
     }
     canvas.restore()

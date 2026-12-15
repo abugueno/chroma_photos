@@ -33,6 +33,16 @@ fun main() {
             })
             if (p>1) check(collage.nodes.any { it.w>=2f })
         }
+        if (n >= 3) {
+            val strip = propose(photos,p,style,seed,format,true,true)
+            check(strip.nodes.map { it.photo.id }.sorted() == photos.indices.toList())
+            val id = strip.nodes.indexOfFirst { it.roll == 1 }
+            val first = strip.nodes[id]
+            val moved = strip.nodes.transformRoll(id,first.copy(x=first.x+.1f,y=first.y-.2f),p,format.height)
+            val frames = moved.filter { it.roll == 1 }
+            check(frames.size >= 2 && frames.all { it.contains(it.x+it.w/2,it.y+it.h/2) })
+            check(frames.zipWithNext().all { (a,b) -> kotlin.math.abs(a.x+a.w-b.x)<.0001f && a.y==b.y })
+        }
         total++
     }
     println("OK: $total series")

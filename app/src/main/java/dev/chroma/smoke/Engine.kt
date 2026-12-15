@@ -16,14 +16,24 @@ enum class Format(val label: String, val widthPx: Int, val heightPx: Int) {
 data class Photo(val id: Int, val aspect: Float, val color: Int)
 data class Direction(val background: Int, val margin: Float, val gap: Float)
 enum class Frame { NONE, PRINT, FILM }
-data class Node(val photo: Photo, val x: Float, val y: Float, val w: Float, val h: Float, val zoom: Float = 1f, val turns: Int = 0, val frame: Frame = Frame.NONE, val panX: Float = 0f, val panY: Float = 0f) {
-    fun visible(page: Int) = x < page + 1 && x + w > page
+data class Node(val photo: Photo, val x: Float, val y: Float, val w: Float, val h: Float, val zoom: Float = 1f, val turns: Int = 0, val frame: Frame = Frame.NONE, val panX: Float = 0f, val panY: Float = 0f,
+    val tilt: Float = 0f, val roll: Int = 0, val number: Int = 0) {
+    fun contains(px: Float, py: Float): Boolean {
+        val a = tilt * PI / 180
+        val dx = px-x-w/2
+        val dy = py-y-h/2
+        return abs(dx*cos(a)+dy*sin(a)) <= w/2 && abs(dy*cos(a)-dx*sin(a)) <= h/2
+    }
+    fun visible(page: Int): Boolean {
+        val extra = abs(sin(tilt*PI/180))*h/2
+        return x-extra < page+1 && x+w+extra > page
+    }
     fun move(dx: Float, dy: Float, pages: Int, format: Format) = copy(
         x = (x + dx).coerceIn(-w * .85f, pages - w * .15f),
         y = (y + dy).coerceIn(-h * .85f, format.height - h * .15f)
     )
 }
-data class Scene(val pages: Int, val background: Int, val nodes: List<Node>, val seed: Int, val format: Format, val collage: Boolean = false) {
+data class Scene(val pages: Int, val background: Int, val nodes: List<Node>, val seed: Int, val format: Format, val collage: Boolean = false, val strip: Boolean = false) {
     // Preserve horizontal seams, ordering and manual offsets. Rendering crops to fit.
     fun reframe(target: Format): Scene {
         val scale = target.height / format.height
@@ -110,11 +120,12 @@ val ranker = CreativeRanking { scene ->
     crop + jumps / 1800.0
 }
 
-fun propose(photos: List<Photo>, pages: Int, style: Int, seed: Int, format: Format = Format.PORTRAIT, collage: Boolean = false): Scene {
+fun propose(photos: List<Photo>, pages: Int, style: Int, seed: Int, format: Format = Format.PORTRAIT, collage: Boolean = false, strip: Boolean = false): Scene {
     val art = director.choose(photos, style)
     return (0..11).map {
         val key = seed * 12 + it
-        if (collage && photos.size > 1) layered(photos,pages,art,key,format)
+        if (strip && photos.size >= 3) filmSpread(photos,pages,art,key,format)
+        else if (collage && photos.size > 1) layered(photos,pages,art,key,format)
         else layout.generate(photos,pages,art,key,format)
     }.minBy(ranker::cost)
 }
@@ -149,8 +160,58 @@ private fun layered(photos: List<Photo>, pages: Int, art: Direction, seed: Int, 
             val y = height * if (n<=3) (if (print) .21f else if (j==1) .65f else .30f)
                 else .09f+j/cols*.85f/rows
             layers += Node(order[bases+start+j], page + (if (mirror) 1-w-x else x),
-                if (top) height-y-h else y,w,h,frame=if (print) Frame.PRINT else Frame.FILM)
+                if (top) height-y-h else y,w,h,frame=if (print) Frame.PRINT else Frame.FILM,
+                tilt = if (print) (rng.nextInt(3,8) * (if (mirror) 1f else -1f)) else 0f)
         }
     }
     return Scene(pages,art.background,layers,seed,format,true)
+}
+
+private fun filmSpread(photos: List<Photo>, pages: Int, art: Direction, seed: Int, format: Format): Scene {
+    val rng = Random(seed)
+    val order = photos.shuffled(rng)
+    val h = format.height
+    val prints = if (photos.size >= 4) 1 else 0
+    val bases = min(max(1,pages-1),max(1,(photos.size-prints)/3))
+    val layers = MutableList(bases) { i ->
+        val start = i*pages/bases
+        Node(order[i],start.toFloat(),0f,((i+1)*pages/bases-start).toFloat(),h)
+    }
+    val count = photos.size-bases-prints
+    val rows = (count+4*pages-1)/(4*pages)
+    val top = rng.nextBoolean()
+    if (prints == 1) {
+        layers += Node(order[bases],.07f, h*(if (top) .46f else .065f),.39f,h*.46f,
+            frame=Frame.PRINT,tilt=if (rng.nextBoolean()) 5f else -5f)
+    }
+    for (row in 0 until rows) {
+        val start = row*count/rows
+        val n = (row+1)*count/rows-start
+        val width = min((pages-.08f)/n, .72f)
+        val height = min(h*.36f/rows,width*.96f)
+        val left = min(.52f,(pages-width*n)/2)
+        val y = if (top) h*.055f+row*height else h*.945f-(rows-row)*height
+        repeat(n) { j ->
+            layers += Node(order[bases+prints+start+j],left+j*width,y,width,height,
+                frame=Frame.FILM,roll=row+1,number=start+j+1)
+        }
+    }
+    return Scene(pages,art.background,layers,seed,format,true,true)
+}
+
+// A strip moves and scales together, but each aperture has its own crop.
+fun List<Node>.transformRoll(id: Int, target: Node, pages: Int, height: Float): List<Node> {
+    val anchor = this[id]
+    require(anchor.roll > 0)
+    val group = filter { it.roll == anchor.roll }
+    val scale = target.w/anchor.w
+    val left = group.minOf { it.x }
+    val right = group.maxOf { it.x+it.w }
+    val minX = (anchor.x-left)*scale
+    val maxX = pages-(right-anchor.x)*scale
+    if (minX > maxX || target.h > height) return this
+    val x = target.x.coerceIn(minX,maxX)
+    val y = target.y.coerceIn(0f,height-target.h)
+    return map { if (it.roll != anchor.roll) it else
+        it.copy(x=x+(it.x-anchor.x)*scale,y=y,w=target.w,h=target.h) }
 }

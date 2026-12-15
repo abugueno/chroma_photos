@@ -49,3 +49,7 @@ bash tests/check.sh
 ```
 
 La prueba de geometría usa el compilador Kotlin incluido en la distribución de Gradle del proyecto. Se probaron 8208 combinaciones de formatos, cantidades, estilos y semillas. En un emulador ARM64 API 37 se comprobó el arranque y la exportación de 18 JPG (tres por formato), sus dimensiones y la restauración de 4:3 mediante Deshacer desde 16:9. Se reimportó un JPG y se exportó en dos páginas tras inicializar el factor de muestreo en 1 para evitar una división por cero. Pendientes la validación con fotografías reales y las pruebas de rendimiento en teléfono físico.
+
+## Tira de película
+
+Con tres o más fotos, elige **Tira** para generar negativos numerados sobre un fondo continuo. Desde cuatro fotos se añade una instantánea inclinada. Arrastra un fotograma para mover toda su tira y usa **Recortar** para ajustar únicamente la imagen seleccionada. La tira se mantiene dentro del lienzo. Los marcos sueltos ofrecen **Inclinar** en pasos de 3°. Los proyectos anteriores conservan su composición hasta que cambies de modo o generes otra versión.
