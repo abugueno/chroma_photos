@@ -12,12 +12,24 @@ import kotlin.math.*
 
 val analyzer = PhotoIntelligence<Bitmap> { id, image ->
     val bins = IntArray(512)
+    var sum = 0.0
+    var squares = 0.0
+    var saturation = 0.0
+    val samples = 48.0*48
     for (i in 0 until 48) for (j in 0 until 48) {
         val c = image.getPixel(i * image.width / 48, j * image.height / 48)
+        val r = Color.red(c)
+        val g = Color.green(c)
+        val b = Color.blue(c)
+        val light = (.2126*r + .7152*g + .0722*b)/255
+        sum += light
+        squares += light*light
+        saturation += (maxOf(r,g,b)-minOf(r,g,b)).toDouble()/maxOf(1,r,g,b)
         bins[(Color.red(c) / 32) * 64 + (Color.green(c) / 32) * 8 + Color.blue(c) / 32]++
     }
     val k = bins.indices.maxBy { bins[it] }
-    Photo(id, image.width.toFloat()/image.height, Color.rgb(k/64*32+16,k/8%8*32+16,k%8*32+16))
+    Photo(id, image.width.toFloat()/image.height, Color.rgb(k/64*32+16,k/8%8*32+16,k%8*32+16),
+        sum/samples, sqrt(max(0.0,squares/samples-(sum/samples).pow(2))), saturation/samples)
 }
 
 fun Context.decode(uri: Uri, limit: Int): Bitmap {

@@ -1,10 +1,27 @@
 package dev.chroma.smoke
 
 fun main() {
+    val neutral = List(6) { Photo(it,.8f,0xffeeeeee.toInt()) }
+    check(direct(neutral).style == Editorial.GALLERY)
+    check(direct(neutral.map { it.copy(light=.1) }).style == Editorial.CINEMA)
+    check(direct(neutral.map { it.copy(saturation=.8) }).style == Editorial.COLOR)
+    check(direct(neutral.map { it.copy(contrast=.4) }).style == Editorial.ARCHIVE)
+    check(direct(neutral.drop(1)+neutral.first().copy(aspect=2f)).style == Editorial.JOURNAL)
+    var editorialCount = 0
     var total = 0
     val cases = (1..12).flatMap { n -> (1..6).map { n to it } } + listOf(6 to 8,15 to 8,30 to 10,50 to 12)
     for (format in Format.entries) for ((n,p) in cases) for (style in 0..2) for (seed in 0..5) {
         val photos = List(n) { Photo(it, .5f + it%5 * .35f, it*123456) }
+        if (style == 0 && seed == 0 && n <= 12) for (direction in Editorial.entries) {
+            if (n < 3 && direction == Editorial.ARCHIVE || n < 2 && direction == Editorial.JOURNAL) continue
+            val design = editorial(photos,p,format,direction,seed)
+            check(design == editorial(photos,p,format,direction,seed))
+            check(design.nodes.map { it.photo.id }.sorted() == photos.indices.toList())
+            check(design.nodes.all { it.w>0 && it.h>0 && it.x>=0 && it.y>=0 && it.x+it.w<=p && it.y+it.h<=format.height })
+            check((0 until p).all { page -> design.nodes.any { it.visible(page) } })
+            if (p>1) check((1 until p).any { cut -> design.nodes.any { it.visible(cut-1) && it.visible(cut) } })
+            editorialCount++
+        }
         val scene = propose(photos,p,style,seed,format)
         check(scene == propose(photos,p,style,seed,format))
         check(scene.nodes.map { it.photo.id }.sorted() == photos.indices.toList())
@@ -52,5 +69,5 @@ fun main() {
         })
         total++
     }
-    println("OK: $total series")
+    println("OK: $total series, $editorialCount editoriales")
 }

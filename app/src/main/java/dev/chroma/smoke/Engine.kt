@@ -13,7 +13,7 @@ enum class Format(val label: String, val widthPx: Int, val heightPx: Int) {
 
     val height get() = heightPx.toFloat() / widthPx
 }
-data class Photo(val id: Int, val aspect: Float, val color: Int)
+data class Photo(val id: Int, val aspect: Float, val color: Int, val light: Double = .5, val contrast: Double = .2, val saturation: Double = .3)
 data class Direction(val background: Int, val margin: Float, val gap: Float)
 enum class Frame { NONE, PRINT, FILM, CRT, VHS }
 enum class Look(val label: String) {
@@ -136,7 +136,7 @@ fun propose(photos: List<Photo>, pages: Int, style: Int, seed: Int, format: Form
 }
 
 // Backgrounds partition the full spread. Foreground prints occupy independent slots.
-private fun layered(photos: List<Photo>, pages: Int, art: Direction, seed: Int, format: Format): Scene {
+fun layered(photos: List<Photo>, pages: Int, art: Direction, seed: Int, format: Format): Scene {
     val rng = Random(seed)
     val order = photos.shuffled(rng)
     val height = format.height
@@ -172,7 +172,7 @@ private fun layered(photos: List<Photo>, pages: Int, art: Direction, seed: Int, 
     return Scene(pages,art.background,layers,seed,format,true)
 }
 
-private fun filmSpread(photos: List<Photo>, pages: Int, art: Direction, seed: Int, format: Format): Scene {
+fun filmSpread(photos: List<Photo>, pages: Int, art: Direction, seed: Int, format: Format): Scene {
     val rng = Random(seed)
     val order = photos.shuffled(rng)
     val h = format.height

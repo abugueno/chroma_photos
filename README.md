@@ -63,3 +63,11 @@ Toca una foto y abre **Efectos**. El panel muestra la página actual. **Aplicar*
 - **Marcos** incluye TV CRT con carcasa, pantalla redondeada, reflejo y líneas de barrido, y VHS con indicador de reproducción, contador decorativo y ruido de seguimiento. Los fotogramas de una tira conservan su marco compartido.
 
 Al regenerar, cada foto mantiene filtro y texturas. Los marcos y el recorte siguen el diseño nuevo. El análisis cromático usa el original. Los efectos se guardan como parámetros y se dibujan en la vista previa y la exportación sin alterar los archivos de origen.
+
+## Dirección artística
+
+Las nuevas importaciones reciben un estilo inicial. En **Dirección artística** puedes consultar la paleta, el motivo de la recomendación y las vistas continuas de cada alternativa. Desliza la lista para ver todos los estilos. **Generar otras propuestas** cambia la semilla. Cerrar mantiene el proyecto actual. Tocar una propuesta recompone todo el carrusel y permite deshacer.
+
+Galería, Cinemático e Historia en color están disponibles desde una foto. Diario de viaje requiere dos y Archivo analógico tres. El editor conserva filtros y texturas al cambiar la composición. Para mantener intactos encuadres o marcos manuales, duplica el proyecto antes de aplicar una alternativa.
+
+La selección es local y usa reglas interpretables sobre miniaturas originales. No reconoce sujetos ni caras. Con una sola imagen o muy pocas fotos puede haber alternativas similares.

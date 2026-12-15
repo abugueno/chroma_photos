@@ -52,7 +52,11 @@ class Studio : ViewModel() {
                 strip: Boolean = draft?.scene?.strip ?: false) {
         selected = -1
         save()
-        draft = Draft(propose(album!!.photos,pages,style,round,draft?.scene?.format ?: Format.PORTRAIT,collage,strip).keepTreatments(draft?.scene),style,round)
+        val format = draft?.scene?.format ?: Format.PORTRAIT
+        val direction = Editorial.entries.find { it.code == style }
+        val scene = if (direction != null) editorial(album!!.photos,pages,format,direction,round,draft?.scene)
+            else propose(album!!.photos,pages,style,round,format,collage,strip).keepTreatments(draft?.scene)
+        draft = Draft(scene,style,round)
         page = page.coerceAtMost(pages-1)
     }
     fun load(value: Album) {
@@ -61,7 +65,7 @@ class Studio : ViewModel() {
         draft = null
         history.clear()
         page = 0
-        compose(minOf(3,value.photos.size),0,0)
+        compose(minOf(3,value.photos.size),direct(value.photos).style.code,0)
     }
 }
 
@@ -224,13 +228,25 @@ fun Workspace(vm: Studio) {
                     }
                 }
             }
+            var directions by remember { mutableStateOf(false) }
+            val currentStyle = Editorial.entries.find { it.code == draft.style }
+            TextButton(enabled = !busy,onClick = { directions = true }) {
+                Text("Dirección artística · ${currentStyle?.title ?: "Explorar"}  ▾")
+            }
+            if (directions) DirectionPicker(album,draft,{ directions = false }) { chosen ->
+                vm.save()
+                vm.selected = -1
+                vm.page = 0
+                vm.draft = chosen
+                directions = false
+            }
             var crop by remember(vm.project,vm.selected) { mutableStateOf(false) }
             val cropMode by rememberUpdatedState(crop)
             if (album.photos.size > 1) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 listOf("Retícula","Collage","Tira").take(if (album.photos.size>=3) 3 else 2).forEachIndexed { i,label ->
                     val active = i == (if (scene.strip) 2 else if (scene.collage) 1 else 0)
                     FilterChip(selected = active, enabled = !busy, label = { Text(label) }, onClick = {
-                        if (!active) vm.compose(scene.pages,draft.style,draft.round,i > 0,i == 2)
+                        if (!active) vm.compose(scene.pages,draft.style.takeIf { it < 3 } ?: 0,draft.round,i > 0,i == 2)
                     })
                 }
             }

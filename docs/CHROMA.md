@@ -39,3 +39,9 @@ Importar 1–12 fotos o usar una muestra original. Usar todas las fotos, elegir 
 - Probar determinismo, cobertura de fotos, límites y continuidad con 1/3, 6/8, 15/8, 30/10 y 50/12 fotos/páginas en el motor. Los últimos casos superan a propósito los controles de la interfaz.
 - En emulador comprobar arranque, generación, edición, exportación y reimportación. Verificar cantidad y dimensiones de salida. Pendientes pruebas en teléfono, Android 8, fotos giradas, memoria baja y revisión humana con series reales.
 - Riesgos principales: picos al decodificar originales, pérdida de detalle al ampliar miniaturas, recortes de caras, permisos de proveedores y complejidad de estilos. Limitar muestras, trabajar fuera del hilo UI y exportar página a página. No incorporar material propietario. Registrar procedencia y licencia de recursos futuros.
+
+## Dirección artística implementada
+
+Una muestra de 48 × 48 puntos estima color dominante, luminosidad media, desviación de luminosidad y saturación. La paleta parte del color dominante con menor distancia RGB acumulada y añade hasta tres colores distintos por máxima separación. El orden de decisión prioriza oscuridad u orientación horizontal, saturación, contraste en series de cinco o más imágenes y mezcla de orientaciones. Galería es la opción de reserva.
+
+Cada dirección evalúa 18 candidatos por ronda. El coste combina pérdida estimada de recorte ponderada por tamaño, transiciones de color, protagonismo y contraste de portada y repetición respecto al diseño anterior. El resultado depende de la serie, formato, páginas, dirección, ronda y escena de partida. Es una heurística editorial pendiente de calibración con fotografías reales. Las pruebas incluyen las cinco reglas y 2082 configuraciones editoriales de geometría, cobertura, continuidad y determinismo.
