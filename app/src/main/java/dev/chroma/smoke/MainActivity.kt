@@ -17,7 +17,7 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.*
 
-import androidx.compose.foundation.gestures.detectTapGestures
+import kotlin.math.*
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -425,7 +425,12 @@ fun Workspace(vm: Studio) {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         val x = down.position.x / size.width + vm.page
                         val y = down.position.y / size.width
-                        val id = vm.draft!!.scene.nodes.indexOfLast { it.contains(x,y) }
+                        val layers = vm.draft!!.scene.nodes
+                        val chosen = latestIds.singleOrNull()
+                        val grip = if (!cropMode && !multi && chosen != null)
+                            layers[chosen].grip(vm.page,size.width.toFloat(),18.dp.toPx()) else null
+                        val handle = grip != null && (grip-down.position).getDistance() <= 24.dp.toPx()
+                        val id = if (handle) chosen!! else layers.indexOfLast { it.contains(x,y) }
                         if (id < 0) return@awaitEachGesture
                         val groupId=vm.draft!!.scene.nodes[id].group
                         val groupIds=if(id in latestIds) latestIds else if(groupId==0) setOf(id)
@@ -436,12 +441,26 @@ fun Workspace(vm: Studio) {
                         var raw = vm.draft!!.scene.nodes[id]
                         if (raw.locked || (raw.roll>0 && !inside && vm.draft!!.scene.nodes.any { it.roll==raw.roll && it.locked })) return@awaitEachGesture
                         val tolerance = 7.dp.toPx()/size.width
+                        val center = Offset((raw.x-vm.page+raw.w/2)*size.width,(raw.y+raw.h/2)*size.width)
                         var started = false
                         try { do {
                             val event = awaitPointerEvent()
-                            val delta = event.calculatePan()
-                            val scale = event.calculateZoom()
-                            if (delta != Offset.Zero || scale != 1f) {
+                            val finger = event.changes.firstOrNull { it.id==down.id } ?: break
+                            if (!started && event.changes.size==1 &&
+                                (finger.position-down.position).getDistance()<viewConfiguration.touchSlop) continue
+                            val from = (if(started) finger.previousPosition else down.position)-center
+                            val to = finger.position-center
+                            val delta = if(handle) Offset.Zero else if(!started && event.changes.size==1)
+                                finger.position-down.position else event.calculatePan()
+                            val scale = if(handle) to.getDistance()/from.getDistance().coerceAtLeast(1f)
+                                else event.calculateZoom()
+                            val turn = when {
+                                inside || groupIds.size>1 || raw.roll!=0 -> 0f
+                                handle -> Math.toDegrees(atan2(from.x*to.y-from.y*to.x,
+                                    from.x*to.x+from.y*to.y).toDouble()).toFloat()
+                                else -> event.calculateRotation()
+                            }
+                            if (delta != Offset.Zero || scale != 1f || turn != 0f) {
                                 if (!started) {
                                     vm.selected = id
                                     extras=groupIds-id
@@ -461,7 +480,7 @@ fun Workspace(vm: Studio) {
                                     val factor = scale.coerceIn(minOf(1f,.05f/minOf(n.w,n.h)),maxOf(1f,6f/maxOf(n.w,n.h)))
                                     val w = n.w*factor
                                     val h = n.h*factor
-                                    n.copy(w=w,h=h).move(dx+(n.w-w)/2,dy+(n.h-h)/2,
+                                    n.copy(w=w,h=h,tilt=(n.tilt+turn)%360f).move(dx+(n.w-w)/2,dy+(n.h-h)/2,
                                         current.scene.pages,current.scene.format)
                                 }
                                 if (!inside) {
@@ -500,6 +519,18 @@ fun Workspace(vm: Studio) {
                     drawRect(if (n.locked) Color(0xffffb000) else Color(0xff00bfa5),Offset((n.x-vm.page)*size.width,n.y*size.width),
                         Size(n.w*size.width,n.h*size.width),style = Stroke(2.dp.toPx()))
                     c.restore()
+                    if (ids.size==1 && !crop && !view && !multi) {
+                        n.grip(vm.page,size.width,18.dp.toPx())?.let { pos ->
+                            drawCircle(Color(0xff191a1d),16.dp.toPx(),pos)
+                            drawCircle(Color(0xffdaff68),14.dp.toPx(),pos)
+                            val d=6.dp.toPx()
+                            fun line(a:Float,b:Float,x:Float,y:Float) = drawLine(Color.Black,
+                                pos+Offset(a*d,b*d),pos+Offset(x*d,y*d),2.dp.toPx())
+                            line(-1f,1f,1f,-1f)
+                            line(0f,-1f,1f,-1f); line(1f,-1f,1f,0f)
+                            line(-1f,0f,-1f,1f); line(-1f,1f,0f,1f)
+                        }
+                    }
                 }
             }
             }
@@ -601,7 +632,7 @@ fun Workspace(vm: Studio) {
                     if(effects) EffectEditor(scene,index,vm.page,album,{effects=false}){change(it);effects=false}
                     Tools {
                         Tool("Listo",true){clear()}
-                        if(ids.size==1) Tool("Añadir"){clear()}
+                        if(editable) Tool("Transformar"){panel="size"}
                         Tool(if(multi) "Selección · ${ids.size}" else "Selección",multi){multi=!multi;extras=emptySet()}
                         if(ids.size>1 && editable) {
                             val grouped=node.group!=0 && ids.all { scene.nodes[it].group==node.group }
@@ -640,7 +671,6 @@ fun Workspace(vm: Studio) {
                             Tool("Color"){dialog="ink"}
                             if(node.kind==Kind.SHAPE) Tool("Forma"){panel="mask"}
                         }
-                        Tool("Transformar"){panel="size"}
                         Tool("Alinear"){panel="align"}
                         Tool("Al frente",enabled=!fixed){commit(scene.copy(nodes=scene.nodes.filterIndexed { i,_ -> i !in ids }+scene.nodes.filterIndexed { i,_ -> i in ids }))}
                         Tool("Al fondo",enabled=!fixed){commit(scene.copy(nodes=scene.nodes.filterIndexed { i,_ -> i in ids }+scene.nodes.filterIndexed { i,_ -> i !in ids }))}
@@ -695,4 +725,13 @@ private fun CarouselStrip(scene: Scene, album: Album, current: Int, select: (Int
             }
         }
     }
+}
+
+private fun Node.grip(page:Int, width:Float, inset:Float): Offset? {
+    if (hidden || locked || roll != 0 || min(w,h)*width < inset*3) return null
+    val a = tilt*PI/180
+    val dx = w*width/2-inset
+    val dy = h*width/2-inset
+    return Offset((x-page+w/2)*width+(dx*cos(a)-dy*sin(a)).toFloat(),
+        (y+h/2)*width+(dx*sin(a)+dy*cos(a)).toFloat())
 }
