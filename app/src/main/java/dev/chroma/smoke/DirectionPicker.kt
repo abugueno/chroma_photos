@@ -46,6 +46,9 @@ fun DirectionPicker(album: Album, draft: Draft, close: () -> Unit, choose: (Draf
                     brief.palette.forEach { Box(Modifier.padding(end=5.dp).size(20.dp).background(Color(it),CircleShape)) }
                     Text("Paleta de la serie",style = MaterialTheme.typography.labelMedium)
                 }
+                val faces = album.photos.sumOf { photo -> photo.foci.count { it.face } }
+                Text(if (faces == 0) "Encuadre por detalle local" else "Rostros detectados · $faces",
+                    style = MaterialTheme.typography.labelMedium)
                 Text(brief.reason+".",Modifier.padding(vertical=8.dp))
                 if (options.isEmpty()) LinearProgressIndicator(Modifier.fillMaxWidth())
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {

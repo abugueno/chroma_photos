@@ -8,6 +8,21 @@ fun main() {
     check(direct(neutral.map { it.copy(contrast=.4) }).style == Editorial.ARCHIVE)
     check(direct(neutral.drop(1)+neutral.first().copy(aspect=2f)).style == Editorial.JOURNAL)
     var editorialCount = 0
+    val face = Photo(0,2f,0,foci=listOf(Focus(.86f,.5f,.05f,.12f,true)))
+    val hero = Node(face,0f,0f,1f,1f)
+    val single = Scene(1,0,listOf(hero),0,Format.SQUARE)
+    val protected = single.protectSubjects()
+    check(protected.first.nodes.first().panX < -.5f)
+    val blocked = Node(neutral[1],.5f,0f,.5f,1f)
+    val centered = hero.copy(photo=face.copy(foci=listOf(Focus(.5f,.5f,.04f,.04f,true))))
+    val adjusted = single.copy(nodes=listOf(centered,blocked)).protectSubjects()
+    check(adjusted.first.nodes.first().panX < 0f)
+    val guide = Node(face,.608f,.012f,.4f,.3f)
+    val snapped = guide.snapped(2,1f,.02f)
+    check(kotlin.math.abs(snapped.x-.6f)<.00001f && snapped.y==0f)
+    check(guide.snapped(2,1f,.005f)==guide)
+    check(kotlin.math.abs(guide.copy(x=1.61f,y=.69f).snapped(2,1f,.02f).y-.7f)<.00001f)
+    check(kotlin.math.abs(guide.copy(x=-.01f).snapped(2,1f,.02f).x)<.00001f)
     var total = 0
     val cases = (1..12).flatMap { n -> (1..6).map { n to it } } + listOf(6 to 8,15 to 8,30 to 10,50 to 12)
     for (format in Format.entries) for ((n,p) in cases) for (style in 0..2) for (seed in 0..5) {

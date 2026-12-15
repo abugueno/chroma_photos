@@ -70,4 +70,12 @@ Las nuevas importaciones reciben un estilo inicial. En **Dirección artística**
 
 Galería, Cinemático e Historia en color están disponibles desde una foto. Diario de viaje requiere dos y Archivo analógico tres. El editor conserva filtros y texturas al cambiar la composición. Para mantener intactos encuadres o marcos manuales, duplica el proyecto antes de aplicar una alternativa.
 
-La selección es local y usa reglas interpretables sobre miniaturas originales. No reconoce sujetos ni caras. Con una sola imagen o muy pocas fotos puede haber alternativas similares.
+La selección es local y usa reglas interpretables sobre miniaturas originales. El detector local ubica caras sin identificar personas. Con una sola imagen o muy pocas fotos puede haber alternativas similares.
+
+## Encuadre y ajuste a los bordes
+
+El modelo integrado de ML Kit 16.1.7 procesa miniaturas al importar y abrir un proyecto. Dirección artística indica cuántas caras se localizaron. No se guardan las coordenadas faciales. Si no se detecta un rostro, se estima el punto de mayor detalle por contraste local. La app no solicita acceso a Internet.
+
+Las propuestas nuevas exploran 17 desplazamientos por foto y penalizan los cortes, los rostros sobre divisiones y la cobertura por capas superiores. Es una heurística. Una cara puede quedar tapada si falta espacio o si la detección falla. Las composiciones guardadas mantienen sus ajustes. Para revisar una alternativa, abre Dirección artística y elige una propuesta. Para experimentar sin alterar el original, duplica antes el proyecto.
+
+Al arrastrar, el marco se alinea a menos de 7 dp de los bordes y divisiones. Sigue arrastrando para soltarlo. Recortar mueve solo la imagen interna y no activa este ajuste.

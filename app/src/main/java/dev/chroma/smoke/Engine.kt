@@ -13,7 +13,7 @@ enum class Format(val label: String, val widthPx: Int, val heightPx: Int) {
 
     val height get() = heightPx.toFloat() / widthPx
 }
-data class Photo(val id: Int, val aspect: Float, val color: Int, val light: Double = .5, val contrast: Double = .2, val saturation: Double = .3)
+data class Photo(val id: Int, val aspect: Float, val color: Int, val light: Double = .5, val contrast: Double = .2, val saturation: Double = .3, val foci: List<Focus> = emptyList())
 data class Direction(val background: Int, val margin: Float, val gap: Float)
 enum class Frame { NONE, PRINT, FILM, CRT, VHS }
 enum class Look(val label: String) {
@@ -132,7 +132,7 @@ fun propose(photos: List<Photo>, pages: Int, style: Int, seed: Int, format: Form
         if (strip && photos.size >= 3) filmSpread(photos,pages,art,key,format)
         else if (collage && photos.size > 1) layered(photos,pages,art,key,format)
         else layout.generate(photos,pages,art,key,format)
-    }.minBy(ranker::cost)
+    }.map { it.protectSubjects() }.minBy { (scene,loss) -> ranker.cost(scene)+loss }.first
 }
 
 // Backgrounds partition the full spread. Foreground prints occupy independent slots.

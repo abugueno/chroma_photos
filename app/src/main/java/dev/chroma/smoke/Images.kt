@@ -102,16 +102,11 @@ val renderer = RenderEngine { canvas, width, scene, page, image ->
                 canvas.drawRect(x-side,y-r+edge*.014f,x+w+side,y+h+r+edge*.014f,paint)
             }
         }
-        val border = when (n.frame) {
-            Frame.CRT -> edge*.065f
-            Frame.VHS -> edge*.027f
-            Frame.PRINT -> edge*.064f
-            Frame.FILM -> edge*.029f
-            else -> 0f
-        }
-        val vertical = when(n.frame) { Frame.CRT -> edge*.105f; Frame.FILM -> edge*.135f; else -> border }
-        val iw = w-2*border
-        val ih = h-2*vertical-(if (n.frame == Frame.PRINT) edge*.12f else 0f)
+        val window = aperture(n.frame,w,h)
+        val border = window.left
+        val vertical = window.top
+        val iw = window.width
+        val ih = window.height
         if (n.frame != Frame.NONE) {
             paint.color = if (n.frame == Frame.PRINT) 0xfffffcf4.toInt() else 0xff19181a.toInt()
             val radius = if (n.frame == Frame.PRINT) edge*.016f else 0f

@@ -83,11 +83,11 @@ fun editorial(photos: List<Photo>, pages: Int, format: Format, style: Editorial,
         base.copy(nodes=nodes)
     }
     val old = previous?.nodes?.associateBy { it.photo.id }.orEmpty()
-    return options.minBy { scene ->
+    return options.map { it.protectSubjects() }.minBy { (scene,loss) ->
         val repeated = scene.nodes.count { n ->
             val a = old[n.photo.id]
             a != null && abs(a.x-n.x)+abs(a.y-n.y)+abs(a.w-n.w)+abs(a.h-n.h)<.08f
         }
-        editorialCost(scene)+repeated*.45
-    }.keepTreatments(previous)
+        editorialCost(scene)+repeated*.45+loss
+    }.first.keepTreatments(previous)
 }

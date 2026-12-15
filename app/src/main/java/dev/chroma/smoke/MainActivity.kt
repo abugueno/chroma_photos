@@ -34,7 +34,7 @@ import androidx.lifecycle.ViewModel
 import kotlinx.coroutines.*
 
 data class Album(val images: List<Bitmap>, val uris: List<Uri>) {
-    val photos = images.mapIndexed(analyzer::analyze)
+    val photos = analyzeAlbum(images)
 }
 data class Draft(val scene: Scene, val style: Int, val round: Int)
 class Studio : ViewModel() {
@@ -270,6 +270,9 @@ fun Workspace(vm: Studio) {
                         val id = vm.draft!!.scene.nodes.indexOfLast { it.contains(x,y) }
                         if (id < 0) return@awaitEachGesture
                         val inside = vm.selected == id && cropMode
+                        // Keep the unsnapped position so small successive drags can escape a guide.
+                        var raw = vm.draft!!.scene.nodes[id]
+                        val tolerance = 7.dp.toPx()/size.width
                         var started = false
                         do {
                             val event = awaitPointerEvent()
@@ -283,7 +286,7 @@ fun Workspace(vm: Studio) {
                                 }
                                 val current = vm.draft!!
                                 val nodes = current.scene.nodes.toMutableList()
-                                val n = nodes[id]
+                                val n = if (inside) nodes[id] else raw
                                 val dx = delta.x/size.width
                                 val dy = delta.y/size.width
                                 nodes[id] = if (inside) n.copy(
@@ -296,6 +299,10 @@ fun Workspace(vm: Studio) {
                                     val h = n.h*factor
                                     n.copy(w=w,h=h).move(dx+(n.w-w)/2,dy+(n.h-h)/2,
                                         current.scene.pages,current.scene.format)
+                                }
+                                if (!inside) {
+                                    raw = nodes[id]
+                                    nodes[id] = raw.snapped(current.scene.pages,current.scene.format.height,tolerance)
                                 }
                                 val updated = if (inside || n.roll == 0) nodes else
                                     current.scene.nodes.transformRoll(id,nodes[id],current.scene.pages,current.scene.format.height)
