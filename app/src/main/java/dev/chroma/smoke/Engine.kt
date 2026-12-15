@@ -26,7 +26,7 @@ data class Node(val photo: Photo, val x: Float, val y: Float, val w: Float, val 
     val locked: Boolean = false, val manual: Focus? = null,
     val kind: Kind = Kind.PHOTO, val text: String = "", val ink: Int = 0xff19191b.toInt(),
     val cut: Cut = Cut.RECT, val opacity: Float = 1f, val hidden: Boolean = false,
-    val group: Int = 0, val font: Int = 0) {
+    val group: Int = 0, val font: Int = 0, val contour: List<Vertex> = emptyList()) {
     fun contains(px: Float, py: Float): Boolean {
         if(hidden) return false
         val a = tilt * PI / 180
@@ -294,4 +294,16 @@ fun Scene.arrange(ids:Set<Int>, mode:String,page:Int):Scene {
         result[i]=if(horizontal) n.copy(x=page+pos) else n.copy(y=pos)
     }
     return copy(nodes=result)
+}
+
+// Freehand coordinates are normalized to the inner aperture, never device pixels.
+data class Vertex(val x: Float,val y: Float)
+fun validContour(points: List<Vertex>): Boolean {
+    if (points.size !in 3..1024 || points.any { it.x !in 0f..1f || it.y !in 0f..1f }) return false
+    val area = points.indices.sumOf { i ->
+        val a=points[i]
+        val b=points[(i+1)%points.size]
+        (a.x*b.y-a.y*b.x).toDouble()
+    }
+    return kotlin.math.abs(area) > .001
 }

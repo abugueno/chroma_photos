@@ -33,6 +33,8 @@ val analyzer = PhotoIntelligence<Bitmap> { id, image ->
 }
 
 fun Context.decode(uri: Uri, limit: Int): Bitmap {
+    if (uri.scheme=="file" && uri.lastPathSegment?.endsWith(".svg")==true)
+        return renderVector(java.io.File(requireNotNull(uri.path)),limit)
     fun stream() = requireNotNull(contentResolver.openInputStream(uri))
     val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     stream().use { BitmapFactory.decodeStream(it, null, options) }
@@ -153,7 +155,8 @@ val renderer = RenderEngine { canvas, width, scene, page, image ->
         if (n.frame == Frame.CRT) canvas.clipPath(Path().apply {
             addRoundRect(aperture,edge*.083f,edge*.083f,Path.Direction.CW)
         }) else canvas.clipRect(aperture)
-        if (n.cut != Cut.RECT) canvas.clipPath(outline(n.cut,aperture))
+        if (n.contour.isNotEmpty()) canvas.clipPath(contourPath(n.contour,aperture))
+        else if (n.cut != Cut.RECT) canvas.clipPath(outline(n.cut,aperture))
         canvas.save()
         val dx = ((if (odd) halfH else halfW)-iw/2)*n.panX
         val dy = ((if (odd) halfW else halfH)-ih/2)*n.panY

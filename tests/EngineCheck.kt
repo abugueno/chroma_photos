@@ -52,6 +52,14 @@ fun main() {
     check(canvas.arrange(setOf(0,1),"Arriba",0).nodes.take(2).all { it.y==0f })
     val layoutX=canvas.arrange(setOf(0,1,2),"Distribuir X",0)
     check(layoutX.nodes.first().x==0f && layoutX.nodes.all { it.x+it.w<=1.00001f })
+    val contour=listOf(Vertex(.1f,.1f),Vertex(.9f,.2f),Vertex(.5f,.95f))
+    check(validContour(contour))
+    check(!validContour(contour.take(2)))
+    check(!validContour(List(4) { Vertex(.5f,.5f) }))
+    check(!validContour(contour+Vertex(-.2f,.2f)))
+    check(!validContour(contour+Vertex(Float.NaN,.2f)))
+    val masked=single.copy(nodes=listOf(hero.copy(contour=contour)))
+    check(masked.reframe(Format.WIDE).nodes.single().contour==contour)
     var total = 0
     val cases = (1..12).flatMap { n -> (1..6).map { n to it } } + listOf(6 to 8,15 to 8,30 to 10,50 to 12)
     for (format in Format.entries) for ((n,p) in cases) for (style in 0..2) for (seed in 0..5) {

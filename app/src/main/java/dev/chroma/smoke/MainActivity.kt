@@ -286,9 +286,14 @@ fun Workspace(vm: Studio) {
         vm.album=Album(images,files,photos)
         commit(scene.copy(free=true,nodes=scene.nodes+copies),scene.nodes.size)
     }
-    val insert=rememberLauncherForActivityResult(PickVisualMedia()) { uri ->
+    fun insertResource(uri: Uri?,vector:Boolean) {
         if(uri!=null) work {
-            val incoming=withContext(Dispatchers.IO) { store.importAlbum(listOf(uri)) }
+            val incoming=try { withContext(Dispatchers.IO) { store.importAlbum(listOf(uri),vector) } }
+            catch(e:Exception) {
+                if(!vector || e is CancellationException) throw e
+                message("SVG no compatible. Usa un SVG estático de hasta 2 MB, con los objetos convertidos a trazados.")
+                return@work
+            }
             val photo=incoming.photos.first().copy(id=album.photos.size)
             val width=minOf(.77f,.76f*scene.format.height*photo.aspect)
             val h=width/photo.aspect
@@ -296,6 +301,8 @@ fun Workspace(vm: Studio) {
             add(Node(photo,vm.page+(1-width)/2,(scene.format.height-h)/2,width,h))
         }
     }
+    val insert=rememberLauncherForActivityResult(PickVisualMedia()) { insertResource(it,false) }
+    val vectorPicker=rememberLauncherForActivityResult(OpenDocument()) { insertResource(it,true) }
     if(create) NewStudio({create=false}) { format,pages ->
         create=false
         vm.project=System.currentTimeMillis()
@@ -307,6 +314,10 @@ fun Workspace(vm: Studio) {
     }
     fun close() { dialog="" }
     when(dialog) {
+        "draw" -> if(node!=null) MaskStudio(node,album.images[node.photo.id],::close) { path ->
+            change(node.copy(cut=Cut.RECT,contour=path))
+            close()
+        }
         "layers","swap" -> LayerPicker(scene,album,if(dialog=="swap") index else null,::close) { i ->
             if(dialog=="swap") commit(scene.swap(index,i),index)
             else {
@@ -522,9 +533,14 @@ fun Workspace(vm: Studio) {
                             Tool("Textura"){panel="texture"}
                         }
                         "format" -> Tools { Format.entries.forEach { f -> Tool(f.label,scene.format==f,!fixed) { commit(scene.reframe(f)) } } }
-                        "shape","mask" -> Tools { Cut.entries.forEach { cut ->
-                            Tool(cut.title,panel=="mask" && node?.cut==cut) {
-                                if(panel=="shape") add(graphicNode(Kind.SHAPE,cut)) else edit { it.copy(cut=cut) }
+                        "shape","mask" -> Tools {
+                            if(panel=="mask" && node?.kind==Kind.PHOTO && ids.size==1) {
+                                Tool("Dibujar",true){dialog="draw"}
+                                if(node.contour.isNotEmpty()) Tool("Quitar máscara"){change(node.copy(contour=emptyList()))}
+                            }
+                            Cut.entries.forEach { cut ->
+                            Tool(cut.title,panel=="mask" && node?.cut==cut && node.contour.isEmpty()) {
+                                if(panel=="shape") add(graphicNode(Kind.SHAPE,cut)) else edit { it.copy(cut=cut,contour=emptyList()) }
                             }
                         } }
                         "texture" -> Tools { listOf("Papel","Rayado","Arañazos").forEachIndexed { i,name ->
@@ -635,6 +651,10 @@ fun Workspace(vm: Studio) {
                         DockItem("▧","Foto"){
                             if(album.images.size>=24) message("Límite de 24 imágenes por proyecto")
                             else insert.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
+                        }
+                        DockItem("◇","SVG"){
+                            if(album.images.size>=24) message("Límite de 24 imágenes por proyecto")
+                            else vectorPicker.launch(arrayOf("image/svg+xml","application/xml","text/xml"))
                         }
                         DockItem("Tt","Texto"){dialog="text"}
                         DockItem("◯","Forma"){panel="shape"}

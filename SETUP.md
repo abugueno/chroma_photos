@@ -61,3 +61,17 @@ adb -e shell am start -W -n dev.chroma.smoke/.MainActivity
 - El emulador arrancó temporalmente con -read-only -no-window -no-audio -no-snapshot -port 5580. Durante el inicio apareció device offline. Al terminar el arranque, adb devices indicó device y sys.boot_completed devolvió 1. Si se repite, espera esa confirmación antes de instalar.
 - En emulator-5580, adb install -r devolvió Success y am start -W devolvió Status: ok. El arranque en frío tardó 2203 ms. UI Automator encontró el texto exacto «Prueba de Jetpack Compose» en la interfaz. Al cerrar esta sesión temporal se descartan sus cambios.
 - SHA-256 del APK probado: `e31869ef12f494c889a653529eae3bab5ba0a81772eda34c3de5889adacb82cf`. Puede cambiar al recompilar. Es un APK de depuración para pruebas locales. No se verificaron un teléfono físico ni una firma de publicación.
+
+## Prueba por USB en un teléfono Android
+
+Ejecuta estos comandos desde la raíz en macOS, con un único teléfono autorizado por USB y desbloqueado. El selector -d evita instalar en los emuladores.
+
+```sh
+source ./android-env.sh
+./gradlew :app:assembleDebug
+adb devices -l
+adb -d install -r app/build/outputs/apk/debug/app-debug.apk
+adb -d shell am start -W -n dev.chroma.smoke/.MainActivity
+```
+
+Antes de instalar, espera a que el teléfono aparezca como device. Si aparece unauthorized, revisa el aviso en el teléfono y confirma solo un equipo de confianza. Si la firma no coincide, detén la instalación para evitar perder datos. Desactiva la depuración al finalizar. La versión de prueba usa almacenamiento privado local. La instalación no copia proyectos del emulador.

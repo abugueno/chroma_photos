@@ -90,3 +90,9 @@ Al arrastrar, el marco se alinea a menos de 7 dp de los bordes y divisiones. Sig
 - **Punto focal** abre la imagen completa. Toca el detalle importante y pulsa Aplicar. Se centra hasta donde permite el recorte sin dejar huecos. El foco elegido sustituye la detección automática de esa foto en nuevas propuestas. Usa **Usar enfoque automático** para quitarlo.
 - **Bloquear** protege la capa y evita mover su tira completa. Mientras haya bloqueos, se conserva la estructura del diseño. Otra versión redistribuye las fotos libres si hay al menos dos. Desbloquea desde Capas para habilitar cambios de formato, páginas, estilo y orden de capas.
 - Los bloqueos y focos manuales se guardan en el proyecto. La cuadrícula es una preferencia temporal de edición.
+
+## SVG y máscaras a mano alzada
+
+**SVG** abre el selector de archivos. Usa dibujos estáticos UTF-8 de hasta 2 MiB con viewBox o dimensiones. Convierte texto y símbolos complejos a trazados. No se admiten scripts, entidades, imágenes incrustadas, patrones ni referencias use. El proyecto conserva una copia privada y utiliza [AndroidSVG 1.4](https://bigbadaboom.github.io/androidsvg/) para renderizarla con transparencia, hasta 900 px en la previsualización y 3000 px en la exportación. Se edita como una capa completa.
+
+Selecciona una foto o SVG y pulsa **Máscara → Dibujar**. Traza un contorno cerrado alrededor de lo que quieres conservar. Se une el último punto con el primero. Puedes reemplazar el trazo, deshacer el último intento, borrar y ver el recorte antes de aplicar. **Quitar máscara** restaura el marco sin recorte libre. Solo se conserva un contorno de hasta 1024 puntos por capa. La máscara se aplica dentro del marco y no modifica el original.

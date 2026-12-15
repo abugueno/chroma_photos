@@ -74,3 +74,12 @@ fun Canvas.graphicLayer(n:Node,b:RectF) {
         else -> Unit
     }
 }
+
+fun contourPath(points: List<Vertex>, box: RectF) = Path().apply {
+    points.forEachIndexed { i,p ->
+        val x=box.left+p.x*box.width()
+        val y=box.top+p.y*box.height()
+        if(i==0) moveTo(x,y) else lineTo(x,y)
+    }
+    close()
+}
