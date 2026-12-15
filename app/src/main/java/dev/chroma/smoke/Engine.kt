@@ -1,0 +1,82 @@
+package dev.chroma.smoke
+
+import kotlin.math.*
+import kotlin.random.Random
+
+const val HEIGHT = 1.25f
+data class Photo(val id: Int, val aspect: Float, val color: Int)
+data class Direction(val background: Int, val margin: Float, val gap: Float)
+data class Node(val photo: Photo, val x: Float, val y: Float, val w: Float, val h: Float) {
+    fun visible(page: Int) = x < page + 1 && x + w > page
+    fun move(dx: Float, dy: Float, pages: Int) = copy(
+        x = (x + dx).coerceIn(-w * .85f, pages - w * .15f),
+        y = (y + dy).coerceIn(-h * .85f, HEIGHT - h * .15f)
+    )
+}
+data class Scene(val pages: Int, val background: Int, val nodes: List<Node>, val seed: Int)
+
+fun interface PhotoIntelligence<T> { fun analyze(id: Int, input: T): Photo }
+fun interface ArtDirection { fun choose(photos: List<Photo>, style: Int): Direction }
+fun interface LayoutIntelligence { fun generate(photos: List<Photo>, pages: Int, art: Direction, seed: Int): Scene }
+fun interface CreativeRanking { fun cost(scene: Scene): Double }
+
+val director = ArtDirection { photos, style ->
+    when (style) {
+        0 -> Direction(0xfff6f1e7.toInt(), .055f, .022f)
+        1 -> Direction(0xff18191b.toInt(), .025f, .009f)
+        else -> Direction(photos.first().color, .10f, .035f)
+    }
+}
+
+val layout = LayoutIntelligence { photos, pages, art, seed ->
+    require(photos.isNotEmpty() && pages > 0)
+    val random = Random(seed)
+    val inputs = photos.shuffled(random)
+    val groups = min(pages, inputs.size)
+    val counts = IntArray(groups) { 1 }
+    repeat(inputs.size - groups) {
+        val i = counts.indices.minBy { counts[it] + random.nextFloat() * 2.4f }
+        counts[i]++
+    }
+    val nodes = mutableListOf<Node>()
+    fun split(start: Int, n: Int, x: Float, y: Float, w: Float, h: Float) {
+        if (n == 1) {
+            nodes += Node(inputs[start], x, y, w, h)
+            return
+        }
+        val left = n / 2
+        val ratio = (left.toFloat() / n + random.nextFloat() * .2f - .1f).coerceIn(.30f,.65f)
+        val g = art.gap
+        if (w > h * (.65f + random.nextFloat() * .65f)) {
+            val a = (w - g) * ratio
+            split(start, left, x, y, a, h)
+            split(start + left, n - left, x + a + g, y, w - a - g, h)
+        } else {
+            val a = (h - g) * ratio
+            split(start, left, x, y, w, a)
+            split(start + left, n - left, x, y + a + g, w, h - a - g)
+        }
+    }
+    var cursor = 0
+    val m = art.margin
+    for (i in counts.indices) {
+        val start = i * pages / groups
+        val end = (i + 1) * pages / groups
+        split(cursor, counts[i], start + m, m, end - start - 2*m, HEIGHT - 2*m)
+        cursor += counts[i]
+    }
+    Scene(pages, art.background, nodes, seed)
+}
+
+val ranker = CreativeRanking { scene ->
+    val crop = scene.nodes.sumOf { abs(ln((it.w / it.h / it.photo.aspect).toDouble())) }
+    val jumps = scene.nodes.zipWithNext().sumOf { (a,b) ->
+        listOf(0,8,16).sumOf { abs((a.photo.color shr it and 255) - (b.photo.color shr it and 255)) }
+    }
+    crop + jumps / 1800.0
+}
+
+fun propose(photos: List<Photo>, pages: Int, style: Int, seed: Int): Scene {
+    val art = director.choose(photos, style)
+    return (0..11).map { layout.generate(photos, pages, art, seed * 12 + it) }.minBy(ranker::cost)
+}

@@ -1,2 +1,27 @@
-# chroma_photos
-CHROMA · Estudio editorial de carruseles fotográficos para Android con Kotlin y Jetpack Compose.
+# CHROMA Photos
+
+Editor local de carruseles fotográficos para Android. Prototipo 0.2 con Kotlin y Jetpack Compose.
+
+## Probar el editor
+
+Abre la raíz del repositorio en Android Studio, sincroniza Gradle y ejecuta el módulo app. La muestra contiene seis ilustraciones generadas en el dispositivo. Para usar imágenes propias, pulsa **Importar fotos** y elige de 1 a 12 archivos.
+
+- Elige de 1 a 6 páginas 4:5 y una dirección visual entre Papel, Tinta y Croma.
+- Pulsa **Otra versión** para regenerar. Arrastra una foto para moverla y usa **Deshacer** para recuperar el estado anterior.
+- **Exportar** guarda un JPG de 1080 × 1350 por página en Pictures/CHROMA desde Android 10. En versiones anteriores se solicita una carpeta.
+
+Los proyectos se mantienen en memoria. Exporta antes de cerrar. La aplicación no solicita permiso de Internet. Las fotos y los archivos generados permanecen fuera del repositorio.
+
+## Desarrollo
+
+Consulta la [configuración inicial](SETUP.md), el [documento maestro](docs/CHROMA.md) y la [especificación V2](docs/CHROMA-V2.txt). La versión 0.1 de SETUP.md documenta la prueba de entorno, sustituida por el editor.
+
+En macOS con Android Studio instalado en la ruta habitual, ejecuta desde la raíz:
+
+```sh
+source ./android-env.sh
+./gradlew :app:assembleDebug
+bash tests/check.sh
+```
+
+La prueba de geometría usa el compilador Kotlin incluido en la distribución de Gradle del proyecto. Se probaron 1368 combinaciones de cantidades, estilos y semillas. En un emulador ARM64 API 37 se comprobó el arranque y la exportación de tres JPG de 1080 × 1350. Pendientes la validación con fotografías reales y las pruebas de rendimiento en teléfono físico.

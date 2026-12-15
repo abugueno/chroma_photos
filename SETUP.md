@@ -1,0 +1,63 @@
+# CHROMA · Preparación de Android (prueba inicial 0.1)
+
+Auditoría local del 15 de diciembre de 2026. El módulo `app` solo muestra «Prueba de Jetpack Compose». El identificador provisional `dev.chroma.smoke` permite distinguir la prueba de la futura aplicación. No solicita permisos ni incorpora funciones del producto.
+
+## Inventario del Mac
+
+| Componente | Resultado y método |
+|---|---|
+| Sistema | macOS 26.6.2 (25G83), Apple M4 arm64, 16 GiB de RAM. Comprobado con sw_vers, uname y sysctl. |
+| Disco | df -h indicó 87 GiB libres al inicio y 85 GiB durante la compilación. |
+| Android Studio | Instalado en /Applications. Info.plist indica 2026.2 y product-info.json identifica AndroidStudio2026.2.3, build AI-262.10968.63.2623.17128235. No se probó la interfaz gráfica. |
+| SDK | ~/Library/Android/sdk, Android 17 API 37.0 revisión 2, fuentes e imagen Google Play ARM64 revisión 7. Build Tools 36.0.0. Verificado en source.properties. |
+| Java | JBR de Android Studio, OpenJDK y javac 25.0.4.1 comprobados desde terminal. El código apunta a Java 17. |
+| Gradle | Wrapper 9.4.1 del proyecto. Sin Gradle global. |
+| Kotlin | Integrado en Android Gradle Plugin (AGP) 9.2.0. Plugin de Kotlin y compilador de Compose 2.2.10. Sin kotlinc global. |
+| Interfaz | Compose BOM 2025.10.01, Material 3 y Activity Compose 1.11.0. |
+| Git y Python | git --version devolvió 2.56.1 y python3 --version devolvió 3.15.3. Repositorio Git preexistente. Python no interviene en la compilación. |
+| ADB | 1.0.41, Platform Tools 37.0.3. |
+| Emulador | 37.3.10.0, AVD Medium_Phone_API_37.0. emulator -accel-check devolvió 0 con Hypervisor.Framework. |
+
+## Configuración y compatibilidad
+
+Se reutilizaron el SDK y el JDK instalados. El sistema no encontraba un Java registrado mediante java_home y faltaban adb y emulator en PATH. El archivo android-env.sh configura JAVA_HOME, ANDROID_HOME y PATH para la terminal actual. No cambia el perfil de shell. local.properties contiene la ruta del SDK de este Mac y se excluye de Git, al igual que las compilaciones y claves.
+
+Se descargó el [Wrapper oficial](https://github.com/gradle/gradle/tree/v9.4.1) y se comprobó el SHA-256 del JAR antes de ejecutarlo. La suma de la distribución está fijada en gradle/wrapper/gradle-wrapper.properties. Gradle descarga las herramientas del proyecto y las dependencias en ~/.gradle. La firma de desarrollo utiliza el almacén local de depuración de Android. No compartas la clave.
+
+[AGP 9.2](https://developer.android.com/build/releases/agp-9-2-0-release-notes) admite API 37.0 y especifica Gradle 9.4.1, Build Tools 36.0.0 y JDK mínimo 17. [Gradle admite Java 25 desde 9.1.0](https://docs.gradle.org/current/userguide/compatibility.html#java_runtime). No hace falta instalar Gradle, Kotlin ni otro JDK globalmente. No se detectó una actualización obligatoria para esta prueba. No se encontró sdkmanager en el SDK ni en PATH. Es opcional y se puede instalar desde Tools → SDK Manager → SDK Tools → Android SDK Command-line Tools (latest) → Apply.
+
+## Repetir desde Terminal
+
+En una terminal nueva del mismo Mac ejecuta lo siguiente.
+
+```sh
+cd "$HOME/Documents/ChatGPT/Desarrollo Android"
+source ./android-env.sh
+./gradlew :app:assembleDebug
+"$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose app/build/outputs/apk/debug/app-debug.apk
+```
+
+La primera compilación requiere conexión a internet. Si cambias de Mac, adapta android-env.sh y deja que Android Studio regenere local.properties. El proyecto usa compileSdk y targetSdk 37. El mínimo provisional es API 26 (Android 8.0), sin pruebas en ese nivel.
+
+## Abrir en Android Studio
+
+1. Selecciona Open y elige la carpeta Desarrollo Android que contiene settings.gradle.kts.
+2. Espera la sincronización de Gradle. Si pide un JDK, elige el incluido en Android Studio en Settings → Build, Execution, Deployment → Build Tools → Gradle → Gradle JDK.
+3. En Device Manager inicia Medium_Phone_API_37.0 y espera a que aparezca la pantalla de inicio.
+4. Selecciona el módulo app y el emulador. Pulsa Run ▶. Debe aparecer «Prueba de Jetpack Compose».
+
+Para instalar desde Terminal con un único emulador abierto, usa la misma sesión configurada arriba.
+
+```sh
+adb devices
+adb -e install -r app/build/outputs/apk/debug/app-debug.apk
+adb -e shell am start -W -n dev.chroma.smoke/.MainActivity
+```
+
+## Resultado de la prueba e incidencias
+
+- La primera compilación terminó con BUILD SUCCESSFUL en 1 min 8 s, con 36 tareas ejecutadas, incluida compileDebugKotlin. Gradle no pudo retirar los símbolos de libandroidx.graphics.path.so y empaquetó la biblioteca intacta. No impidió la ejecución.
+- apksigner confirmó una firma APK v2 con un firmante. JDK 25 mostró un aviso de acceso nativo de Conscrypt. La verificación terminó correctamente sin alterar las restricciones de Java.
+- El emulador arrancó temporalmente con -read-only -no-window -no-audio -no-snapshot -port 5580. Durante el inicio apareció device offline. Al terminar el arranque, adb devices indicó device y sys.boot_completed devolvió 1. Si se repite, espera esa confirmación antes de instalar.
+- En emulator-5580, adb install -r devolvió Success y am start -W devolvió Status: ok. El arranque en frío tardó 2203 ms. UI Automator encontró el texto exacto «Prueba de Jetpack Compose» en la interfaz. Al cerrar esta sesión temporal se descartan sus cambios.
+- SHA-256 del APK probado: `e31869ef12f494c889a653529eae3bab5ba0a81772eda34c3de5889adacb82cf`. Puede cambiar al recompilar. Es un APK de depuración para pruebas locales. No se verificaron un teléfono físico ni una firma de publicación.

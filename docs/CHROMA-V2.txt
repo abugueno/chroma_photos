@@ -1,0 +1,645 @@
+# CHROMA V2 — Advanced Generative Editorial Engine & Free Creative Studio
+
+## 1. Actualización de la visión del producto
+
+Amplía la especificación anterior del proyecto CHROMA.
+
+La distribución automática definida inicialmente es insuficiente. No quiero una aplicación limitada a seleccionar fotografías y colocarlas en plantillas convencionales.
+
+Quiero construir un estudio creativo generativo que combine análisis inteligente de fotografías, dirección artística, diseño editorial, composición paramétrica, edición libre y aprendizaje de preferencias.
+
+Mantén todos los requisitos técnicos anteriores que no entren en conflicto con esta ampliación. En caso de conflicto, prioriza esta nueva especificación.
+
+La aplicación debe inspirarse funcionalmente en SCRL, Canva, Unfold y herramientas de fotografía analógica, sin copiar código ni recursos propietarios.
+
+## 2. Modos de creación
+
+Implementa tres modos independientes que compartan el mismo motor de renderizado y editor.
+
+### Smart Create
+
+Generación automática de carruseles completos mediante análisis fotográfico, dirección artística y optimización de layouts.
+
+### Creative Assistant
+
+Recomendación de fotografías, paletas, agrupaciones, estilos y composiciones parciales. El usuario construye el carrusel con asistencia inteligente.
+
+### Free Studio
+
+Creación de carruseles desde un lienzo completamente vacío, sin necesidad de utilizar recomendaciones automáticas.
+
+El usuario debe poder alternar entre estos modos dentro de un mismo proyecto.
+
+## 3. Configuración de generación
+
+Antes de generar propuestas, permite configurar:
+
+- Cantidad de fotografías importadas.
+- Cantidad exacta o rango de fotografías que se desea utilizar.
+- Cantidad de diapositivas por carrusel.
+- Cantidad de carruseles alternativos completos.
+- Relación de aspecto.
+- Estilo editorial principal.
+- Estilos secundarios compatibles.
+- Paleta cromática objetivo.
+- Nivel de libertad creativa.
+- Densidad visual.
+- Intensidad de superposición.
+- Uso de marcos fotográficos.
+- Uso de máscaras geométricas.
+- Uso de texturas.
+- Uso de tipografía.
+- Uso de filtros fotográficos.
+- Uso de fotografías que atraviesen diapositivas.
+- Nivel de continuidad narrativa.
+- Nivel de experimentación.
+- Fotografías obligatorias y excluidas.
+- Fotografías que deben utilizarse como portada o cierre.
+
+Diferencia explícitamente la cantidad de fotografías, la cantidad de diapositivas y la cantidad de propuestas completas.
+
+Permite seleccionar cantidades manualmente o delegar su determinación al algoritmo.
+
+Si el usuario solicita una combinación de cantidades incompatible con las restricciones de diseño, informa del problema y propone alternativas. No descartes silenciosamente fotografías obligatorias.
+
+## 4. Dirección artística automática
+
+Implementa un módulo Art Direction Engine independiente del motor de selección cromática.
+
+Este módulo debe determinar:
+
+- Identidad estética del proyecto.
+- Paleta cromática principal y secundaria.
+- Jerarquía visual.
+- Densidad compositiva.
+- Ritmo entre diapositivas.
+- Recursos gráficos compatibles.
+- Tratamientos fotográficos.
+- Tipografía.
+- Fondos y texturas.
+- Estructuras compositivas apropiadas.
+
+Debe ser capaz de seleccionar un estilo editorial automáticamente según el material disponible o respetar uno elegido manualmente.
+
+No reduzcas los estilos editoriales a filtros fotográficos.
+
+Cada estilo debe definir reglas de composición, proporciones, densidad, geometría, márgenes, alineaciones, tratamientos, recursos permitidos y restricciones.
+
+## 5. Biblioteca editorial extensible
+
+Implementa inicialmente las siguientes familias de estilos:
+
+1. Analog Film Archive.
+2. High Fashion Editorial.
+3. Cinematic Nostalgia.
+4. Streetwear Zine.
+5. Swiss Editorial.
+6. Travel Journal.
+7. Experimental Mixed Media.
+8. Chromatic Story.
+9. Minimal Luxury.
+10. Brutalist Editorial.
+11. Documentary Photography.
+12. Retro Y2K.
+13. Vintage Scrapbook.
+14. Japanese Minimalism.
+15. Contemporary Art Gallery.
+16. Automatic Hybrid.
+
+Cada estilo debe contar con un esquema de configuración extensible y versionado.
+
+Evalúa la utilización de JSON o un DSL declarativo para representar estilos sin modificar el código del motor.
+
+Define parámetros como:
+
+- Distribución de densidad.
+- Márgenes.
+- Espaciado.
+- Retículas.
+- Número mínimo y máximo de elementos por composición.
+- Distribución de tamaños.
+- Rotaciones permitidas.
+- Superposición permitida.
+- Familias tipográficas.
+- Recursos gráficos compatibles.
+- Máscaras permitidas.
+- Reglas de color.
+- Tratamientos fotográficos.
+- Reglas de continuidad.
+- Reglas de composición.
+- Restricciones de legibilidad y recorte.
+
+Permite crear estilos personalizados, duplicar estilos existentes y combinar estilos compatibles.
+
+## 6. Gramática visual generativa
+
+No implementes únicamente una biblioteca de plantillas rígidas.
+
+Construye una gramática visual que permita generar composiciones mediante reglas, primitivas y transformaciones.
+
+Incluye primitivas como:
+
+- Full Bleed.
+- Diptych.
+- Triptych.
+- Hero + Details.
+- Asymmetric Grid.
+- Masonry.
+- Contact Sheet.
+- Negative Space.
+- Layered Collage.
+- Film Strip.
+- Magazine Cover.
+- Split Screen.
+- Panorama.
+- Circular Composition.
+- Floating Elements.
+- Modular Grid.
+- Geometric Composition.
+- Framed Composition.
+- Editorial Spread.
+- Mixed Media Composition.
+
+Cada primitiva debe ser paramétrica.
+
+Permite modificar su tamaño, proporción, cantidad de elementos, orientación, distribución, espaciado, rotación, capas y relación con otras primitivas.
+
+Las primitivas pueden ocupar una fracción de una diapositiva, una diapositiva completa o atravesar varias diapositivas.
+
+El sistema debe ser capaz de generar composiciones que no existían previamente como plantillas fijas.
+
+Utiliza un enfoque híbrido de reglas de diseño, restricciones y optimización.
+
+## 7. Generación adaptativa según cantidad de fotografías
+
+El motor debe adaptar automáticamente la estructura compositiva al número de fotografías y diapositivas solicitado.
+
+Ejemplos:
+
+- 6 fotografías en 8 diapositivas: composición minimalista, panoramas, espacios negativos y continuidad.
+- 15 fotografías en 8 diapositivas: composición editorial equilibrada.
+- 30 fotografías en 10 diapositivas: combinación de collages, tiras fotográficas y fotografías protagonistas.
+- 50 fotografías en 12 diapositivas: composición densa, hojas de contacto, agrupaciones temáticas y variaciones de ritmo.
+
+Estos ejemplos son orientativos, no reglas rígidas.
+
+No distribuyas simplemente el mismo número de fotografías en cada diapositiva.
+
+Introduce variabilidad de densidad visual para generar ritmo.
+
+Permite definir la densidad como minimalista, equilibrada, densa o dinámica.
+
+## 8. Motor de optimización compositiva
+
+Formula la generación como un problema de optimización multiobjetivo.
+
+Evalúa métodos como:
+
+- Constraint programming.
+- Constraint satisfaction problems.
+- Beam search.
+- Algoritmos greedy.
+- Simulated annealing.
+- Algoritmos genéticos.
+- Búsqueda estocástica.
+- Optimización combinatoria.
+
+Selecciona inicialmente el método más eficiente, interpretable y adecuado para Android.
+
+No introduzcas complejidad algorítmica sin medir su beneficio.
+
+Las variables de decisión deben incluir:
+
+- Fotografías seleccionadas.
+- Orden de fotografías.
+- Posiciones X e Y.
+- Tamaños.
+- Rotaciones.
+- Recortes.
+- Máscaras.
+- Marcos.
+- Capas.
+- Colores de fondo.
+- Tipografía.
+- Texturas.
+- Primitivas compositivas.
+- Estilos aplicados.
+- Transiciones entre diapositivas.
+
+Distingue restricciones duras y blandas.
+
+Restricciones duras:
+
+- Respetar fotografías obligatorias.
+- Respetar elementos bloqueados.
+- Respetar dimensiones de exportación.
+- Respetar cantidades exactas cuando sean solicitadas.
+- Evitar elementos inválidos o completamente fuera del lienzo.
+- Mantener coherencia geométrica entre previsualización y exportación.
+
+Restricciones blandas:
+
+- Equilibrio visual.
+- Armonía cromática.
+- Diversidad de estructuras.
+- Coherencia narrativa.
+- Conservación de sujetos importantes.
+- Uso apropiado del espacio negativo.
+- Ritmo visual.
+- Jerarquía.
+- Continuidad entre diapositivas.
+- Coherencia de recursos gráficos.
+- Variedad estética.
+- Ausencia de superposiciones accidentales.
+- Preferencias personales.
+
+Genera candidatos internamente, evalúalos y presenta las mejores propuestas.
+
+Incluye una penalización por similitud entre propuestas para evitar que las alternativas sean simples variaciones menores.
+
+Utiliza semillas reproducibles para poder regenerar resultados.
+
+## 9. Biblioteca de marcos fotográficos
+
+Construye un sistema de marcos reutilizables e independientes de las fotografías.
+
+Incluye como mínimo las siguientes familias:
+
+- Negativo de película de 35 mm.
+- Película de formato medio 120.
+- Tiras de película con múltiples fotografías.
+- Hojas de contacto.
+- Polaroid.
+- Fotografía instantánea.
+- Photo Booth.
+- Diapositivas fotográficas vintage.
+- Televisores CRT.
+- Pantallas de VHS.
+- Visores de videocámaras.
+- Monitores de computadores retro.
+- Marcos de fotografías impresas.
+- Postales.
+- Papel rasgado.
+- Marcos de laboratorio fotográfico.
+- Marcos de revistas.
+- Marcos de álbumes.
+- Marcos minimalistas.
+- Marcos geométricos.
+
+Utiliza las imágenes de referencia que adjuntaré al proyecto para comprender la estética de las tiras de película, negativos individuales y fotografías integradas dentro de televisores retro.
+
+No copies literalmente recursos propietarios. Crea recursos originales o utiliza recursos con licencias compatibles.
+
+Los marcos deben poder contener una o varias fotografías.
+
+Cada marco debe definir:
+
+- Dimensiones.
+- Regiones de inserción de fotografías.
+- Máscaras.
+- Capas de fondo y primer plano.
+- Transparencias.
+- Bordes.
+- Texturas.
+- Elementos decorativos.
+- Parámetros configurables.
+- Transformaciones permitidas.
+
+Para marcos como televisores CRT, permite aplicar deformaciones de perspectiva, curvatura de pantalla, scanlines, reflejos y viñeta cuando sea técnicamente viable.
+
+Para tiras de película, permite cambiar cantidad de fotogramas, separación, perforaciones, numeración y orientación.
+
+Evalúa SVG, PNG con transparencia y generación procedural para representar estos recursos.
+
+## 10. Sistema de máscaras y formas
+
+Implementa un motor de máscaras no destructivas.
+
+Incluye:
+
+- Círculos.
+- Óvalos.
+- Rectángulos.
+- Rectángulos redondeados.
+- Arcos.
+- Triángulos.
+- Diamantes.
+- Hexágonos.
+- Estrellas.
+- Cápsulas.
+- Formas orgánicas.
+- Papel rasgado.
+- Formas irregulares.
+- Máscaras vectoriales personalizadas.
+- Máscaras dibujadas manualmente.
+
+Permite ajustar la fotografía dentro de la máscara mediante desplazamiento, escala, rotación y recorte.
+
+Permite modificar:
+
+- Tamaño de máscara.
+- Proporción.
+- Radio de esquinas.
+- Borde.
+- Opacidad.
+- Sombra.
+- Suavizado.
+- Feathering.
+- Rotación.
+
+En fases avanzadas, incorpora segmentación local de imágenes para separar sujetos del fondo y crear composiciones con siluetas recortadas.
+
+## 11. Motor de filtros y tratamientos fotográficos
+
+Implementa procesamiento fotográfico no destructivo.
+
+Incluye presets originales inspirados en:
+
+- Película analógica cálida.
+- Película analógica fría.
+- Fotografía instantánea.
+- Fotografía de cámara desechable.
+- Sepia.
+- Blanco y negro.
+- Cinematic Teal & Orange.
+- Vintage Faded.
+- Direct Flash.
+- VHS Lo-Fi.
+- CRT.
+- Dreamy Halation.
+- Light Leaks.
+- High Contrast Editorial.
+- Muted Fashion.
+- Cross Processing.
+
+No afirmes reproducir exactamente películas comerciales si no existe una calibración que lo demuestre.
+
+Implementa ajustes independientes:
+
+- Exposición.
+- Brillo.
+- Contraste.
+- Altas luces.
+- Sombras.
+- Blancos.
+- Negros.
+- Saturación.
+- Vibrance.
+- Temperatura.
+- Tinte.
+- Curvas RGB.
+- HSL.
+- Grano.
+- Viñeta.
+- Nitidez.
+- Desenfoque.
+- Bloom.
+- Halation.
+- Aberración cromática.
+- Fugas de luz.
+- Polvo.
+- Rayaduras.
+- Scanlines.
+
+Permite ajustar la intensidad de cada preset.
+
+Permite aplicar tratamientos a fotografías individuales, grupos de fotografías o a todo el proyecto.
+
+Evalúa LUTs 3D, shaders y procesamiento mediante GPU cuando corresponda.
+
+El análisis cromático debe distinguir entre las características originales y las características posteriores a los tratamientos.
+
+## 12. Sistema de elementos gráficos
+
+Incorpora una biblioteca extensible de elementos como:
+
+- Papel envejecido.
+- Papel periódico.
+- Texturas de fotocopias.
+- Cinta adhesiva.
+- Sellos postales.
+- Etiquetas.
+- Numeración fotográfica.
+- Códigos de película ficticios.
+- Marcas de registro.
+- Flechas.
+- Líneas.
+- Retículas.
+- Formas geométricas.
+- Marcos vectoriales.
+- Gradientes.
+- Sombras.
+- Elementos tipográficos.
+- Garabatos.
+- Anotaciones manuscritas.
+
+Permite importar recursos personalizados SVG y PNG con transparencia.
+
+Todos los elementos deben poder editarse independientemente.
+
+## 13. Free Creative Studio
+
+Implementa un editor libre que permita crear un carrusel desde cero.
+
+El usuario debe poder:
+
+- Crear un lienzo vacío.
+- Definir cantidad de diapositivas.
+- Añadir y eliminar diapositivas.
+- Insertar fotografías.
+- Insertar marcos.
+- Insertar máscaras.
+- Insertar formas.
+- Insertar texto.
+- Insertar fondos.
+- Insertar texturas.
+- Insertar recursos personalizados.
+- Editar filtros.
+- Mover elementos libremente.
+- Redimensionar elementos.
+- Rotar elementos.
+- Recortar fotografías.
+- Duplicar elementos.
+- Agrupar elementos.
+- Bloquear elementos.
+- Ocultar elementos.
+- Reordenar capas.
+- Modificar opacidad.
+- Alinear y distribuir elementos.
+- Utilizar guías inteligentes.
+- Deshacer y rehacer.
+- Hacer zoom y desplazamiento.
+- Seleccionar múltiples elementos.
+- Copiar y pegar elementos entre proyectos.
+
+Incluye una interfaz de gestión de capas.
+
+Permite que cualquier elemento atraviese varias diapositivas.
+
+Utiliza un sistema de coordenadas global para todo el carrusel.
+
+El editor debe compartir exactamente el mismo modelo de datos y motor de renderizado que el generador automático.
+
+## 14. Asistencia creativa contextual
+
+Incluso dentro del editor libre, permite solicitar asistencia automática.
+
+Ejemplos:
+
+- Recomendar fotografías compatibles con esta diapositiva.
+- Completar un espacio vacío.
+- Mejorar el equilibrio visual.
+- Recomendar un color de fondo.
+- Recomendar marcos compatibles.
+- Reorganizar una selección de fotografías.
+- Generar tres alternativas para esta diapositiva.
+- Mejorar la continuidad entre dos diapositivas.
+- Adaptar el diseño a un estilo editorial.
+- Unificar tratamientos fotográficos.
+- Detectar recortes problemáticos.
+- Recomendar una fotografía de portada.
+
+La asistencia debe respetar los elementos bloqueados.
+
+Nunca debe sobrescribir el proyecto original sin permitir recuperar el estado anterior.
+
+## 15. Plantillas personales y aprendizaje
+
+Permite guardar:
+
+- Carruseles completos como plantillas.
+- Diapositivas individuales.
+- Composiciones parciales.
+- Marcos personalizados.
+- Presets fotográficos.
+- Paletas cromáticas.
+- Estilos editoriales personalizados.
+
+Permite sustituir fotografías dentro de una plantilla conservando sus posiciones y recursos gráficos.
+
+Registra localmente las decisiones creativas del usuario, con opción de desactivar y eliminar ese historial.
+
+Utiliza estas señales para mejorar progresivamente el ranking de propuestas.
+
+Distingue preferencias por estilo, tipo de fotografía, contexto y cantidad de fotografías.
+
+No asumas que una elección estética realizada en un proyecto debe aplicarse a todos los proyectos futuros.
+
+## 16. Modelo de datos y Scene Graph
+
+Evalúa una arquitectura basada en Scene Graph para representar el lienzo.
+
+Incluye tipos de nodos como:
+
+- ImageNode.
+- FrameNode.
+- MaskNode.
+- ShapeNode.
+- TextNode.
+- TextureNode.
+- GroupNode.
+- BackgroundNode.
+- EffectNode.
+
+Cada nodo debe contar con identificador, transformaciones, límites geométricos, orden de capa, visibilidad, estado de bloqueo y propiedades editables.
+
+Los marcos compuestos deben soportar múltiples regiones de inserción de fotografías.
+
+El modelo debe permitir serialización, historial de cambios, versionado y migraciones.
+
+Evalúa una representación declarativa de estilos, primitivas, recursos y proyectos.
+
+## 17. Rendimiento y renderizado
+
+Prioriza una arquitectura compatible con dispositivos Android reales.
+
+Utiliza:
+
+- Miniaturas para análisis y navegación.
+- Caché de características visuales.
+- Renderizado adaptativo.
+- Decodificación bajo demanda.
+- Procesamiento asíncrono.
+- Gestión eficiente de memoria.
+- Aceleración mediante GPU cuando esté justificada.
+
+Evita mantener todas las fotografías originales en memoria simultáneamente.
+
+No renderices el lienzo completo a máxima resolución si puede exportarse por diapositivas.
+
+La previsualización y exportación deben utilizar las mismas transformaciones, máscaras y reglas de composición.
+
+Incluye pruebas específicas para elementos que atraviesan divisiones entre diapositivas.
+
+## 18. Criterios de evaluación estética
+
+Diseña un sistema de evaluación que combine métricas cuantitativas y revisión humana.
+
+Evalúa:
+
+- Armonía cromática.
+- Equilibrio visual.
+- Jerarquía.
+- Diversidad de layouts.
+- Diversidad entre propuestas.
+- Coherencia editorial.
+- Conservación de sujetos.
+- Ritmo.
+- Continuidad.
+- Uso de espacio negativo.
+- Compatibilidad entre marcos, filtros y fotografías.
+- Fidelidad al estilo solicitado.
+
+No presentes los puntajes heurísticos como mediciones científicas objetivas de belleza.
+
+Crea conjuntos de prueba con diferentes cantidades de fotografías, orientaciones, paletas y contenidos.
+
+Permite comparar versiones del algoritmo utilizando exactamente los mismos conjuntos de fotografías y semillas.
+
+## 19. Roadmap revisado
+
+Fase 0: arquitectura, modelo de datos y prototipo del motor cromático.
+
+Fase 1: importación, análisis, agrupación y selección inteligente.
+
+Fase 2: Scene Graph, renderizado continuo y editor libre básico.
+
+Fase 3: gramática visual, primitivas paramétricas y generación automática de layouts.
+
+Fase 4: biblioteca de estilos editoriales, marcos, máscaras y elementos gráficos.
+
+Fase 5: filtros fotográficos y tratamientos no destructivos.
+
+Fase 6: optimización multiobjetivo, generación de alternativas y asistencia creativa contextual.
+
+Fase 7: plantillas personales, aprendizaje de preferencias y optimización avanzada.
+
+Fase 8: pruebas integrales, rendimiento, exportación y distribución del APK.
+
+Cada fase debe producir resultados funcionales y verificables.
+
+Prioriza obtener una versión vertical completa y utilizable tempranamente, aunque inicialmente tenga pocos estilos y recursos.
+
+## 20. Instrucciones de ejecución
+
+Antes de comenzar a programar:
+
+1. Revisa la especificación original y esta ampliación.
+2. Identifica requisitos duplicados y conflictos.
+3. Consolida ambas especificaciones en un documento maestro dentro del repositorio.
+4. Propón la arquitectura definitiva.
+5. Define las interfaces entre Photo Intelligence, Art Direction, Layout Intelligence, Creative Ranking y Render Engine.
+6. Diseña el Scene Graph.
+7. Diseña la gramática visual.
+8. Define el formato declarativo de estilos, marcos y primitivas.
+9. Propón un MVP vertical realista.
+10. Define criterios de aceptación medibles.
+11. Identifica riesgos de rendimiento, memoria, licencias y complejidad.
+12. Establece un plan de pruebas.
+13. Comienza la implementación incremental una vez resueltas las decisiones esenciales.
+
+No quiero que simplifiques el producto final a un generador de plantillas estáticas.
+
+Puedes reducir el alcance de las primeras versiones, pero conserva una arquitectura que permita alcanzar la visión completa.
+
+El objetivo final es disponer de un estudio creativo Android inteligente, offline, extensible, altamente personalizable y capaz de producir carruseles editoriales originales con un nivel de libertad comparable al de las herramientas profesionales de composición visual.
