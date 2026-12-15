@@ -11,6 +11,12 @@ fun main() {
         check(scene.nodes.all { it.w>0 && it.h>0 && it.x>=0 && it.y>=0 && it.x+it.w<=p && it.y+it.h<=HEIGHT })
         check((0 until p).all { page -> scene.nodes.any { it.visible(page) } })
         if (n == 1) check((0 until p).all { scene.nodes.single().visible(it) })
+        if (p > 1) check((1 until p).any { seam ->
+            scene.nodes.any { it.x <= seam - .24f && it.x + it.w >= seam + .24f }
+        }) { "No shared photo: $n photos / $p pages / $style / $seed" }
+        for ((i, a) in scene.nodes.withIndex()) for (b in scene.nodes.drop(i+1)) {
+            check(a.x+a.w <= b.x || b.x+b.w <= a.x || a.y+a.h <= b.y || b.y+b.h <= a.y)
+        }
         total++
     }
     println("OK: $total series")

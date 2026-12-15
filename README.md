@@ -6,7 +6,9 @@ Editor local de carruseles fotográficos para Android. Prototipo 0.2 con Kotlin 
 
 Abre la raíz del repositorio en Android Studio, sincroniza Gradle y ejecuta el módulo app. La muestra contiene seis ilustraciones generadas en el dispositivo. Para usar imágenes propias, pulsa **Importar fotos** y elige de 1 a 12 archivos.
 
+- Cierra el selector con Atrás o deslízalo hacia abajo si aparece como panel. Después de elegir, pulsa **Volver al editor** para conservar la página y el diseño, o **Importar** para sustituirlos.
 - Elige de 1 a 6 páginas 4:5 y una dirección visual entre Papel, Tinta y Croma.
+- En propuestas de dos o más páginas, al menos una imagen atraviesa una división. La tira superior muestra el carrusel unido. Toca una miniatura para editar esa página. La línea inferior indica la página activa y no forma parte de la exportación.
 - Pulsa **Otra versión** para regenerar. Arrastra una foto para moverla y usa **Deshacer** para recuperar el estado anterior.
 - **Exportar** guarda un JPG de 1080 × 1350 por página en Pictures/CHROMA desde Android 10. En versiones anteriores se solicita una carpeta.
 

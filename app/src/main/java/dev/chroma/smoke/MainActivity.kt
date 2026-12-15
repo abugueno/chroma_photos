@@ -5,6 +5,9 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts.*
@@ -71,7 +74,7 @@ fun Workspace(vm: Studio) {
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     var busy by remember { mutableStateOf(false) }
-    var replace by remember { mutableStateOf(false) }
+    var pending by remember { mutableStateOf<List<Uri>>(emptyList()) }
     fun message(text: String) { scope.launch { snackbar.showSnackbar(text) } }
     fun work(action: suspend () -> Unit) {
         if (busy) return
@@ -85,11 +88,31 @@ fun Workspace(vm: Studio) {
             } finally { busy = false }
         }
     }
-    val picker = rememberLauncherForActivityResult(OpenMultipleDocuments()) { files ->
+    val picker = rememberLauncherForActivityResult(PickMultipleVisualMedia(12)) { files ->
         if (files.size > 12) message("Selecciona de 1 a 12 fotos. Se conserva el diseño actual.")
-        else if (files.isNotEmpty()) work {
-            vm.load(withContext(Dispatchers.IO) { Album(files.map { context.decode(it,900) }, files) })
-        }
+        else pending = files
+    }
+    if (pending.isNotEmpty()) {
+        val files = pending
+        val count = if (files.size == 1) "1 foto" else "${files.size} fotos"
+        AlertDialog(
+            onDismissRequest = { pending = emptyList() },
+            title = { Text("¿Importar $count?") },
+            text = { Text("Se sustituirá la composición actual. Puedes volver sin perder los cambios.") },
+            confirmButton = {
+                Button(onClick = {
+                    pending = emptyList()
+                    work {
+                        vm.load(withContext(Dispatchers.IO) {
+                            Album(files.map { context.decode(it,900) }, files)
+                        })
+                    }
+                }) { Text("Importar") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pending = emptyList() }) { Text("Volver al editor") }
+            }
+        )
     }
     fun exportTo(folder: Uri?) {
         val album = vm.album ?: return
@@ -107,11 +130,6 @@ fun Workspace(vm: Studio) {
     LaunchedEffect(Unit) {
         if (vm.album == null) vm.load(withContext(Dispatchers.Default) { Album(List(6,::sample),emptyList()) })
     }
-    if (replace) AlertDialog(onDismissRequest = { replace = false },
-        title = { Text("¿Cambiar de fotos?") },
-        text = { Text("Al elegir otras fotos se perderá la composición actual. Exporta antes si quieres conservarla.") },
-        confirmButton = { TextButton(onClick = { replace = false; picker.launch(arrayOf("image/*")) }) { Text("Elegir fotos") } },
-        dismissButton = { TextButton(onClick = { replace = false }) { Text("Cancelar") } })
     Scaffold(snackbarHost = { SnackbarHost(snackbar) }) { padding ->
         Column(Modifier.padding(padding).verticalScroll(rememberScrollState()).fillMaxWidth()
             .padding(horizontal = 20.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -119,8 +137,7 @@ fun Workspace(vm: Studio) {
                 Text("CHROMA", fontSize = 23.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
                 Spacer(Modifier.weight(1f))
                 TextButton(enabled = !busy, onClick = {
-                    if (vm.album?.uris?.isNotEmpty() == true || vm.history.isNotEmpty()) replace = true
-                    else picker.launch(arrayOf("image/*"))
+                    picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
                 }) { Text("＋ Importar fotos") }
             }
             val draft = vm.draft
@@ -135,7 +152,10 @@ fun Workspace(vm: Studio) {
                 Spacer(Modifier.weight(1f))
                 Text("4:5",fontSize = 12.sp)
             }
-            Canvas(Modifier.widthIn(max = 350.dp).fillMaxWidth().aspectRatio(1f/HEIGHT)
+            if (scene.pages > 1) {
+                CarouselStrip(scene, album, vm.page) { vm.page = it }
+            }
+            Canvas(Modifier.widthIn(max = if (scene.pages > 1) 282.dp else 350.dp).fillMaxWidth().aspectRatio(1f/HEIGHT)
                 .pointerInput(vm.page, album, busy) {
                     if (busy) return@pointerInput
                     var id = -1
@@ -188,6 +208,31 @@ fun Workspace(vm: Studio) {
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             Text("Arrastra las fotos para moverlas. Cambiar el estilo o las páginas recompone el diseño. Exporta antes de salir.",
                 fontSize = 13.sp,lineHeight = 18.sp,color = Color.DarkGray)
+        }
+    }
+}
+
+@Composable
+private fun CarouselStrip(scene: Scene, album: Album, current: Int, select: (Int) -> Unit) {
+    val seams = (1 until scene.pages).filter { cut ->
+        scene.nodes.any { it.visible(cut - 1) && it.visible(cut) }
+    }
+    val label = seams.joinToString(" · ") { "$it–${it+1}" }
+    Text(if (seams.isEmpty()) "Vista continua" else "Foto compartida entre páginas $label",
+        fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+    Row(Modifier.padding(top = 6.dp, bottom = 10.dp).widthIn(max = (scene.pages * 82).dp)
+        .fillMaxWidth()) {
+        repeat(scene.pages) { index ->
+            Column(Modifier.weight(1f).semantics {
+                contentDescription = "Ir a página ${index + 1}"
+            }.clickable { select(index) }) {
+                Canvas(Modifier.fillMaxWidth().aspectRatio(1f / HEIGHT)) {
+                    renderer.draw(drawContext.canvas.nativeCanvas, size.width, scene, index, album.images::get)
+                }
+                Box(Modifier.padding(top = 3.dp).fillMaxWidth().height(3.dp).background(
+                    if (current == index) MaterialTheme.colorScheme.primary else Color.LightGray
+                ))
+            }
         }
     }
 }

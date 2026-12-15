@@ -59,7 +59,25 @@ val layout = LayoutIntelligence { photos, pages, art, seed ->
     }
     var cursor = 0
     val m = art.margin
+    // Reserve a shared spread. Keep the hero as one global node across the seam.
+    val spread = if (pages >= 2 && photos.size >= pages) random.nextInt(pages - 1) else -1
     for (i in counts.indices) {
+        if (spread >= 0 && i == spread + 1) continue
+        if (i == spread) {
+            val n = counts[i] + counts[i + 1]
+            val gap = art.gap
+            val seam = i + 1f
+            val h = HEIGHT - 2*m
+            val right = .25f + random.nextFloat() * .16f
+            val left = if (n == 2) 1f - m else .32f + random.nextFloat() * .25f
+            val before = (n - 1) / 2
+            if (before > 0) split(cursor, before, i + m, m, 1 - m - left - gap, h)
+            split(cursor + before, 1, seam - left, m, left + right, h)
+            split(cursor + before + 1, n - before - 1, seam + right + gap,
+                m, 1 - m - right - gap, h)
+            cursor += n
+            continue
+        }
         val start = i * pages / groups
         val end = (i + 1) * pages / groups
         split(cursor, counts[i], start + m, m, end - start - 2*m, HEIGHT - 2*m)
