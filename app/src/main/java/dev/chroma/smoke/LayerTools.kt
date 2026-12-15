@@ -47,13 +47,14 @@ fun LayerPicker(scene: Scene, album: Album, source: Int?, close: () -> Unit, sel
         text={ Column(Modifier.verticalScroll(rememberScrollState())) {
             for (i in scene.nodes.indices.reversed()) {
                 val n=scene.nodes[i]
-                if (i==source) continue
+                if (i==source || (source!=null && n.kind!=Kind.PHOTO)) continue
                 val pages=(0 until scene.pages).filter { n.visible(it) }.joinToString(", ") { (it+1).toString() }
                 Row(Modifier.fillMaxWidth().clickable(enabled=source==null || !n.locked) { select(i) }
                     .padding(vertical=6.dp),verticalAlignment=Alignment.CenterVertically) {
-                    Image(album.images[n.photo.id].asImageBitmap(),null,Modifier.size(58.dp))
+                    if(n.kind==Kind.PHOTO) Image(album.images[n.photo.id].asImageBitmap(),null,Modifier.size(58.dp))
                     Column(Modifier.padding(start=12.dp)) {
-                        Text("Foto ${n.photo.id+1} · Pág. $pages")
+                        Text((if(n.kind==Kind.PHOTO) "Foto ${n.photo.id+1}" else n.text.take(20).ifBlank { n.kind.title })+" · Pág. $pages")
+                        if(n.hidden) Text("Oculta")
                         if (n.locked) Text("Bloqueada")
                     }
                 }

@@ -1,0 +1,99 @@
+package dev.chroma.smoke
+
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.*
+
+val Lime=Color(0xffd5fa74)
+val Panel=Color(0xff202123)
+val CanvasBg=Color(0xff101113)
+
+@Composable
+fun Tools(content: @Composable RowScope.()->Unit) {
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal=10.dp),
+        horizontalArrangement=Arrangement.spacedBy(4.dp),verticalAlignment=Alignment.CenterVertically,content=content)
+}
+
+@Composable
+fun Tool(label:String,on:Boolean=false,enabled:Boolean=true,action:()->Unit) {
+    Surface(onClick=action,enabled=enabled,shape=RoundedCornerShape(12.dp),
+        color=if(on) Lime else Color(0xff303135),modifier=Modifier.padding(vertical=4.dp).height(42.dp)) {
+        Box(Modifier.padding(horizontal=13.dp),contentAlignment=Alignment.Center) {
+            Text(label,color=if(!enabled) Color.Gray else if(on) Color.Black else Color.White,
+                fontSize=13.sp,fontWeight=FontWeight.Medium,maxLines=1)
+        }
+    }
+}
+
+@Composable
+fun DockItem(symbol:String,title:String,active:Boolean=false,action:()->Unit) {
+    Column(Modifier.widthIn(min=68.dp).clickable(onClick=action).padding(6.dp),
+        horizontalAlignment=Alignment.CenterHorizontally) {
+        val color=if(active) Lime else Color.White
+        Text(symbol,color=color,fontSize=22.sp,fontWeight=FontWeight.Medium,lineHeight=27.sp)
+        Text(title,color=color,fontSize=11.sp,lineHeight=17.sp)
+    }
+}
+
+@Composable
+fun Colors(initial:Int,title:String,close:()->Unit,accept:(Int)->Unit) {
+    var hex by remember { mutableStateOf("%06X".format(initial and 0xffffff)) }
+    val color=hex.takeIf { it.length==6 }?.toIntOrNull(16)?.or(0xff000000.toInt())
+    AlertDialog(onDismissRequest=close,title={Text(title)},text={
+        Column {
+            listOf("FFFCF4","E9DFCA","C99977","A54F39","151619","FFFFFF","E5FA79","A7C6A1","226C60","152F38",
+                "F7B9C9","FC613F","FFBE45","819DF1","68419B").chunked(5).forEach { row ->
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly) {
+                    row.forEach { value ->
+                        Box(Modifier.padding(4.dp).size(36.dp).background(Color(value.toLong(16) or 0xff000000L),CircleShape)
+                            .border(if(hex==value) 3.dp else 1.dp,Color.Gray,CircleShape)
+                            .clickable { hex=value }.semantics { contentDescription="Color $value" })
+                    }
+                }
+            }
+            OutlinedTextField(hex,{hex=it.filter { c -> c.isDigit() || c.uppercaseChar() in 'A'..'F' }.take(6).uppercase()},
+                label={Text("Color HEX")},leadingIcon={Text("#")},singleLine=true)
+        }
+    },confirmButton={TextButton(enabled=color!=null,onClick={color?.let(accept)}){Text("Aplicar")}},
+        dismissButton={TextButton(onClick=close){Text("Cancelar")}})
+}
+
+@Composable
+fun TextInput(initial:String,close:()->Unit,accept:(String)->Unit) {
+    var text by remember { mutableStateOf(initial) }
+    AlertDialog(onDismissRequest=close,title={Text("Texto")},text={
+        OutlinedTextField(text,{text=it.take(500)},minLines=3,maxLines=7,placeholder={Text("Escribe tu título")})
+    },confirmButton={Button(enabled=text.isNotBlank(),onClick={accept(text)}){Text("Aplicar")}},
+        dismissButton={TextButton(onClick=close){Text("Cancelar")}})
+}
+
+@Composable
+fun NewStudio(close:()->Unit,create:(Format,Int)->Unit) {
+    var format by remember { mutableStateOf(Format.PORTRAIT) }
+    var pages by remember { mutableIntStateOf(1) }
+    AlertDialog(onDismissRequest=close,title={Text("Nuevo Free Studio")},text={
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            Text("Formato del lienzo")
+            Format.entries.chunked(3).forEach { row ->
+                Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                    row.forEach { f -> Tool(f.label,format==f) { format=f } }
+                }
+            }
+            Text("${format.widthPx} × ${format.heightPx} px",Modifier.padding(vertical=10.dp))
+            Row(verticalAlignment=Alignment.CenterVertically) {
+                Tool("−",enabled=pages>1){pages--}
+                Text(" $pages páginas ",Modifier.padding(horizontal=6.dp))
+                Tool("+",enabled=pages<12){pages++}
+            }
+        }
+    },confirmButton={Button(onClick={create(format,pages)}){Text("Crear lienzo")}},
+        dismissButton={TextButton(onClick=close){Text("Cancelar")}})
+}

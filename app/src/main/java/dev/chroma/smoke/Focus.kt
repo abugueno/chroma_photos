@@ -106,7 +106,7 @@ fun Scene.align(index: Int, raw: Node, page: Int, divisions: Int, tolerance: Flo
     xs += page+.5f
     ys += format.height/2
     for ((i,n) in nodes.withIndex()) {
-        if (i==index || !n.visible(page) || (raw.roll>0 && raw.roll==n.roll)) continue
+        if (i==index || n.hidden || !n.visible(page) || (raw.roll>0 && raw.roll==n.roll)) continue
         val (a,b) = n.extents()
         val cx=n.x+n.w/2
         val cy=n.y+n.h/2

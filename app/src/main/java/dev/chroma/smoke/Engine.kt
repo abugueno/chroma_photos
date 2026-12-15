@@ -23,8 +23,12 @@ data class Node(val photo: Photo, val x: Float, val y: Float, val w: Float, val 
     val tilt: Float = 0f, val roll: Int = 0, val number: Int = 0,
     val look: Look = Look.ORIGINAL, val strength: Float = 1f, val grain: Float = 0f,
     val vignette: Float = 0f, val leak: Float = 0f,
-    val locked: Boolean = false, val manual: Focus? = null) {
+    val locked: Boolean = false, val manual: Focus? = null,
+    val kind: Kind = Kind.PHOTO, val text: String = "", val ink: Int = 0xff19191b.toInt(),
+    val cut: Cut = Cut.RECT, val opacity: Float = 1f, val hidden: Boolean = false,
+    val group: Int = 0, val font: Int = 0) {
     fun contains(px: Float, py: Float): Boolean {
+        if(hidden) return false
         val a = tilt * PI / 180
         val dx = px-x-w/2
         val dy = py-y-h/2
@@ -39,7 +43,8 @@ data class Node(val photo: Photo, val x: Float, val y: Float, val w: Float, val 
         y = (y + dy).coerceIn(-h * .85f, format.height - h * .15f)
     )
 }
-data class Scene(val pages: Int, val background: Int, val nodes: List<Node>, val seed: Int, val format: Format, val collage: Boolean = false, val strip: Boolean = false) {
+data class Scene(val pages: Int, val background: Int, val nodes: List<Node>, val seed: Int, val format: Format, val collage: Boolean = false, val strip: Boolean = false, val free: Boolean = false,
+    val backgrounds: Map<Int,Int> = emptyMap()) {
     // Preserve horizontal seams, ordering and manual offsets. Rendering crops to fit.
     fun reframe(target: Format): Scene {
         val scale = target.height / format.height
@@ -231,4 +236,62 @@ fun Scene.keepTreatments(previous: Scene?): Scene {
         next.copy(look = old.look, strength = old.strength, grain = old.grain,
             vignette = old.vignette, leak = old.leak, manual = old.manual)
     })
+}
+
+enum class Kind(val title: String) { PHOTO("Foto"), TEXT("Texto"), SHAPE("Forma"), PAPER("Textura") }
+enum class Cut(val title: String) {
+    RECT("Rectángulo"), ROUND("Redondeado"), OVAL("Óvalo"), ARCH("Arco"),
+    TRIANGLE("Triángulo"), DIAMOND("Diamante"), HEX("Hexágono"), STAR("Estrella")
+}
+val graphic = Photo(-1,1f,0)
+
+fun Scene.removePage(page: Int): Scene {
+    require(pages>1 && page in 0 until pages)
+    val colors=backgrounds.filterKeys { it!=page }.mapKeys { (i,_) -> if(i>page) i-1 else i }
+    return copy(pages=pages-1,backgrounds=colors,nodes=nodes.mapNotNull { n ->
+        when {
+            n.x >= page+1 -> n.copy(x=n.x-1)
+            n.x+n.w <= page -> n
+            n.x >= page && n.x+n.w <= page+1 -> null
+            n.x >= page -> n.copy(x=page.toFloat())
+            else -> n
+        }
+    })
+}
+
+fun Scene.transformSelection(ids: Set<Int>, anchor: Int, target: Node): Scene {
+    if (ids.any { nodes[it].locked }) return this
+    val origin = nodes[anchor]
+    val sx=target.w/origin.w
+    val sy=target.h/origin.h
+    val changed = nodes.mapIndexed { i,n ->
+        if (i !in ids) n else n.copy(x=target.x+(n.x-origin.x)*sx,y=target.y+(n.y-origin.y)*sy,w=n.w*sx,h=n.h*sy)
+    }
+    if (ids.any { val n=changed[it]; n.x>=pages || n.x+n.w<=0 || n.y>=format.height || n.y+n.h<=0 }) return this
+    return copy(nodes=changed)
+}
+
+fun Scene.arrange(ids:Set<Int>, mode:String,page:Int):Scene {
+    val items=nodes.indices.filter { it in ids }
+    if(items.isEmpty() || items.any { nodes[it].locked }) return this
+    val horizontal=mode in listOf("Izquierda","Centro X","Derecha","Distribuir X")
+    val ordered=items.sortedBy { if(horizontal) nodes[it].x else nodes[it].y }
+    val length=if(horizontal) 1f else format.height
+    val total=items.sumOf { (if(horizontal) nodes[it].w else nodes[it].h).toDouble() }.toFloat()
+    var cursor=if(horizontal) page.toFloat() else 0f
+    val result=nodes.toMutableList()
+    ordered.forEachIndexed { k,i ->
+        val n=nodes[i]
+        val size=if(horizontal) n.w else n.h
+        val pos=when(mode) {
+            "Izquierda","Arriba" -> 0f
+            "Centro X","Centro Y" -> (length-size)/2
+            "Derecha","Abajo" -> length-size
+            else -> if(total<=length) cursor-(if(horizontal) page else 0)
+                    else (length-size)*k/(items.size-1).coerceAtLeast(1)
+        }
+        cursor+=size+(length-total)/(items.size-1).coerceAtLeast(1)
+        result[i]=if(horizontal) n.copy(x=page+pos) else n.copy(y=pos)
+    }
+    return copy(nodes=result)
 }

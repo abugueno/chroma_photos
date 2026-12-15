@@ -83,9 +83,8 @@ val renderer = RenderEngine { canvas, width, scene, page, image ->
     val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
     canvas.save()
     canvas.clipRect(0f,0f,width,width*scene.format.height)
-    canvas.drawColor(scene.background)
-    for (n in scene.nodes.filter { it.visible(page) || (it.frame != Frame.NONE && it.x < page+1.08f && it.x+it.w > page-.08f) }) {
-        val bitmap = image(n.photo.id)
+    canvas.drawColor(scene.backgrounds[page] ?: scene.background)
+    for (n in scene.nodes.filter { !it.hidden && (it.visible(page) || (it.frame != Frame.NONE && it.x < page+1.08f && it.x+it.w > page-.08f)) }) {
         val x = (n.x-page)*width
         val y = n.y*width
         val w = n.w*width
@@ -93,6 +92,14 @@ val renderer = RenderEngine { canvas, width, scene, page, image ->
         val edge = min(w,h)
         canvas.save()
         canvas.rotate(n.tilt,x+w/2,y+h/2)
+        if (n.opacity < 1f) canvas.saveLayerAlpha(x-edge*.06f,y-edge*.06f,x+w+edge*.06f,y+h+edge*.06f,(n.opacity*255).toInt())
+        if (n.kind != Kind.PHOTO) {
+            canvas.graphicLayer(n,RectF(x,y,x+w,y+h))
+            if (n.opacity<1f) canvas.restore()
+            canvas.restore()
+            continue
+        }
+        val bitmap = image(n.photo.id)
         if (n.frame != Frame.NONE) {
             // Successive translucent edges work on hardware and bitmap canvases.
             paint.color = 0x09000000
@@ -146,6 +153,7 @@ val renderer = RenderEngine { canvas, width, scene, page, image ->
         if (n.frame == Frame.CRT) canvas.clipPath(Path().apply {
             addRoundRect(aperture,edge*.083f,edge*.083f,Path.Direction.CW)
         }) else canvas.clipRect(aperture)
+        if (n.cut != Cut.RECT) canvas.clipPath(outline(n.cut,aperture))
         canvas.save()
         val dx = ((if (odd) halfH else halfW)-iw/2)*n.panX
         val dy = ((if (odd) halfW else halfH)-ih/2)*n.panY
@@ -157,6 +165,7 @@ val renderer = RenderEngine { canvas, width, scene, page, image ->
         canvas.restore()
         canvas.finishPhoto(n,aperture)
         canvas.restore()
+        if (n.opacity<1f) canvas.restore()
         canvas.restore()
     }
     canvas.restore()

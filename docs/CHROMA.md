@@ -45,3 +45,11 @@ Importar 1–12 fotos o usar una muestra original. Usar todas las fotos, elegir 
 Una muestra de 48 × 48 puntos estima color dominante, luminosidad media, desviación de luminosidad y saturación. La paleta parte del color dominante con menor distancia RGB acumulada y añade hasta tres colores distintos por máxima separación. El orden de decisión prioriza oscuridad u orientación horizontal, saturación, contraste en series de cinco o más imágenes y mezcla de orientaciones. Galería es la opción de reserva.
 
 Cada dirección evalúa 18 candidatos por ronda. El coste combina pérdida estimada de recorte ponderada por tamaño, transiciones de color, protagonismo y contraste de portada y repetición respecto al diseño anterior. El resultado depende de la serie, formato, páginas, dirección, ronda y escena de partida. Es una heurística editorial pendiente de calibración con fotografías reales. Las pruebas incluyen las cinco reglas y 2082 configuraciones editoriales de geometría, cobertura, continuidad y determinismo.
+
+## Free Studio
+
+El editor manual comparte Scene, Node y Canvas con las propuestas editoriales. Kind distingue foto, texto, forma y textura. Los nodos gráficos usan un recurso lógico sin mapa de bits. Los atributos opcionales se agregan al final del registro de capa y los proyectos anteriores se leen con valores predeterminados. La escena guarda el formato, los fondos por página y el modo de creación. Los álbumes sin recursos se distinguen de la muestra incluida. Las operaciones de historial conservan las referencias de los recursos correspondientes.
+
+Los grupos admiten traslación y escala comunes. Las capas se pueden copiar entre proyectos de la misma sesión sin subir fotos a ningún servicio. Las texturas se generan con semillas fijas. Los elementos y las máscaras se recortan en el espacio global, antes de exportar una página a la vez. La cuadrícula, la selección y la ampliación de inspección solo se dibujan en el editor.
+
+Límites actuales: hasta 12 páginas y 24 imágenes distintas por álbum manual. Los recursos personalizados se importan como imágenes compatibles con el selector de Android. No hay importador vectorial SVG ni dibujo libre de máscaras. Se recomienda duplicar antes de una recomposición. El guardado automático es local y no reemplaza una copia de seguridad.

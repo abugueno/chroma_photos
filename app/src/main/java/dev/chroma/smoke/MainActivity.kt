@@ -1,6 +1,8 @@
 package dev.chroma.smoke
 
 import android.graphics.Bitmap
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.graphicsLayer
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -33,8 +35,8 @@ import androidx.compose.ui.unit.*
 import androidx.lifecycle.ViewModel
 import kotlinx.coroutines.*
 
-data class Album(val images: List<Bitmap>, val uris: List<Uri>) {
-    val photos = analyzeAlbum(images)
+data class Album(val images: List<Bitmap>, val uris: List<Uri>, val photos:List<Photo> = analyzeAlbum(images)) {
+    fun sources() = if (uris.isEmpty()) images.indices.map { Uri.parse("sample:$it") } else uris
 }
 data class Draft(val scene: Scene, val style: Int, val round: Int)
 class Studio : ViewModel() {
@@ -43,9 +45,12 @@ class Studio : ViewModel() {
     var album by mutableStateOf<Album?>(null)
     var draft by mutableStateOf<Draft?>(null)
     var page by mutableIntStateOf(0)
-    val history = mutableStateListOf<Draft>()
-    fun save() {
-        draft?.let { history.add(it) }
+    var clipboard by mutableStateOf<Pair<List<Node>,Album>?>(null)
+    val redo = mutableStateListOf<Pair<Draft,Album>>()
+    val history = mutableStateListOf<Pair<Draft,Album>>()
+    fun save(resources:Album?=album) {
+        redo.clear()
+        draft?.let { history.add(it to requireNotNull(resources)) }
         if (history.size > 40) history.removeAt(0)
     }
     fun compose(pages: Int, style: Int, round: Int, collage: Boolean = draft?.scene?.collage ?: true,
@@ -65,7 +70,7 @@ class Studio : ViewModel() {
         project = System.currentTimeMillis()
         album = value
         draft = null
-        history.clear()
+        history.clear(); redo.clear()
         page = 0
         compose(minOf(3,value.photos.size),direct(value.photos).style.code,0)
     }
@@ -76,8 +81,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            MaterialTheme(colorScheme = lightColorScheme(primary = Color(0xff273b32),
-                background = Color(0xfff5f4ef), surface = Color(0xfff5f4ef))) {
+            MaterialTheme(colorScheme = darkColorScheme(primary=Lime,onPrimary=Color.Black,background=CanvasBg,surface=Panel,secondaryContainer=Color(0xff41492f),onSecondaryContainer=Lime)) {
                 Surface(Modifier.fillMaxSize()) { Workspace(studio) }
             }
         }
@@ -138,7 +142,7 @@ fun Workspace(vm: Studio) {
         work {
             withContext(Dispatchers.IO) {
                 context.export(scene,folder) { id ->
-                    if (album.uris.isEmpty()) album.images[id] else context.decode(album.uris[id],3000)
+                    if (album.uris.isEmpty() || album.uris[id].scheme=="sample") album.images[id] else context.decode(album.uris[id],3000)
                 }
             }
             message("Exportación completa · ${scene.pages} JPG en " + if (folder == null) "Pictures/CHROMA" else "la carpeta elegida")
@@ -152,7 +156,7 @@ fun Workspace(vm: Studio) {
         vm.draft = draft
         vm.page = page
         vm.selected = -1
-        vm.history.clear()
+        vm.history.clear(); vm.redo.clear()
     }
     LaunchedEffect(Unit) {
         if (vm.album == null) {
@@ -185,110 +189,238 @@ fun Workspace(vm: Studio) {
         confirmButton = { TextButton(onClick = {
             library = false
             vm.project = System.currentTimeMillis()
-            vm.history.clear()
+            vm.history.clear(); vm.redo.clear()
             message("Copia creada")
         }) { Text("Duplicar actual") } },
         dismissButton = { TextButton(onClick = { library = false }) { Text("Cerrar") } })
-    Scaffold(snackbarHost = { SnackbarHost(snackbar) }) { padding ->
-        Column(Modifier.padding(padding).verticalScroll(rememberScrollState()).fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("CHROMA", fontSize = 18.sp, fontWeight = FontWeight.Black)
-                TextButton(enabled = !busy && vm.album != null, onClick = { library = true }) { Text("Proyectos") }
-                Spacer(Modifier.weight(1f))
-                TextButton(enabled = !busy, onClick = {
-                    picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
-                }) { Text("＋ Fotos") }
+    var create by remember { mutableStateOf(false) }
+    val draft = vm.draft
+    val album = vm.album
+    if (draft==null || album==null) {
+        Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center) { CircularProgressIndicator() }
+        return
+    }
+    val scene=draft.scene
+    val fixed=scene.nodes.any { it.locked }
+    val index=vm.selected
+    val node=scene.nodes.getOrNull(index)
+    var panel by remember(vm.project) { mutableStateOf("") }
+    var dialog by remember(vm.project) { mutableStateOf("") }
+    var grid by remember { mutableIntStateOf(0) }
+    var guide by remember(vm.page,vm.project) { mutableStateOf<SnapResult?>(null) }
+    var crop by remember(vm.project,index) { mutableStateOf(false) }
+    val cropMode by rememberUpdatedState(crop)
+    var multi by remember(vm.project) { mutableStateOf(false) }
+    var extras by remember(vm.project) { mutableStateOf(emptySet<Int>()) }
+    var view by remember(vm.project) { mutableStateOf(false) }
+    var magnification by remember(vm.project,vm.page) { mutableFloatStateOf(1f) }
+    var shift by remember(vm.project,vm.page) { mutableStateOf(Offset.Zero) }
+    fun collection(i:Int):Set<Int> {
+        val n=scene.nodes.getOrNull(i) ?: return emptySet()
+        return if(n.group==0) setOf(i) else scene.nodes.indices.filter { scene.nodes[it].group==n.group }.toSet()
+    }
+    val ids=(collection(index)+extras).filter { it in scene.nodes.indices }.toSet()
+    val editable=ids.none { scene.nodes[it].locked }
+    fun clear() { vm.selected=-1; extras=emptySet(); multi=false; panel=""; crop=false }
+    fun select(i:Int) {
+        if (multi && i>=0) {
+            val group=collection(i)
+            val chosen=if(i in ids) ids-group else ids+group
+            vm.selected=chosen.lastOrNull() ?: -1
+            extras=chosen-vm.selected
+        } else {
+            extras=emptySet()
+            vm.selected=i
+            panel=""
+        }
+    }
+    fun commit(next:Scene,selected:Int=-1) {
+        vm.save(album)
+        vm.draft=draft.copy(scene=next)
+        clear()
+        vm.selected=selected
+        vm.page=vm.page.coerceAtMost(next.pages-1)
+    }
+    fun add(n:Node) { commit(scene.copy(free=true,nodes=scene.nodes+n),scene.nodes.size) }
+    fun change(n:Node) {
+        val list=scene.nodes.toMutableList()
+        list[index]=n
+        commit(scene.copy(nodes=list),index)
+    }
+    fun edit(block:(Node)->Node) {
+        if(!editable) return
+        val list=scene.nodes.mapIndexed { i,n -> if (i in ids) block(n) else n }
+        vm.save()
+        vm.draft=draft.copy(scene=scene.copy(nodes=list))
+    }
+    fun graphicNode(kind:Kind,cut:Cut=Cut.RECT,text:String=""):Node {
+        val h=scene.format.height
+        val width=when(kind) { Kind.TEXT -> .8f; Kind.PAPER -> 1f; else -> minOf(.48f,h*.65f) }
+        val height=when(kind) { Kind.TEXT -> h*.22f; Kind.PAPER -> h; else -> width }
+        return Node(graphic,vm.page+(1-width)/2,(h-height)/2,width,height,kind=kind,text=text,cut=cut,
+            ink=if(kind==Kind.SHAPE) 0xfffc613f.toInt() else if((scene.backgrounds[vm.page] ?: scene.background) and 255 < 100) -1 else 0xff18191b.toInt(),
+            opacity=if(kind==Kind.PAPER) .28f else 1f)
+    }
+    fun paste(items:List<Node>,source:Album,duplicate:Boolean) {
+        if(items.isEmpty()) return
+        val images=album.images.toMutableList()
+        val files=album.sources().toMutableList()
+        val photos=album.photos.toMutableList()
+        val left=items.minOf { it.x }
+        val top=items.minOf { it.y }
+        val group=if(items.size>1) (scene.nodes.maxOfOrNull { it.group } ?: 0)+1 else 0
+        val copies=items.map { n ->
+            val photo=if(n.kind!=Kind.PHOTO) graphic else {
+                val uri=source.sources()[n.photo.id]
+                if(uri !in files) {
+                    photos+=n.photo.copy(id=files.size)
+                    files+=uri
+                    images+=source.images[n.photo.id]
+                }
+                photos[files.indexOf(uri)]
             }
-            val draft = vm.draft
-            val album = vm.album
-            if (draft == null || album == null) { CircularProgressIndicator(); return@Column }
-            val scene = draft.scene
-            val fixed = scene.nodes.any { it.locked }
-            var grid by remember { mutableIntStateOf(0) }
-            var guide by remember(vm.page,vm.project) { mutableStateOf<SnapResult?>(null) }
-            var showLayers by remember { mutableStateOf(false) }
-            if (showLayers) LayerPicker(scene,album,null,{ showLayers=false }) { i ->
-                vm.selected=i
-                if (!scene.nodes[i].visible(vm.page)) vm.page=(0 until scene.pages).firstOrNull { scene.nodes[i].visible(it) } ?: 0
-                showLayers=false
+            n.copy(photo=photo,roll=0,group=group,locked=false,hidden=false)
+                .move(if(duplicate) .04f else vm.page+.08f-left,if(duplicate) .04f else .08f-top,scene.pages,scene.format)
+        }
+        if(files.size>24) { message("Límite de 24 imágenes por proyecto"); return }
+        vm.album=Album(images,files,photos)
+        commit(scene.copy(free=true,nodes=scene.nodes+copies),scene.nodes.size)
+    }
+    val insert=rememberLauncherForActivityResult(PickVisualMedia()) { uri ->
+        if(uri!=null) work {
+            val incoming=withContext(Dispatchers.IO) { store.importAlbum(listOf(uri)) }
+            val photo=incoming.photos.first().copy(id=album.photos.size)
+            val width=minOf(.77f,.76f*scene.format.height*photo.aspect)
+            val h=width/photo.aspect
+            vm.album=Album(album.images+incoming.images,album.sources()+incoming.uris,album.photos+photo)
+            add(Node(photo,vm.page+(1-width)/2,(scene.format.height-h)/2,width,h))
+        }
+    }
+    if(create) NewStudio({create=false}) { format,pages ->
+        create=false
+        vm.project=System.currentTimeMillis()
+        vm.history.clear(); vm.redo.clear()
+        vm.album=Album(emptyList(),emptyList())
+        vm.draft=Draft(Scene(pages,0xfffffcf4.toInt(),emptyList(),0,format,free=true),0,0)
+        vm.page=0
+        clear()
+    }
+    fun close() { dialog="" }
+    when(dialog) {
+        "layers","swap" -> LayerPicker(scene,album,if(dialog=="swap") index else null,::close) { i ->
+            if(dialog=="swap") commit(scene.swap(index,i),index)
+            else {
+                select(i)
+                if(!scene.nodes[i].visible(vm.page)) vm.page=(0 until scene.pages).firstOrNull { scene.nodes[i].visible(it) } ?: 0
             }
-            Row(Modifier.fillMaxWidth().padding(bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(if (album.uris.isEmpty()) "MUESTRA" else if (album.photos.size == 1) "1 FOTO" else "${album.photos.size} FOTOS",
-                    fontSize = 11.sp, letterSpacing = 1.sp)
-                Spacer(Modifier.width(10.dp))
-                album.photos.forEach { Box(Modifier.padding(end = 3.dp).size(12.dp).background(Color(it.color),CircleShape)) }
+            close()
+        }
+        "effects" -> if(node!=null) EffectEditor(scene,index,vm.page,album,::close) { change(it); close() }
+        "focus" -> if(node!=null) FocusPicker(node,album,::close) { value ->
+            change(if(value.manual!=null) value else node.photo.foci.firstOrNull()?.let { value.focusAt(it).copy(manual=null) } ?: value)
+            close()
+        }
+        "text","edit" -> TextInput(if(dialog=="edit") node?.text.orEmpty() else "",::close) {
+            if(dialog=="edit" && node!=null) change(node.copy(text=it)) else add(graphicNode(Kind.TEXT,text=it))
+            close()
+        }
+        "bg","pageColor","ink" -> Colors(when(dialog) {
+                "bg" -> scene.background
+                "pageColor" -> scene.backgrounds[vm.page] ?: scene.background
+                else -> node?.ink ?: -1
+            },
+            if(dialog=="bg") "Fondo del carrusel" else if(dialog=="pageColor") "Fondo de página" else "Color",::close) {
+            when(dialog) {
+                "bg" -> commit(scene.copy(background=it,backgrounds=emptyMap()))
+                "pageColor" -> commit(scene.copy(backgrounds=scene.backgrounds+(vm.page to it)))
+                else -> edit { n -> n.copy(ink=it) }
+            }
+            close()
+        }
+        "direction" -> DirectionPicker(album,draft,::close) { chosen ->
+            vm.save(); clear(); vm.page=0; vm.draft=chosen; close()
+        }
+        "remove" -> AlertDialog(onDismissRequest=::close,title={Text("¿Eliminar página ${vm.page+1}?")},
+            text={Text("Se quitarán los elementos exclusivos de esta página. Puedes deshacerlo.")},
+            confirmButton={TextButton(onClick={commit(scene.removePage(vm.page));close()}){Text("Eliminar")}},
+            dismissButton={TextButton(onClick=::close){Text("Cancelar")}})
+    }
+    val canGenerate=album.photos.isNotEmpty() && !fixed
+    androidx.activity.compose.BackHandler(enabled=panel!="" || node!=null || view) {
+        if(panel!="") panel="" else if(view) {view=false;magnification=1f;shift=Offset.Zero} else clear()
+    }
+    Scaffold(snackbarHost = { SnackbarHost(snackbar) },containerColor=CanvasBg) { padding ->
+        Column(Modifier.padding(padding).fillMaxSize(),horizontalAlignment=Alignment.CenterHorizontally) {
+            Row(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically) {
+                Text("CHROMA",fontSize=19.sp,letterSpacing=2.sp,fontWeight=FontWeight.Black,color=Lime)
                 Spacer(Modifier.weight(1f))
+                TextButton(enabled=!busy,onClick={library=true}) { Text("Proyectos",color=Color.White) }
+                Button(enabled=!busy,onClick={if(Build.VERSION.SDK_INT>=29) exportTo(null) else tree.launch(null)},
+                    contentPadding=PaddingValues(horizontal=15.dp)) {Text("Exportar")}
+            }
+            Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically) {
                 var menu by remember { mutableStateOf(false) }
                 Box {
-                    OutlinedButton(enabled = !busy && !fixed, onClick = { menu = true }) {
-                        Text("${scene.format.label}  ▾")
-                    }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        Format.entries.forEach { option ->
-                            DropdownMenuItem(text = {
-                                Text("${option.label}    ${option.widthPx} × ${option.heightPx} px")
-                            }, onClick = {
-                                menu = false
-                                if (option != scene.format) {
-                                    vm.save()
-                                    vm.draft = draft.copy(scene = scene.reframe(option))
-                                }
-                            })
-                        }
+                    TextButton(onClick={menu=true}) { Text(if(scene.free) "Free Studio ▾" else "Editorial ▾",color=Lime) }
+                    DropdownMenu(expanded=menu,onDismissRequest={menu=false}) {
+                        DropdownMenuItem(text={Text("Nuevo Free Studio")},onClick={menu=false;create=true})
+                        DropdownMenuItem(text={Text("Nuevo proyecto automático")},onClick={
+                            menu=false; picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
+                        })
+                        if(!scene.free) DropdownMenuItem(text={Text("Editar en Free Studio")},onClick={menu=false;commit(scene.copy(free=true))})
                     }
                 }
+                Tool(scene.format.label,enabled=!fixed){panel=if(panel=="format") "" else "format"}
+                Spacer(Modifier.weight(1f))
+                TextButton(enabled=vm.history.isNotEmpty() && !busy,onClick={
+                    vm.redo.add(draft to album)
+                    val prior=vm.history.removeAt(vm.history.lastIndex)
+                    vm.draft=prior.first;vm.album=prior.second;clear()
+                    vm.page=minOf(vm.page,vm.draft!!.scene.pages-1)
+                }){Text("Deshacer",fontSize=12.sp)}
+                TextButton(enabled=vm.redo.isNotEmpty() && !busy,onClick={
+                    vm.history.add(draft to album)
+                    val next=vm.redo.removeAt(vm.redo.lastIndex)
+                    vm.draft=next.first;vm.album=next.second;clear()
+                    vm.page=minOf(vm.page,vm.draft!!.scene.pages-1)
+                }){Text("Rehacer",fontSize=12.sp)}
             }
-            var directions by remember { mutableStateOf(false) }
-            val currentStyle = Editorial.entries.find { it.code == draft.style }
-            TextButton(enabled = !busy && !fixed,onClick = { directions = true }) {
-                Text("Dirección artística · ${currentStyle?.title ?: "Explorar"}  ▾")
+            if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+            Box(Modifier.fillMaxWidth().weight(1f).background(Color(0xff191a1d)).clipToBounds()
+                .then(if(view) Modifier.pointerInput(vm.page) {
+                    detectTransformGestures { _,pan,zoom,_ ->
+                        magnification=(magnification*zoom).coerceIn(1f,5f)
+                        val limit=(magnification-1)/2
+                        shift=Offset((shift.x+pan.x).coerceIn(-size.width*limit,size.width*limit),
+                            (shift.y+pan.y).coerceIn(-size.height*limit,size.height*limit))
+                    }
+                } else Modifier).padding(16.dp),contentAlignment=Alignment.Center) {
+            val latestSelect by rememberUpdatedState<(Int)->Unit> { select(it) }
+            val latestIds by rememberUpdatedState(ids)
+            Canvas(Modifier.aspectRatio(1f/scene.format.height).graphicsLayer {
+                scaleX=magnification;scaleY=magnification;translationX=shift.x;translationY=shift.y;clip=true
             }
-            if (directions) DirectionPicker(album,draft,{ directions = false }) { chosen ->
-                vm.save()
-                vm.selected = -1
-                vm.page = 0
-                vm.draft = chosen
-                directions = false
-            }
-            var crop by remember(vm.project,vm.selected) { mutableStateOf(false) }
-            val cropMode by rememberUpdatedState(crop)
-            if (album.photos.size > 1) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                listOf("Retícula","Collage","Tira").take(if (album.photos.size>=3) 3 else 2).forEachIndexed { i,label ->
-                    val active = i == (if (scene.strip) 2 else if (scene.collage) 1 else 0)
-                    FilterChip(selected = active, enabled = !busy && !fixed, label = { Text(label) }, onClick = {
-                        if (!active) vm.compose(scene.pages,draft.style.takeIf { it < 3 } ?: 0,draft.round,i > 0,i == 2)
-                    })
-                }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = { grid = when(grid) { 0 -> 3; 3 -> 4; else -> 0 } }) {
-                    Text(if (grid==0) "Cuadrícula · No" else "Cuadrícula · ${grid}×$grid")
-                }
-                TextButton(enabled = !busy,onClick = { showLayers=true }) { Text("Capas") }
-            }
-            if (fixed) Text("Hay capas bloqueadas. Otra versión solo intercambia fotos libres.",
-                style=MaterialTheme.typography.bodySmall)
-            if (scene.pages > 1) {
-                CarouselStrip(scene, album, vm.page) { vm.page = it }
-            }
-            Canvas(Modifier.widthIn(max = ((if (scene.pages > 1) 353f else 438f) / scene.format.height).coerceAtMost(480f).dp).fillMaxWidth().aspectRatio(1f/scene.format.height)
-                .pointerInput(vm.page, album, busy, scene.format,grid) {
-                    if (!busy) detectTapGestures { point ->
+
+                .pointerInput(vm.page, album, busy, scene.format,grid,view,multi) {
+                    if (!busy && !view) detectTapGestures { point ->
                         val x = point.x / size.width + vm.page
                         val y = point.y / size.width
-                        vm.selected = vm.draft!!.scene.nodes.indexOfLast { it.contains(x,y) }
+                        latestSelect(vm.draft!!.scene.nodes.indexOfLast { it.contains(x,y) })
                     }
                 }
-                .pointerInput(vm.page, album, busy, scene.format,grid) {
-                    if (busy) return@pointerInput
+                .pointerInput(vm.page, album, busy, scene.format,grid,view,multi) {
+                    if (busy || view) return@pointerInput
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         val x = down.position.x / size.width + vm.page
                         val y = down.position.y / size.width
                         val id = vm.draft!!.scene.nodes.indexOfLast { it.contains(x,y) }
                         if (id < 0) return@awaitEachGesture
-                        val inside = vm.selected == id && cropMode
+                        val groupId=vm.draft!!.scene.nodes[id].group
+                        val groupIds=if(id in latestIds) latestIds else if(groupId==0) setOf(id)
+                            else vm.draft!!.scene.nodes.indices.filter { vm.draft!!.scene.nodes[it].group==groupId }.toSet()
+                        if(groupIds.any { vm.draft!!.scene.nodes[it].locked }) return@awaitEachGesture
+                        val inside = vm.selected == id && cropMode && groupIds.size==1
                         // Keep the unsnapped position so small successive drags can escape a guide.
                         var raw = vm.draft!!.scene.nodes[id]
                         if (raw.locked || (raw.roll>0 && !inside && vm.draft!!.scene.nodes.any { it.roll==raw.roll && it.locked })) return@awaitEachGesture
@@ -301,6 +433,7 @@ fun Workspace(vm: Studio) {
                             if (delta != Offset.Zero || scale != 1f) {
                                 if (!started) {
                                     vm.selected = id
+                                    extras=groupIds-id
                                     vm.save()
                                     started = true
                                 }
@@ -326,7 +459,8 @@ fun Workspace(vm: Studio) {
                                     guide = match
                                     nodes[id] = match.node
                                 }
-                                val updated = if (inside || n.roll == 0) nodes else
+                                val updated = if(groupIds.size>1) current.scene.transformSelection(groupIds,id,nodes[id]).nodes
+                                    else if (inside || n.roll == 0) nodes else
                                     current.scene.nodes.transformRoll(id,nodes[id],current.scene.pages,current.scene.format.height)
                                 vm.draft = current.copy(scene = current.scene.copy(nodes = updated))
                                 event.changes.forEach { it.consume() }
@@ -347,7 +481,7 @@ fun Workspace(vm: Studio) {
                 }
                 guide?.vertical?.let { vertical((it-vm.page)*size.width,Color(0xffed247a),2.dp.toPx()) }
                 guide?.horizontal?.let { horizontal(it*size.width,Color(0xffed247a),2.dp.toPx()) }
-                scene.nodes.getOrNull(vm.selected)?.takeIf { it.visible(vm.page) }?.let { n ->
+                for (i in ids) scene.nodes.getOrNull(i)?.takeIf { it.visible(vm.page) }?.let { n ->
                     val c = drawContext.canvas.nativeCanvas
                     c.save()
                     c.clipRect(0f,0f,size.width,size.height)
@@ -357,110 +491,176 @@ fun Workspace(vm: Studio) {
                     c.restore()
                 }
             }
-            val index = vm.selected
-            val node = scene.nodes.getOrNull(index)
-            if (node != null && node.visible(vm.page)) {
-                fun change(value: Node, target: Int = index) {
-                    vm.save()
-                    val layers = scene.nodes.toMutableList()
-                    layers.removeAt(index)
-                    layers.add(target,value)
-                    vm.selected = target
-                    vm.draft = draft.copy(scene = scene.copy(nodes = layers))
-                }
-                var focus by remember(vm.project,index) { mutableStateOf(false) }
-                var swap by remember(vm.project,index) { mutableStateOf(false) }
-                if (focus) FocusPicker(node,album,{ focus=false }) { value ->
-                    val result = if (value.manual==null) scene.copy(nodes=scene.nodes.toMutableList().apply {
-                        set(index,value.copy(turns=0,zoom=1f))
-                    }).protectSubjects().first.nodes[index].let { value.copy(panX=it.panX,panY=it.panY) } else value
-                    change(result)
-                    focus=false
-                }
-                if (swap) LayerPicker(scene,album,index,{ swap=false }) { other ->
-                    vm.save()
-                    vm.draft=draft.copy(scene=scene.swap(index,other))
-                    swap=false
-                }
-                Row(Modifier.horizontalScroll(rememberScrollState())) {
-                    TextButton(enabled = !busy,onClick = { change(node.copy(locked=!node.locked)) }) {
-                        Text(if (node.locked) "Desbloquear" else "Bloquear")
-                    }
-                    if (!node.locked) {
-                        TextButton(enabled = !busy,onClick = { focus=true }) { Text(if(node.manual==null) "Punto focal" else "Foco manual") }
-                        TextButton(enabled = !busy && scene.nodes.count { !it.locked }>1,onClick = { swap=true }) { Text("Intercambiar") }
-                    }
-                }
-                if (!node.locked) {
-                var effects by remember(vm.project,index) { mutableStateOf(false) }
-                if (effects) EffectEditor(scene,index,vm.page,album,{ effects = false }) {
-                    if (it != node) change(it)
-                    effects = false
-                }
-                Row(Modifier.horizontalScroll(rememberScrollState()),verticalAlignment = Alignment.CenterVertically) {
-                    FilledTonalButton(enabled = !busy,onClick = { effects = true }) { Text("Efectos") }
-                    FilterChip(selected = crop, onClick = { crop = !crop },label = { Text(if (crop) "Recortando" else "Recortar") })
-                    if (node.roll == 0) TextButton(enabled = !busy,onClick = {
-                        change(node.copy(tilt = if (node.tilt >= 9f) -9f else node.tilt+3f))
-                    }) { Text("Inclinar") }
-                    if (node.roll == 0) TextButton(enabled = !busy,onClick = {
-                        change(node.copy(frame = Frame.entries[(node.frame.ordinal+1)%Frame.entries.size]))
-                    }) { Text("Marco") }
-                    TextButton(enabled = !busy && node.zoom > 1f,onClick = { change(node.copy(zoom = (node.zoom-.25f).coerceAtLeast(1f))) }) { Text("−") }
-                    Text("${(node.zoom*100).toInt()} %")
-                    TextButton(enabled = !busy && node.zoom < 4f,onClick = { change(node.copy(zoom = (node.zoom+.25f).coerceAtMost(4f))) }) { Text("+") }
-                    TextButton(enabled = !busy,onClick = { change(node.copy(turns = (node.turns+1)%4)) }) { Text("Girar 90°") }
-                    TextButton(enabled = !busy && !fixed && node.roll == 0 && index < scene.nodes.lastIndex,onClick = { change(node,scene.nodes.lastIndex) }) { Text("Al frente") }
-                    TextButton(enabled = !busy && !fixed && node.roll == 0 && index > 0,onClick = { change(node,0) }) { Text("Al fondo") }
-                }
-                }
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(enabled = vm.page > 0, onClick = { vm.page-- }) { Text("‹",fontSize = 22.sp) }
-                Text("Página ${vm.page+1} de ${scene.pages}",fontSize = 14.sp)
-                TextButton(enabled = vm.page+1 < scene.pages, onClick = { vm.page++ }) { Text("›",fontSize = 22.sp) }
-            }
-            Row(Modifier.fillMaxWidth(),verticalAlignment = Alignment.CenterVertically) {
-                Text("Páginas")
-                TextButton(enabled = !busy && !fixed && scene.pages>1, onClick = { vm.compose(scene.pages-1,draft.style,draft.round) }) { Text("−") }
-                Text(scene.pages.toString())
-                TextButton(enabled = !busy && !fixed && scene.pages<6, onClick = { vm.compose(scene.pages+1,draft.style,draft.round) }) { Text("+") }
+            Row(Modifier.fillMaxWidth().padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically) {
+                TextButton(enabled=vm.page>0,onClick={vm.page--;clear()}) { Text("‹",fontSize=24.sp) }
+                Text("${vm.page+1} / ${scene.pages}",fontSize=13.sp)
+                TextButton(enabled=vm.page+1<scene.pages,onClick={vm.page++;clear()}) { Text("›",fontSize=24.sp) }
                 Spacer(Modifier.weight(1f))
-                TextButton(enabled = !busy && vm.history.isNotEmpty(), onClick = {
-                    vm.selected = -1
-                    vm.draft = vm.history.removeAt(vm.history.lastIndex)
-                    vm.page = minOf(vm.page,vm.draft!!.scene.pages-1)
-                }) { Text("Deshacer") }
+                TextButton(onClick={grid=when(grid){0->3;3->4;else->0}}) {Text(if(grid==0) "Guías" else "${grid}×$grid")}
+                TextButton(onClick={view=!view;shift=Offset.Zero;magnification=1f}){Text(if(view) "Restablecer" else "Zoom")}
+                TextButton(onClick={dialog="layers"}){Text("Capas")}
             }
-            Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.SpaceEvenly) {
-                listOf("Papel","Tinta","Croma").forEachIndexed { index, name ->
-                    FilterChip(selected = index == draft.style,enabled = !busy && !fixed,
-                        onClick = { vm.compose(scene.pages,index,draft.round) },label = { Text(name) })
+            if(scene.pages>1 && panel=="" && node==null && !view) CarouselStrip(scene,album,vm.page){vm.page=it;clear()}
+            Surface(color=Panel,shape=androidx.compose.foundation.shape.RoundedCornerShape(topStart=22.dp,topEnd=22.dp)) {
+            Column(Modifier.fillMaxWidth().heightIn(max=210.dp).verticalScroll(rememberScrollState()).padding(vertical=6.dp)) {
+                if(view) Text("Pellizca para ampliar y arrastra para recorrer el lienzo.",Modifier.padding(12.dp))
+                else if(panel!="") {
+                    Row(Modifier.fillMaxWidth().padding(horizontal=15.dp),verticalAlignment=Alignment.CenterVertically) {
+                        Text(when(panel) {
+                            "format" -> "Formato"; "shape" -> "Formas"; "mask" -> "Máscaras"; "texture" -> "Texturas"
+                            "pages" -> "Páginas"; "align" -> "Alinear y distribuir"; "size" -> "Transformar"
+                            "bg" -> "Fondo"; "auto" -> "Diseño automático"; "add" -> "Añadir"; else -> "Estudio"
+                        },fontWeight=FontWeight.Bold)
+                        Spacer(Modifier.weight(1f))
+                        TextButton(onClick={panel=""}){Text("Listo")}
+                    }
+                    when(panel) {
+                        "bg" -> Tools {
+                            Tool("Esta página",true){dialog="pageColor"}
+                            Tool("Todo el carrusel"){dialog="bg"}
+                            Tool("Textura"){panel="texture"}
+                        }
+                        "format" -> Tools { Format.entries.forEach { f -> Tool(f.label,scene.format==f,!fixed) { commit(scene.reframe(f)) } } }
+                        "shape","mask" -> Tools { Cut.entries.forEach { cut ->
+                            Tool(cut.title,panel=="mask" && node?.cut==cut) {
+                                if(panel=="shape") add(graphicNode(Kind.SHAPE,cut)) else edit { it.copy(cut=cut) }
+                            }
+                        } }
+                        "texture" -> Tools { listOf("Papel","Rayado","Arañazos").forEachIndexed { i,name ->
+                            Tool(name){add(graphicNode(Kind.PAPER).copy(font=i))}
+                        } }
+                        "pages" -> Tools {
+                            Tool("Añadir al final",enabled=scene.pages<12) {
+                                commit(scene.copy(free=true,pages=scene.pages+1));vm.page=scene.pages
+                            }
+                            Tool("Eliminar actual",enabled=scene.pages>1 && !fixed) {dialog="remove"}
+                            Tool("Formato",enabled=!fixed){panel="format"}
+                        }
+                        "align" -> Tools {
+                            listOf("Izquierda","Centro X","Derecha","Arriba","Centro Y","Abajo","Distribuir X","Distribuir Y").forEach { mode ->
+                                Tool(mode,enabled=!mode.startsWith("Distribuir") || ids.size>2) {
+                                    vm.save();vm.draft=draft.copy(scene=scene.arrange(ids,mode,vm.page))
+                                }
+                            }
+                        }
+                        "size" -> if(node!=null) {
+                            Tools {
+                                Tool("−5°"){edit { it.copy(tilt=it.tilt-5f) }}
+                                Tool("+5°"){edit { it.copy(tilt=it.tilt+5f) }}
+                                Tool("Más ancho"){edit { it.copy(w=(it.w*1.1f).coerceAtMost(12f)) }}
+                                Tool("Menos ancho"){edit { it.copy(w=(it.w/1.1f).coerceAtLeast(.03f)) }}
+                                Tool("Más alto"){edit { it.copy(h=(it.h*1.1f).coerceAtMost(4f)) }}
+                                Tool("Menos alto"){edit { it.copy(h=(it.h/1.1f).coerceAtLeast(.03f)) }}
+                            }
+                            var alpha by remember(index,node.opacity){mutableFloatStateOf(node.opacity)}
+                            Row(Modifier.padding(horizontal=16.dp),verticalAlignment=Alignment.CenterVertically) {
+                                Text("Opacidad  ${(alpha*100).toInt()} %",fontSize=13.sp)
+                                Slider(alpha,{alpha=it},Modifier.weight(1f),onValueChangeFinished={edit { it.copy(opacity=alpha) }})
+                            }
+                        }
+                        "auto" -> {
+                            Text(if(fixed) "Desbloquea las capas para recomponer." else if(album.photos.isEmpty()) "Añade una foto al lienzo."
+                                else "Recompone las fotos del proyecto. Sustituye el diseño y los gráficos. Puedes deshacerlo.",
+                                Modifier.padding(horizontal=16.dp),fontSize=12.sp,lineHeight=16.sp)
+                            Tools {
+                                Tool("Dirección artística",true,canGenerate){dialog="direction"}
+                                Tool("Otra versión",enabled=if(fixed) !scene.free && scene.nodes.count { !it.locked }>1 else canGenerate){
+                                    clear();vm.compose(scene.pages,draft.style,draft.round+1)
+                                }
+                                listOf("Retícula","Collage","Tira").forEachIndexed { i,name ->
+                                    Tool(name,enabled=canGenerate && album.photos.size>i) {
+                                        clear();vm.compose(scene.pages,0,draft.round,i>0,i==2)
+                                    }
+                                }
+                                listOf("Papel","Tinta","Croma").forEachIndexed { i,name ->
+                                    Tool(name,enabled=canGenerate){clear();vm.compose(scene.pages,i,draft.round)}
+                                }
+                                Tool("Nuevo automático"){picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))}
+                            }
+                        }
+                    }
+                } else if(node!=null) {
+                    var effects by remember(vm.project,index){mutableStateOf(false)}
+                    if(effects) EffectEditor(scene,index,vm.page,album,{effects=false}){change(it);effects=false}
+                    Tools {
+                        Tool("Listo",true){clear()}
+                        if(ids.size==1) Tool("Añadir"){clear()}
+                        Tool(if(multi) "Selección · ${ids.size}" else "Selección",multi){multi=!multi;extras=emptySet()}
+                        if(ids.size>1 && editable) {
+                            val grouped=node.group!=0 && ids.all { scene.nodes[it].group==node.group }
+                            Tool(if(grouped) "Desagrupar" else "Agrupar") {
+                                val group=if(grouped) 0 else (scene.nodes.maxOfOrNull { it.group } ?: 0)+1
+                                edit { it.copy(group=group) }
+                                multi=false; extras=emptySet()
+                            }
+                        }
+                        Tool(if(!editable) "Desbloquear" else "Bloquear"){
+                            val layers=scene.nodes.mapIndexed { i,n -> if(i in ids) n.copy(locked=editable) else n }
+                            commit(scene.copy(nodes=layers),index)
+                        }
+                        if(editable) {
+                            Tool(if(node.hidden) "Mostrar" else "Ocultar"){edit { it.copy(hidden=!it.hidden) }}
+                            Tool("Duplicar"){paste(scene.nodes.filterIndexed { i,_ -> i in ids },album,true)}
+                            Tool("Copiar"){vm.clipboard=scene.nodes.filterIndexed { i,_ -> i in ids } to album;message("Copiado en CHROMA")}
+                            Tool("Eliminar"){commit(scene.copy(free=true,nodes=scene.nodes.filterIndexed { i,_ -> i !in ids }))}
+                        }
+                    }
+                    if(editable) Tools {
+                        if(ids.size==1 && node.kind==Kind.PHOTO) {
+                            Tool("Efectos",true){effects=true}
+                            Tool("Máscara"){panel="mask"}
+                            Tool("Recortar",crop){crop=!crop}
+                            Tool("Punto focal"){dialog="focus"}
+                            Tool("Intercambiar",enabled=scene.nodes.count { it.kind==Kind.PHOTO && !it.locked }>1){dialog="swap"}
+                            Tool("Zoom +"){change(node.copy(zoom=(node.zoom+.25f).coerceAtMost(4f)))}
+                            Tool("Zoom −"){change(node.copy(zoom=(node.zoom-.25f).coerceAtLeast(1f)))}
+                            Tool("Girar 90°"){change(node.copy(turns=(node.turns+1)%4))}
+                        } else if(ids.size==1) {
+                            if(node.kind==Kind.TEXT) {
+                                Tool("Editar texto",true){dialog="edit"}
+                                Tool(listOf("Negrita","Serif","Mono","Cursiva")[node.font]){change(node.copy(font=(node.font+1)%4))}
+                            }
+                            Tool("Color"){dialog="ink"}
+                            if(node.kind==Kind.SHAPE) Tool("Forma"){panel="mask"}
+                        }
+                        Tool("Transformar"){panel="size"}
+                        Tool("Alinear"){panel="align"}
+                        Tool("Al frente",enabled=!fixed){commit(scene.copy(nodes=scene.nodes.filterIndexed { i,_ -> i !in ids }+scene.nodes.filterIndexed { i,_ -> i in ids }))}
+                        Tool("Al fondo",enabled=!fixed){commit(scene.copy(nodes=scene.nodes.filterIndexed { i,_ -> i in ids }+scene.nodes.filterIndexed { i,_ -> i !in ids }))}
+                    }
+                } else {
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal=8.dp)) {
+                        DockItem("⊞","Nuevo",true){create=true}
+                        DockItem("▧","Foto"){
+                            if(album.images.size>=24) message("Límite de 24 imágenes por proyecto")
+                            else insert.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
+                        }
+                        DockItem("Tt","Texto"){dialog="text"}
+                        DockItem("◯","Forma"){panel="shape"}
+                        DockItem("◩","Fondo"){panel="bg"}
+                        DockItem("░","Textura"){panel="texture"}
+                        vm.clipboard?.let { clip -> DockItem("▣","Pegar"){paste(clip.first,clip.second,false)} }
+                    }
+                    Tools {
+                        Tool("Free Studio",scene.free){if(!scene.free) commit(scene.copy(free=true)) else message("Estás en Free Studio")}
+                        Tool("Editorial",!scene.free){panel="auto"}
+                        Tool("Páginas"){panel="pages"}
+                        Tool("Automático"){picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))}
+                    }
                 }
             }
-            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedButton(modifier = Modifier.weight(1f), enabled = !busy && scene.nodes.count { !it.locked }>1,
-                    onClick = { vm.compose(scene.pages,draft.style,draft.round+1) }) { Text("Otra versión") }
-                Button(modifier = Modifier.weight(1f), enabled = !busy, onClick = {
-                    if (Build.VERSION.SDK_INT >= 29) exportTo(null) else tree.launch(null)
-                }) { Text("Exportar") }
             }
-            if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-            Text("Pellizca para cambiar el tamaño. En Recortar, arrastra o pellizca la imagen dentro del marco. Guardado automático local. Cambiar estilo o páginas recompone el diseño.",
-                fontSize = 13.sp,lineHeight = 18.sp,color = Color.DarkGray)
+        }
+        if(busy) Box(Modifier.fillMaxSize().clickable { },contentAlignment=Alignment.Center) {
+            CircularProgressIndicator()
         }
     }
 }
 
 @Composable
 private fun CarouselStrip(scene: Scene, album: Album, current: Int, select: (Int) -> Unit) {
-    val seams = (1 until scene.pages).filter { cut ->
-        scene.nodes.any { it.visible(cut - 1) && it.visible(cut) }
-    }
-    val label = seams.joinToString(" · ") { "$it–${it+1}" }
-    Text(if (seams.isEmpty()) "Vista continua" else "Foto compartida entre páginas $label",
-        fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
-    Row(Modifier.padding(top = 6.dp, bottom = 10.dp).widthIn(max = (scene.pages * (102f / scene.format.height).coerceAtMost(135f)).dp)
+    Row(Modifier.padding(top = 6.dp, bottom = 10.dp).widthIn(max = (scene.pages * (56f / scene.format.height).coerceAtMost(135f)).dp)
         .fillMaxWidth()) {
         repeat(scene.pages) { index ->
             Column(Modifier.weight(1f).semantics {
@@ -470,7 +670,7 @@ private fun CarouselStrip(scene: Scene, album: Album, current: Int, select: (Int
                     renderer.draw(drawContext.canvas.nativeCanvas, size.width, scene, index, album.images::get)
                 }
                 Box(Modifier.padding(top = 3.dp).fillMaxWidth().height(3.dp).background(
-                    if (current == index) MaterialTheme.colorScheme.primary else Color.LightGray
+                    if (current == index) MaterialTheme.colorScheme.primary else Color.DarkGray
                 ))
             }
         }

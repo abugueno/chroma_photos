@@ -2,28 +2,31 @@
 
 Editor local de carruseles fotográficos para Android. Prototipo 0.2 con Kotlin y Jetpack Compose.
 
-## Probar el editor
+## Free Studio
 
-Abre la raíz del repositorio en Android Studio, sincroniza Gradle y ejecuta el módulo app. La muestra contiene seis ilustraciones generadas en el dispositivo. Para usar imágenes propias, pulsa **＋ Fotos** y elige de 1 a 12 archivos.
+Abre la raíz en Android Studio y ejecuta el módulo app. El último proyecto se recupera al abrir. Si tu selección muestra herramientas de capa, pulsa **Listo** para volver al menú de creación. Las filas de herramientas se desplazan horizontalmente.
 
-- Cierra el selector con Atrás o deslízalo hacia abajo si aparece como panel. Después de elegir, pulsa **Volver al editor** para conservar la página y el diseño, o **Importar** para crear otro proyecto.
-- Elige de 1 a 6 páginas y una dirección visual entre Papel, Tinta y Croma.
-- En propuestas de dos o más páginas, al menos una imagen atraviesa una división. La tira superior muestra el carrusel unido. Toca una miniatura para editar esa página. La línea inferior indica la página activa y no forma parte de la exportación.
-- Pulsa **Otra versión** para regenerar. Arrastra una foto para moverla y usa **Deshacer** para recuperar el estado anterior.
-- Toca **4:5 ▾** para elegir el formato de todo el carrusel. La posición relativa y los cruces se conservan. El recorte centrado se ajusta al marco sin deformar las imágenes. **Deshacer** recupera el formato anterior.
-- **Exportar** guarda un JPG por página en Pictures/CHROMA desde Android 10. En versiones anteriores se solicita una carpeta.
+1. Pulsa **Nuevo** para empezar con un lienzo vacío. Elige uno de seis formatos y entre 1 y 12 páginas. Puedes seguir editando un diseño automático desde el menú **Editorial ▾**.
+2. **Foto** añade un archivo del selector de Android al proyecto actual, incluidos PNG transparentes. **Automático** abre una selección de hasta 12 fotos para crear otro proyecto. El límite de Free Studio es de 24 imágenes distintas por proyecto.
+3. **Texto** permite añadir títulos y párrafos con saltos manuales. Toca el nombre de la fuente para alternar negrita, serif, monoespaciada y cursiva. **Forma** ofrece ocho geometrías. **Fondo** permite usar una muestra o valor hexadecimal en una página o en todo el carrusel. **Textura** añade papel, rayado o arañazos como capa. Las imágenes externas compatibles pueden usarse como recursos mediante Foto.
+4. Toca una capa, arrástrala o pellizca para redimensionar. **Transformar** ajusta ancho, alto, inclinación y opacidad. **Máscara** recorta la foto sin cambiar el original. Usa **Zoom** para ampliar y desplazar la vista y **Restablecer** para editar de nuevo.
+5. Con **Selección** activa, toca otras capas en el lienzo o en **Capas**. Desplaza las herramientas para agrupar, duplicar, copiar, bloquear, ocultar, reordenar o quitar elementos. **Alinear** incluye distribución para tres o más elementos. **Copiar** y **Pegar** funcionan entre proyectos durante la misma sesión, sin usar el portapapeles del sistema.
+6. **Páginas** añade al final o elimina la página actual con confirmación. La tira inferior muestra el carrusel continuo. El selector de formato conserva la posición relativa de los elementos.
+7. **Exportar** guarda un JPG por página en Pictures/CHROMA desde Android 10. En versiones anteriores se solicita una carpeta. Las guías y el zoom de la vista no afectan a la salida.
+
+El panel **Editorial** rehace la composición con los recursos fotográficos del álbum. Sustituye las capas manuales. Duplica el proyecto antes si quieres mantener ambas versiones. El historial de deshacer y rehacer conserva hasta 40 estados durante la sesión. Las capas y fondos se guardan automáticamente.
 
 ## Collage y retícula
 
-Los proyectos nuevos con varias imágenes empiezan en Collage. Para aplicar el efecto a un proyecto anterior selecciona **Collage**. El generador usa fotos de fondo a sangre y coloca encima instantáneas y negativos según la cantidad de imágenes. **Otra versión** conserva el modo. **Retícula** vuelve a separar las fotos. Cambiar de modo regenera la composición. Usa Deshacer para recuperar los ajustes o duplica antes de experimentar.
+Los proyectos automáticos comienzan con la dirección recomendada. Para aplicar el efecto a un proyecto anterior selecciona **Collage**. El generador usa fotos de fondo a sangre y coloca encima instantáneas y negativos según la cantidad de imágenes. **Otra versión** conserva el modo. **Retícula** vuelve a separar las fotos. Cambiar de modo regenera la composición. Usa Deshacer para recuperar los ajustes o duplica antes de experimentar.
 
-Toca una capa y pulsa **Marco** para alternar entre foto sin borde, instantánea y película. Pellizca sobre la foto para redimensionar su marco. Activa **Recortar** para mover o ampliar la imagen dentro del marco. El desplazamiento queda limitado al área sobrante de la imagen. Si no hay margen, amplía primero.
+Toca una capa y pulsa **Efectos → Marcos** para alternar entre foto sin borde, instantánea y película. Pellizca sobre la foto para redimensionar su marco. Activa **Recortar** para mover o ampliar la imagen dentro del marco. El desplazamiento queda limitado al área sobrante de la imagen. Si no hay margen, amplía primero.
 
 ## Proyectos y edición
 
 Cada importación guarda copias privadas en el dispositivo. Al abrir la app se recupera el último diseño. En **Proyectos** puedes abrir por fecha o duplicar el actual para probar variaciones. Las copias del proyecto comparten los archivos de imagen.
 
-Toca una foto. Usa − y + para cambiar la ampliación entre 100 y 400 %, gira en pasos de 90° o desliza la barra lateralmente para cambiar el orden de las capas. Regenerar el diseño sustituye los ajustes manuales. Deshacer solo conserva el historial de la sesión actual.
+Toca una foto. Usa Zoom − y Zoom + para cambiar la ampliación entre 100 y 400 %, gira en pasos de 90° o desliza la barra lateralmente para cambiar el orden de las capas. Regenerar el diseño sustituye los ajustes manuales. Deshacer solo conserva el historial de la sesión actual.
 
 Los proyectos ocupan espacio local y se pierden al desinstalar o borrar datos. Todavía no hay eliminación individual ni copia de seguridad de proyectos editables. La aplicación no solicita permiso de Internet. Las fotos y los archivos generados permanecen fuera del repositorio.
 
@@ -82,7 +85,7 @@ Al arrastrar, el marco se alinea a menos de 7 dp de los bordes y divisiones. Sig
 
 ## Alineación, capas y foco manual
 
-- **Cuadrícula** alterna entre apagada, tercios y cuartos. Mientras mueves una foto se muestran guías rosas. El imán de 7 dp compara los bordes y centros del marco con los de las demás fotos visibles, el centro y los límites de página y la cuadrícula activa. Sigue arrastrando para soltarlo. Las líneas son ayudas del editor y quedan fuera del JPG.
+- **Guías** alterna entre apagada, tercios y cuartos. Mientras mueves una foto se muestran guías rosas. El imán de 7 dp compara los bordes y centros del marco con los de las demás fotos visibles, el centro y los límites de página y la cuadrícula activa. Sigue arrastrando para soltarlo. Las líneas son ayudas del editor y quedan fuera del JPG.
 - **Capas** permite seleccionar incluso una foto tapada o de otra página. **Intercambiar** abre las miniaturas disponibles. Se cambian las fotos con sus tratamientos y puntos focales, manteniendo los marcos en su posición.
 - **Punto focal** abre la imagen completa. Toca el detalle importante y pulsa Aplicar. Se centra hasta donde permite el recorte sin dejar huecos. El foco elegido sustituye la detección automática de esa foto en nuevas propuestas. Usa **Usar enfoque automático** para quitarlo.
 - **Bloquear** protege la capa y evita mover su tira completa. Mientras haya bloqueos, se conserva la estructura del diseño. Otra versión redistribuye las fotos libres si hay al menos dos. Desbloquea desde Capas para habilitar cambios de formato, páginas, estilo y orden de capas.

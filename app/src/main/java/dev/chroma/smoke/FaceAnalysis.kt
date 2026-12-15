@@ -9,6 +9,7 @@ import kotlin.math.*
 
 // Album creation always happens on a worker thread. Never persist facial coordinates.
 fun analyzeAlbum(images: List<Bitmap>): List<Photo> {
+    if (images.isEmpty()) return emptyList()
     val detector = runCatching {
         FaceDetection.getClient(FaceDetectorOptions.Builder()
             .setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_ACCURATE).build())
