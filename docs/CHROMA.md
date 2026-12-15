@@ -19,7 +19,7 @@ La [especificación V2 íntegra](CHROMA-V2.txt) forma parte de este documento. N
 
 ## Escena y gramática
 
-Versión 1 en memoria. Una unidad horizontal equivale a una página de 1080 px, altura 1,25. El fondo precede a una lista ordenada de nodos de imagen identificables. Cada nodo referencia un recurso y un rectángulo global. La gramática inicial expande carrusel → regiones → imagen o subdivisión horizontal/vertical; las hojas usan recorte centrado. Un nodo panorámico mantiene su transformación a ambos lados de una división.
+Versión 1 en memoria. Una unidad horizontal equivale a la anchura de una página. La altura es el cociente entre alto y ancho del formato elegido. Al cambiar de formato se escalan las posiciones y tamaños verticales de los marcos y se conserva la geometría horizontal. El fondo precede a una lista ordenada de nodos de imagen identificables. Cada nodo referencia un recurso y un rectángulo global. La gramática inicial expande carrusel → regiones → imagen o subdivisión horizontal/vertical; las hojas usan recorte centrado. Un nodo panorámico mantiene su transformación a ambos lados de una división.
 
 Para persistencia, JSON con versionado entero, migraciones secuenciales y rechazo de versiones desconocidas. Separar archivos de imágenes de la escena. Ampliar los nodos con matriz local, opacidad, bloqueo, visibilidad, grupos, máscaras, efectos, texto, formas y texturas. Los marcos contendrán ranuras y capas. Ejemplo de formato propuesto para catálogos externos, todavía sin cargador:
 
@@ -34,7 +34,7 @@ Para persistencia, JSON con versionado entero, migraciones secuenciales y rechaz
 
 ## Primera entrega y aceptación
 
-Importar 1–12 fotos o usar una muestra original. Usar todas las fotos, elegir 1–6 páginas 4:5, variar el diseño y el fondo, mover imágenes y deshacer. Exportar una imagen por página en orden. El proyecto es temporal. La edición libre completa, modos separados, catálogos, filtros, plantillas y aprendizaje quedan en el plan V2.
+Importar 1–12 fotos o usar una muestra original. Usar todas las fotos, elegir 1–6 páginas en uno de los seis formatos del editor, variar el diseño y el fondo, mover imágenes y deshacer. Exportar una imagen por página en orden. El proyecto es temporal. La edición libre completa, modos separados, catálogos, filtros, plantillas y aprendizaje quedan en el plan V2.
 
 - Probar determinismo, cobertura de fotos, límites y continuidad con 1/3, 6/8, 15/8, 30/10 y 50/12 fotos/páginas en el motor. Los últimos casos superan a propósito los controles de la interfaz.
 - En emulador comprobar arranque, generación, edición, exportación y reimportación. Verificar cantidad y dimensiones de salida. Pendientes pruebas en teléfono, Android 8, fotos giradas, memoria baja y revisión humana con series reales.

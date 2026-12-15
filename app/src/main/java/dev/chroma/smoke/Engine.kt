@@ -3,21 +3,36 @@ package dev.chroma.smoke
 import kotlin.math.*
 import kotlin.random.Random
 
-const val HEIGHT = 1.25f
+enum class Format(val label: String, val widthPx: Int, val heightPx: Int) {
+    PORTRAIT("4:5", 1080, 1350),
+    SQUARE("1:1", 1080, 1080),
+    PHOTO("3:4", 1080, 1440),
+    STORY("9:16", 1080, 1920),
+    LANDSCAPE("4:3", 1440, 1080),
+    WIDE("16:9", 1920, 1080);
+
+    val height get() = heightPx.toFloat() / widthPx
+}
 data class Photo(val id: Int, val aspect: Float, val color: Int)
 data class Direction(val background: Int, val margin: Float, val gap: Float)
 data class Node(val photo: Photo, val x: Float, val y: Float, val w: Float, val h: Float) {
     fun visible(page: Int) = x < page + 1 && x + w > page
-    fun move(dx: Float, dy: Float, pages: Int) = copy(
+    fun move(dx: Float, dy: Float, pages: Int, format: Format) = copy(
         x = (x + dx).coerceIn(-w * .85f, pages - w * .15f),
-        y = (y + dy).coerceIn(-h * .85f, HEIGHT - h * .15f)
+        y = (y + dy).coerceIn(-h * .85f, format.height - h * .15f)
     )
 }
-data class Scene(val pages: Int, val background: Int, val nodes: List<Node>, val seed: Int)
+data class Scene(val pages: Int, val background: Int, val nodes: List<Node>, val seed: Int, val format: Format) {
+    // Preserve horizontal seams, ordering and manual offsets. Rendering crops to fit.
+    fun reframe(target: Format): Scene {
+        val scale = target.height / format.height
+        return copy(format = target, nodes = nodes.map { it.copy(y = it.y * scale, h = it.h * scale) })
+    }
+}
 
 fun interface PhotoIntelligence<T> { fun analyze(id: Int, input: T): Photo }
 fun interface ArtDirection { fun choose(photos: List<Photo>, style: Int): Direction }
-fun interface LayoutIntelligence { fun generate(photos: List<Photo>, pages: Int, art: Direction, seed: Int): Scene }
+fun interface LayoutIntelligence { fun generate(photos: List<Photo>, pages: Int, art: Direction, seed: Int, format: Format): Scene }
 fun interface CreativeRanking { fun cost(scene: Scene): Double }
 
 val director = ArtDirection { photos, style ->
@@ -28,7 +43,7 @@ val director = ArtDirection { photos, style ->
     }
 }
 
-val layout = LayoutIntelligence { photos, pages, art, seed ->
+val layout = LayoutIntelligence { photos, pages, art, seed, format ->
     require(photos.isNotEmpty() && pages > 0)
     val random = Random(seed)
     val inputs = photos.shuffled(random)
@@ -67,7 +82,7 @@ val layout = LayoutIntelligence { photos, pages, art, seed ->
             val n = counts[i] + counts[i + 1]
             val gap = art.gap
             val seam = i + 1f
-            val h = HEIGHT - 2*m
+            val h = format.height - 2*m
             val right = .25f + random.nextFloat() * .16f
             val left = if (n == 2) 1f - m else .32f + random.nextFloat() * .25f
             val before = (n - 1) / 2
@@ -80,10 +95,10 @@ val layout = LayoutIntelligence { photos, pages, art, seed ->
         }
         val start = i * pages / groups
         val end = (i + 1) * pages / groups
-        split(cursor, counts[i], start + m, m, end - start - 2*m, HEIGHT - 2*m)
+        split(cursor, counts[i], start + m, m, end - start - 2*m, format.height - 2*m)
         cursor += counts[i]
     }
-    Scene(pages, art.background, nodes, seed)
+    Scene(pages, art.background, nodes, seed, format)
 }
 
 val ranker = CreativeRanking { scene ->
@@ -94,7 +109,7 @@ val ranker = CreativeRanking { scene ->
     crop + jumps / 1800.0
 }
 
-fun propose(photos: List<Photo>, pages: Int, style: Int, seed: Int): Scene {
+fun propose(photos: List<Photo>, pages: Int, style: Int, seed: Int, format: Format = Format.PORTRAIT): Scene {
     val art = director.choose(photos, style)
-    return (0..11).map { layout.generate(photos, pages, art, seed * 12 + it) }.minBy(ranker::cost)
+    return (0..11).map { layout.generate(photos, pages, art, seed * 12 + it, format) }.minBy(ranker::cost)
 }

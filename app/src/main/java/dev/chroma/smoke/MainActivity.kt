@@ -43,7 +43,7 @@ class Studio : ViewModel() {
     }
     fun compose(pages: Int, style: Int, round: Int) {
         save()
-        draft = Draft(propose(album!!.photos,pages,style,round),style,round)
+        draft = Draft(propose(album!!.photos,pages,style,round,draft?.scene?.format ?: Format.PORTRAIT),style,round)
         page = page.coerceAtMost(pages-1)
     }
     fun load(value: Album) {
@@ -150,13 +150,31 @@ fun Workspace(vm: Studio) {
                 Spacer(Modifier.width(10.dp))
                 album.photos.forEach { Box(Modifier.padding(end = 3.dp).size(12.dp).background(Color(it.color),CircleShape)) }
                 Spacer(Modifier.weight(1f))
-                Text("4:5",fontSize = 12.sp)
+                var menu by remember { mutableStateOf(false) }
+                Box {
+                    OutlinedButton(enabled = !busy, onClick = { menu = true }) {
+                        Text("${scene.format.label}  ▾")
+                    }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        Format.entries.forEach { option ->
+                            DropdownMenuItem(text = {
+                                Text("${option.label}    ${option.widthPx} × ${option.heightPx} px")
+                            }, onClick = {
+                                menu = false
+                                if (option != scene.format) {
+                                    vm.save()
+                                    vm.draft = draft.copy(scene = scene.reframe(option))
+                                }
+                            })
+                        }
+                    }
+                }
             }
             if (scene.pages > 1) {
                 CarouselStrip(scene, album, vm.page) { vm.page = it }
             }
-            Canvas(Modifier.widthIn(max = if (scene.pages > 1) 282.dp else 350.dp).fillMaxWidth().aspectRatio(1f/HEIGHT)
-                .pointerInput(vm.page, album, busy) {
+            Canvas(Modifier.widthIn(max = ((if (scene.pages > 1) 353f else 438f) / scene.format.height).coerceAtMost(480f).dp).fillMaxWidth().aspectRatio(1f/scene.format.height)
+                .pointerInput(vm.page, album, busy, scene.format) {
                     if (busy) return@pointerInput
                     var id = -1
                     detectDragGestures(onDragStart = { point ->
@@ -169,7 +187,7 @@ fun Workspace(vm: Studio) {
                             change.consume()
                             val current = vm.draft!!
                             val nodes = current.scene.nodes.toMutableList()
-                            nodes[id] = nodes[id].move(delta.x/size.width,delta.y/size.width,current.scene.pages)
+                            nodes[id] = nodes[id].move(delta.x/size.width,delta.y/size.width,current.scene.pages,current.scene.format)
                             vm.draft = current.copy(scene = current.scene.copy(nodes = nodes))
                         }
                     }
@@ -220,13 +238,13 @@ private fun CarouselStrip(scene: Scene, album: Album, current: Int, select: (Int
     val label = seams.joinToString(" · ") { "$it–${it+1}" }
     Text(if (seams.isEmpty()) "Vista continua" else "Foto compartida entre páginas $label",
         fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
-    Row(Modifier.padding(top = 6.dp, bottom = 10.dp).widthIn(max = (scene.pages * 82).dp)
+    Row(Modifier.padding(top = 6.dp, bottom = 10.dp).widthIn(max = (scene.pages * (102f / scene.format.height).coerceAtMost(135f)).dp)
         .fillMaxWidth()) {
         repeat(scene.pages) { index ->
             Column(Modifier.weight(1f).semantics {
                 contentDescription = "Ir a página ${index + 1}"
             }.clickable { select(index) }) {
-                Canvas(Modifier.fillMaxWidth().aspectRatio(1f / HEIGHT)) {
+                Canvas(Modifier.fillMaxWidth().aspectRatio(1f / scene.format.height)) {
                     renderer.draw(drawContext.canvas.nativeCanvas, size.width, scene, index, album.images::get)
                 }
                 Box(Modifier.padding(top = 3.dp).fillMaxWidth().height(3.dp).background(

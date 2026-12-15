@@ -7,12 +7,22 @@ Editor local de carruseles fotográficos para Android. Prototipo 0.2 con Kotlin 
 Abre la raíz del repositorio en Android Studio, sincroniza Gradle y ejecuta el módulo app. La muestra contiene seis ilustraciones generadas en el dispositivo. Para usar imágenes propias, pulsa **Importar fotos** y elige de 1 a 12 archivos.
 
 - Cierra el selector con Atrás o deslízalo hacia abajo si aparece como panel. Después de elegir, pulsa **Volver al editor** para conservar la página y el diseño, o **Importar** para sustituirlos.
-- Elige de 1 a 6 páginas 4:5 y una dirección visual entre Papel, Tinta y Croma.
+- Elige de 1 a 6 páginas y una dirección visual entre Papel, Tinta y Croma.
 - En propuestas de dos o más páginas, al menos una imagen atraviesa una división. La tira superior muestra el carrusel unido. Toca una miniatura para editar esa página. La línea inferior indica la página activa y no forma parte de la exportación.
 - Pulsa **Otra versión** para regenerar. Arrastra una foto para moverla y usa **Deshacer** para recuperar el estado anterior.
-- **Exportar** guarda un JPG de 1080 × 1350 por página en Pictures/CHROMA desde Android 10. En versiones anteriores se solicita una carpeta.
+- Toca **4:5 ▾** para elegir el formato de todo el carrusel. La posición relativa y los cruces se conservan. El recorte centrado se ajusta al marco sin deformar las imágenes. **Deshacer** recupera el formato anterior.
+- **Exportar** guarda un JPG por página en Pictures/CHROMA desde Android 10. En versiones anteriores se solicita una carpeta.
 
 Los proyectos se mantienen en memoria. Exporta antes de cerrar. La aplicación no solicita permiso de Internet. Las fotos y los archivos generados permanecen fuera del repositorio.
+
+| Formato | Píxeles por página |
+|---|---|
+| 4:5 | 1080 × 1350 |
+| 1:1 | 1080 × 1080 |
+| 3:4 | 1080 × 1440 |
+| 9:16 | 1080 × 1920 |
+| 4:3 | 1440 × 1080 |
+| 16:9 | 1920 × 1080 |
 
 ## Desarrollo
 
@@ -26,4 +36,4 @@ source ./android-env.sh
 bash tests/check.sh
 ```
 
-La prueba de geometría usa el compilador Kotlin incluido en la distribución de Gradle del proyecto. Se probaron 1368 combinaciones de cantidades, estilos y semillas. En un emulador ARM64 API 37 se comprobó el arranque y la exportación de tres JPG de 1080 × 1350. Se reimportó un JPG y se exportó en dos páginas tras inicializar el factor de muestreo en 1 para evitar una división por cero. Pendientes la validación con fotografías reales y las pruebas de rendimiento en teléfono físico.
+La prueba de geometría usa el compilador Kotlin incluido en la distribución de Gradle del proyecto. Se probaron 8208 combinaciones de formatos, cantidades, estilos y semillas. En un emulador ARM64 API 37 se comprobó el arranque y la exportación de 18 JPG (tres por formato), sus dimensiones y la restauración de 4:3 mediante Deshacer desde 16:9. Se reimportó un JPG y se exportó en dos páginas tras inicializar el factor de muestreo en 1 para evitar una división por cero. Pendientes la validación con fotografías reales y las pruebas de rendimiento en teléfono físico.

@@ -70,7 +70,7 @@ fun interface RenderEngine {
 val renderer = RenderEngine { canvas, width, scene, page, image ->
     val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
     canvas.save()
-    canvas.clipRect(0f,0f,width,width*HEIGHT)
+    canvas.clipRect(0f,0f,width,width*scene.format.height)
     canvas.drawColor(scene.background)
     for (n in scene.nodes.filter { it.visible(page) }) {
         val bitmap = image(n.photo.id)
@@ -92,11 +92,11 @@ val renderer = RenderEngine { canvas, width, scene, page, image ->
 fun Context.export(scene: Scene, folder: Uri?, image: (Int)->Bitmap) {
     val resolver = contentResolver
     val batch = System.currentTimeMillis()
-    val result = Bitmap.createBitmap(1080,1350,Bitmap.Config.ARGB_8888)
+    val result = Bitmap.createBitmap(scene.format.widthPx,scene.format.heightPx,Bitmap.Config.ARGB_8888)
     val created = mutableListOf<Uri>()
     try {
         for (page in 0 until scene.pages) {
-            renderer.draw(Canvas(result),1080f,scene,page,image)
+            renderer.draw(Canvas(result),result.width.toFloat(),scene,page,image)
             val name = "CHROMA_${batch}_0${page+1}.jpg"
             val uri = if (Build.VERSION.SDK_INT >= 29) {
                 resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, ContentValues().apply {
