@@ -37,7 +37,9 @@ fun aperture(frame: Frame,w: Float,h: Float): Window {
 fun Scene.protectSubjects(): Pair<Scene,Double> {
     var loss = 0.0
     val adjusted = nodes.mapIndexed { index,n ->
-        if (n.photo.foci.isEmpty()) return@mapIndexed n
+        if (n.locked) return@mapIndexed n
+        val points = n.manual?.let { listOf(it) } ?: n.photo.foci
+        if (points.isEmpty()) return@mapIndexed n
         val box = aperture(n.frame,n.w,n.h)
         val ih = max(box.height,box.width/n.photo.aspect)
         val iw = ih*n.photo.aspect
@@ -51,10 +53,10 @@ fun Scene.protectSubjects(): Pair<Scene,Double> {
         for (step in -8..8) {
             val pan = step/8f
             var cost = abs(pan)*.015
-            for (f in n.photo.foci) {
+            for (f in points) {
                 val u = f.x*iw-ex+ex*pan
                 val v = f.y*ih-ey+ey*pan
-                val weight = if (f.face) 1.0 else .10
+                val weight = if (n.manual != null) 2.0 else if (f.face) 1.0 else .10
                 val centerX = n.x+n.w/2+ca*(box.left+u-n.w/2)-sa*(box.top+v-n.h/2)
                 val seam = round(centerX)
                 val radius = abs(ca)*f.rx*iw+abs(sa)*f.ry*ih
@@ -83,4 +85,92 @@ fun Scene.protectSubjects(): Pair<Scene,Double> {
         chosen
     }
     return copy(nodes=adjusted) to loss
+}
+
+data class SnapResult(val node: Node, val vertical: Float? = null, val horizontal: Float? = null)
+
+private fun Node.extents(): Pair<Float,Float> {
+    val angle = tilt*PI/180
+    val c = abs(cos(angle)).toFloat()
+    val s = abs(sin(angle)).toFloat()
+    return (w*c+h*s)/2 to (h*c+w*s)/2
+}
+
+fun Scene.align(index: Int, raw: Node, page: Int, divisions: Int, tolerance: Float): SnapResult {
+    val xs = (0..pages).map { it.toFloat() }.toMutableList()
+    val ys = mutableListOf(0f,format.height)
+    for (i in 1 until divisions) {
+        xs += page+i.toFloat()/divisions
+        ys += format.height*i/divisions
+    }
+    xs += page+.5f
+    ys += format.height/2
+    for ((i,n) in nodes.withIndex()) {
+        if (i==index || !n.visible(page) || (raw.roll>0 && raw.roll==n.roll)) continue
+        val (a,b) = n.extents()
+        val cx=n.x+n.w/2
+        val cy=n.y+n.h/2
+        xs.addAll(listOf(cx-a,cx,cx+a))
+        ys.addAll(listOf(cy-b,cy,cy+b))
+    }
+    fun match(center: Float, radius: Float, targets: List<Float>): Pair<Float,Float?> {
+        var offset = 0f
+        var line: Float? = null
+        for (target in targets) for (value in listOf(center-radius,center+radius,center)) {
+            val delta = target-value
+            if (abs(delta)<=tolerance && (line==null || abs(delta)<abs(offset))) {
+                offset=delta
+                line=target
+            }
+        }
+        return offset to line
+    }
+    val (a,b) = raw.extents()
+    val (dx,v) = match(raw.x+raw.w/2,a,xs)
+    val (dy,h) = match(raw.y+raw.h/2,b,ys)
+    return SnapResult(raw.copy(x=raw.x+dx,y=raw.y+dy),v,h)
+}
+
+fun Node.withImage(source: Node) = copy(photo=source.photo,look=source.look,strength=source.strength,
+    grain=source.grain,vignette=source.vignette,leak=source.leak,manual=source.manual,
+    turns=source.turns,zoom=source.zoom,panX=source.panX,panY=source.panY)
+
+fun Node.focusAt(point: Focus): Node {
+    val box = aperture(frame,w,h)
+    val odd = turns%2!=0
+    val ratio = if (odd) 1/photo.aspect else photo.aspect
+    val height = max(box.height,box.width/ratio)*zoom
+    val width = height*ratio
+    val (u,v) = when(turns%4) {
+        1 -> 1-point.y to point.x
+        2 -> 1-point.x to 1-point.y
+        3 -> point.y to 1-point.x
+        else -> point.x to point.y
+    }
+    fun pan(value: Float,total: Float,window: Float) =
+        if (total-window<.00001f) 0f else ((1-2*value)*total/(total-window)).coerceIn(-1f,1f)
+    return copy(manual=point,panX=pan(u,width,box.width),panY=pan(v,height,box.height))
+}
+
+fun Scene.swap(a: Int,b: Int): Scene {
+    if (a==b || nodes[a].locked || nodes[b].locked) return this
+    val changed = nodes.toMutableList()
+    for ((i,j) in listOf(a to b,b to a)) {
+        val n = nodes[i].withImage(nodes[j])
+        changed[i] = n.manual?.let { n.focusAt(it) } ?: n
+    }
+    return copy(nodes=changed)
+}
+
+fun Scene.varyUnlocked(round: Int): Scene {
+    val free = nodes.indices.filter { !nodes[it].locked }
+    if (free.size<2) return this
+    val source = free.map { nodes[it] }
+    return (1 until free.size).map { step ->
+        val changed = nodes.toMutableList()
+        free.forEachIndexed { k,i ->
+            changed[i]=nodes[i].withImage(source[(k+step)%free.size]).copy(zoom=1f,turns=0,panX=0f,panY=0f)
+        }
+        copy(nodes=changed,seed=round).protectSubjects()
+    }.minBy { (s,cost) -> ranker.cost(s)+cost }.first
 }

@@ -22,7 +22,8 @@ enum class Look(val label: String) {
 data class Node(val photo: Photo, val x: Float, val y: Float, val w: Float, val h: Float, val zoom: Float = 1f, val turns: Int = 0, val frame: Frame = Frame.NONE, val panX: Float = 0f, val panY: Float = 0f,
     val tilt: Float = 0f, val roll: Int = 0, val number: Int = 0,
     val look: Look = Look.ORIGINAL, val strength: Float = 1f, val grain: Float = 0f,
-    val vignette: Float = 0f, val leak: Float = 0f) {
+    val vignette: Float = 0f, val leak: Float = 0f,
+    val locked: Boolean = false, val manual: Focus? = null) {
     fun contains(px: Float, py: Float): Boolean {
         val a = tilt * PI / 180
         val dx = px-x-w/2
@@ -228,6 +229,6 @@ fun Scene.keepTreatments(previous: Scene?): Scene {
     return copy(nodes = nodes.map { next ->
         val old = byId[next.photo.id] ?: return@map next
         next.copy(look = old.look, strength = old.strength, grain = old.grain,
-            vignette = old.vignette, leak = old.leak)
+            vignette = old.vignette, leak = old.leak, manual = old.manual)
     })
 }

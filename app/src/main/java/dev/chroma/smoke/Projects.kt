@@ -45,7 +45,7 @@ class Projects(private val context: Context) {
             put("seed",s.seed)
             put("layers",JSONArray(s.nodes.map {
                 JSONArray(listOf(it.photo.id,it.x,it.y,it.w,it.h,it.zoom,it.turns,it.frame.name,it.panX,it.panY,it.tilt,it.roll,it.number,
-                    it.look.name,it.strength,it.grain,it.vignette,it.leak))
+                    it.look.name,it.strength,it.grain,it.vignette,it.leak,it.locked,it.manual?.x ?: -1f,it.manual?.y ?: -1f))
             }))
         }
         prefs.edit().putString(id.toString(),data.toString()).putLong("last",id).apply()
@@ -65,7 +65,8 @@ class Projects(private val context: Context) {
                 Frame.valueOf(a.optString(7,"NONE")),a.optDouble(8,0.0).toFloat(),a.optDouble(9,0.0).toFloat(),
                 a.optDouble(10,0.0).toFloat(),a.optInt(11),a.optInt(12),
                 Look.valueOf(a.optString(13,"ORIGINAL")),a.optDouble(14,1.0).toFloat(),
-                a.optDouble(15,0.0).toFloat(),a.optDouble(16,0.0).toFloat(),a.optDouble(17,0.0).toFloat())
+                a.optDouble(15,0.0).toFloat(),a.optDouble(16,0.0).toFloat(),a.optDouble(17,0.0).toFloat(),
+                a.optBoolean(18),if (a.optDouble(19,-1.0)>=0) Focus(a.getDouble(19).toFloat(),a.getDouble(20).toFloat()) else null)
         }
         val scene = Scene(data.getInt("pages"),data.getInt("background"),nodes,data.getInt("seed"),
             Format.valueOf(data.getString("format")),data.optBoolean("collage"),data.optBoolean("strip"))

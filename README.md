@@ -79,3 +79,11 @@ El modelo integrado de ML Kit 16.1.7 procesa miniaturas al importar y abrir un p
 Las propuestas nuevas exploran 17 desplazamientos por foto y penalizan los cortes, los rostros sobre divisiones y la cobertura por capas superiores. Es una heurística. Una cara puede quedar tapada si falta espacio o si la detección falla. Las composiciones guardadas mantienen sus ajustes. Para revisar una alternativa, abre Dirección artística y elige una propuesta. Para experimentar sin alterar el original, duplica antes el proyecto.
 
 Al arrastrar, el marco se alinea a menos de 7 dp de los bordes y divisiones. Sigue arrastrando para soltarlo. Recortar mueve solo la imagen interna y no activa este ajuste.
+
+## Alineación, capas y foco manual
+
+- **Cuadrícula** alterna entre apagada, tercios y cuartos. Mientras mueves una foto se muestran guías rosas. El imán de 7 dp compara los bordes y centros del marco con los de las demás fotos visibles, el centro y los límites de página y la cuadrícula activa. Sigue arrastrando para soltarlo. Las líneas son ayudas del editor y quedan fuera del JPG.
+- **Capas** permite seleccionar incluso una foto tapada o de otra página. **Intercambiar** abre las miniaturas disponibles. Se cambian las fotos con sus tratamientos y puntos focales, manteniendo los marcos en su posición.
+- **Punto focal** abre la imagen completa. Toca el detalle importante y pulsa Aplicar. Se centra hasta donde permite el recorte sin dejar huecos. El foco elegido sustituye la detección automática de esa foto en nuevas propuestas. Usa **Usar enfoque automático** para quitarlo.
+- **Bloquear** protege la capa y evita mover su tira completa. Mientras haya bloqueos, se conserva la estructura del diseño. Otra versión redistribuye las fotos libres si hay al menos dos. Desbloquea desde Capas para habilitar cambios de formato, páginas, estilo y orden de capas.
+- Los bloqueos y focos manuales se guardan en el proyecto. La cuadrícula es una preferencia temporal de edición.
