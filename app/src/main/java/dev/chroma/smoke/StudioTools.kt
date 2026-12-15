@@ -11,6 +11,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
+import androidx.compose.ui.focus.*
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 
 val Lime=Color(0xffd5fa74)
 val Panel=Color(0xff202123)
@@ -67,11 +70,29 @@ fun Colors(initial:Int,title:String,close:()->Unit,accept:(Int)->Unit) {
 }
 
 @Composable
-fun TextInput(initial:String,close:()->Unit,accept:(String)->Unit) {
-    var text by remember { mutableStateOf(initial) }
-    AlertDialog(onDismissRequest=close,title={Text("Texto")},text={
-        OutlinedTextField(text,{text=it.take(500)},minLines=3,maxLines=7,placeholder={Text("Escribe tu título")})
-    },confirmButton={Button(enabled=text.isNotBlank(),onClick={accept(text)}){Text("Aplicar")}},
+fun TextInput(initial:Node?,close:()->Unit,accept:(String,Int,Float)->Unit) {
+    var text by remember { mutableStateOf(initial?.text.orEmpty()) }
+    var font by remember { mutableIntStateOf(initial?.font ?: 0) }
+    var scale by remember { mutableFloatStateOf(1f) }
+    val focus=remember { FocusRequester() }
+    AlertDialog(onDismissRequest=close,title={Text(if(initial==null) "Añadir texto" else "Editar texto")},text={
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            OutlinedTextField(text,{text=it.take(500)},Modifier.fillMaxWidth().focusRequester(focus),
+                textStyle=MaterialTheme.typography.bodyLarge.copy(fontSize=(20*scale).sp,lineHeight=(24*scale).sp,
+                    fontWeight=if(font==0) FontWeight.Bold else FontWeight.Normal,
+                    fontStyle=if(font==3) FontStyle.Italic else FontStyle.Normal,
+                    fontFamily=when(font){1,3->FontFamily.Serif;2->FontFamily.Monospace;else->FontFamily.SansSerif}),
+                minLines=2,maxLines=4,placeholder={Text("Escribe tu título")})
+            LaunchedEffect(Unit) { focus.requestFocus() }
+            listOf("Negrita","Serif","Mono","Cursiva").chunked(2).forEachIndexed { row,names ->
+                Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                    names.forEachIndexed { i,name -> Tool(name,font==row*2+i){font=row*2+i} }
+                }
+            }
+            Text("Tamaño · ${(scale*100).toInt()} %")
+            Slider(scale,{scale=it},valueRange=.5f..2f)
+        }
+    },confirmButton={Button(enabled=text.isNotBlank(),onClick={accept(text,font,scale)}){Text("Aplicar")}},
         dismissButton={TextButton(onClick=close){Text("Cancelar")}})
 }
 

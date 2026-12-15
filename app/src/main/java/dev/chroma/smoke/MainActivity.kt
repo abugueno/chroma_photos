@@ -187,7 +187,7 @@ fun Workspace(vm: Studio) {
             if (vm.album == null) vm.load(withContext(Dispatchers.Default) { Album(List(6,::sample),emptyList()) })
         }
     }
-    LaunchedEffect(vm.project,vm.draft,vm.page) {
+    LaunchedEffect(vm.project,vm.draft,vm.page,vm.album) {
         val draft = vm.draft ?: return@LaunchedEffect
         store.save(vm.project,vm.album!!,draft,vm.page)
     }
@@ -258,9 +258,17 @@ fun Workspace(vm: Studio) {
             panel=""
         }
     }
+    fun removeUnused(previous:Scene, next:Scene):Scene {
+        val lost=previous.nodes.filter { it.kind==Kind.PHOTO }.map { it.photo.id }.toSet() -
+            next.nodes.map { it.photo.id }.toSet()
+        if(lost.isEmpty()) return next
+        val (resources,updated)=vm.album!!.without(lost,next)
+        vm.album=resources
+        return updated
+    }
     fun commit(next:Scene,selected:Int=-1) {
         vm.save(album)
-        vm.draft=draft.copy(scene=next)
+        vm.draft=draft.copy(scene=removeUnused(scene,next))
         clear()
         vm.selected=selected
         vm.page=vm.page.coerceAtMost(next.pages-1)
@@ -336,8 +344,32 @@ fun Workspace(vm: Studio) {
         vm.page=0
         clear()
     }
+    fun placePhoto(photo:Photo) {
+        val w=minOf(.77f,.76f*scene.format.height*photo.aspect)
+        val h=w/photo.aspect
+        add(Node(photo,vm.page+(1-w)/2,(scene.format.height-h)/2,w,h))
+    }
+    val addPhotos=rememberLauncherForActivityResult(PickMultipleVisualMedia(24)) { files ->
+        if(files.size+album.images.size>24) message("Puedes añadir hasta ${24-album.images.size} fotos.")
+        else if(files.isNotEmpty()) work {
+            val imported=withContext(Dispatchers.IO) { store.importAlbum(files) }
+            val photos=imported.photos.mapIndexed { i,photo -> photo.copy(id=album.photos.size+i) }
+            vm.save()
+            vm.album=Album(album.images+imported.images,album.sources()+imported.uris,album.photos+photos)
+            dialog="photos"
+        }
+    }
     fun close() { dialog="" }
     when(dialog) {
+        "photos" -> ProjectPhotos(album,scene,vm.page,::close,{
+            close();addPhotos.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
+        },{placePhoto(it);close()}) { id ->
+            val (resources,updated)=album.without(setOf(id),scene)
+            vm.save()
+            vm.album=resources
+            vm.draft=draft.copy(scene=updated)
+            clear()
+        }
         "draw" -> if(node!=null) MaskStudio(node,album.images[node.photo.id],::close) { path ->
             change(node.copy(cut=Cut.RECT,contour=path))
             close()
@@ -355,8 +387,11 @@ fun Workspace(vm: Studio) {
             change(if(value.manual!=null) value else node.photo.foci.firstOrNull()?.let { value.focusAt(it).copy(manual=null) } ?: value)
             close()
         }
-        "text","edit" -> TextInput(if(dialog=="edit") node?.text.orEmpty() else "",::close) {
-            if(dialog=="edit" && node!=null) change(node.copy(text=it)) else add(graphicNode(Kind.TEXT,text=it))
+        "text","edit" -> TextInput(if(dialog=="edit") node else null,::close) { text,font,scale ->
+            val base=if(dialog=="edit" && node!=null) node else graphicNode(Kind.TEXT,text=text)
+            val updated=base.copy(text=text,font=font,w=base.w*scale,h=base.h*scale,
+                x=base.x+base.w*(1-scale)/2,y=base.y+base.h*(1-scale)/2).move(0f,0f,scene.pages,scene.format)
+            if(dialog=="edit") change(updated) else add(updated)
             close()
         }
         "bg","pageColor","ink" -> Colors(when(dialog) {
@@ -383,6 +418,16 @@ fun Workspace(vm: Studio) {
     val canGenerate=album.photos.isNotEmpty() && !fixed
     androidx.activity.compose.BackHandler(enabled=panel!="" || node!=null || view) {
         if(panel!="") panel="" else if(crop) cropTarget=-1 else if(view) {view=false;magnification=1f;shift=Offset.Zero} else clear()
+    }
+    var mode by remember(vm.project) { mutableIntStateOf(2) }
+    val count=if(view) 1 else minOf(scene.pages,mode)
+    var windowStart by remember(vm.project,count) { mutableIntStateOf(vm.page.coerceAtMost(scene.pages-count)) }
+    val start=windowStart.coerceIn(maxOf(0,vm.page-count+1),minOf(vm.page,scene.pages-count))
+    SideEffect { windowStart=start }
+    val preview=previewImages(album,scene,start,count,index,view || crop)
+    fun appendPage() {
+        commit(scene.copy(free=true,pages=scene.pages+1))
+        vm.page=scene.pages
     }
     Scaffold(snackbarHost = { SnackbarHost(snackbar) },containerColor=CanvasBg) { padding ->
         Column(Modifier.padding(padding).fillMaxSize(),horizontalAlignment=Alignment.CenterHorizontally) {
@@ -418,6 +463,16 @@ fun Workspace(vm: Studio) {
                 Button(enabled=!busy,onClick={if(Build.VERSION.SDK_INT>=29) exportTo(null) else tree.launch(null)},
                     contentPadding=PaddingValues(horizontal=12.dp)) {Text("Exportar")}
             }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal=8.dp),
+                verticalAlignment=Alignment.CenterVertically) {
+                TextButton(onClick={dialog="photos"}) { Text("Fotos · ${album.images.size}",color=Lime) }
+                TextButton(enabled=scene.pages<12,onClick={view=false;appendPage()}) { Text("+ Página") }
+                if(scene.pages>1 && !view) {
+                    TextButton(onClick={mode=1}) { Text("Una",color=if(count==1) Lime else Color.White) }
+                    TextButton(onClick={mode=2}) { Text("Dos",color=if(count==2) Lime else Color.White) }
+                    if(scene.pages>2) TextButton(onClick={mode=12}) { Text("Todas",color=if(count==scene.pages) Lime else Color.White) }
+                }
+            }
             if(crop && !view) Text("Encuadre · Arrastra o pellizca dentro del marco",color=Lime,fontSize=13.sp)
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             Box(Modifier.fillMaxWidth().weight(1f).background(Color(0xff191a1d)).zIndex(1f).then(if(view) Modifier.clipToBounds() else Modifier)
@@ -448,29 +503,34 @@ fun Workspace(vm: Studio) {
                 clear()
             }
             var canvasHeight by remember { mutableIntStateOf(0) }
-            Canvas(Modifier.aspectRatio(1f/scene.format.height).onSizeChanged { canvasHeight=it.height }.graphicsLayer {
+            Canvas(Modifier.aspectRatio(count.toFloat()/scene.format.height).onSizeChanged { canvasHeight=it.height }.graphicsLayer {
                 scaleX=magnification;scaleY=magnification;translationX=shift.x;translationY=shift.y;clip=true
             }
 
-                .pointerInput(vm.page, album, busy, scene.format,grid,view,multi) {
+                .pointerInput(start,count,album,busy,scene.format,grid,view,multi) {
+                    val unit=size.width.toFloat()/count
                     fun hit(p:Offset) = vm.draft!!.scene.nodes.indexOfLast {
-                        it.contains(p.x/size.width+vm.page,p.y/size.width)
+                        it.contains(p.x/unit+start,p.y/unit)
                     }
                     if (!busy && !view) detectTapGestures(
                         onLongPress={ shortcut(hit(it),true) },
                         onDoubleTap={ shortcut(hit(it),false) },
-                        onTap={ latestSelect(hit(it)) })
+                        onTap={
+                            vm.page=(start+(it.x/unit).toInt()).coerceIn(start,start+count-1)
+                            latestSelect(hit(it))
+                        })
                 }
-                .pointerInput(vm.page, album, busy, scene.format,grid,view,multi) {
+                .pointerInput(start,count,album,busy,scene.format,grid,view,multi) {
                     if (busy || view) return@pointerInput
                     awaitEachGesture {
+                        val unit=size.width.toFloat()/count
                         val down = awaitFirstDown(requireUnconsumed = false)
-                        val x = down.position.x / size.width + vm.page
-                        val y = down.position.y / size.width
+                        val x = down.position.x / unit + start
+                        val y = down.position.y / unit
                         val layers = vm.draft!!.scene.nodes
                         val chosen = latestIds.singleOrNull()
                         val grip = if (!cropMode && !multi && chosen != null)
-                            layers[chosen].grip(vm.page,size.width.toFloat(),18.dp.toPx()) else null
+                            layers[chosen].grip(start,unit,18.dp.toPx()) else null
                         val handle = grip != null && (grip-down.position).getDistance() <= 24.dp.toPx()
                         val id = if (handle) chosen!! else layers.indexOfLast { it.contains(x,y) }
                         if (id < 0) {
@@ -495,13 +555,16 @@ fun Workspace(vm: Studio) {
                         // Keep the unsnapped position so small successive drags can escape a guide.
                         var raw = vm.draft!!.scene.nodes[id]
                         if (raw.locked || (raw.roll>0 && !inside && vm.draft!!.scene.nodes.any { it.roll==raw.roll && it.locked })) return@awaitEachGesture
-                        val tolerance = 7.dp.toPx()/size.width
-                        val center = Offset((raw.x-vm.page+raw.w/2)*size.width,(raw.y+raw.h/2)*size.width)
+                        val tolerance = 7.dp.toPx()/unit
+                        val center = Offset((raw.x-start+raw.w/2)*unit,(raw.y+raw.h/2)*unit)
                         var canDrop = !handle && !inside && raw.roll==0 && groupIds.size==1
                         var started = false
                         try { do {
                             val event = awaitPointerEvent()
                             val finger = event.changes.firstOrNull { it.id==down.id } ?: break
+                            if(started && !finger.pressed && !inside && !handle) {
+                                vm.page=(start+(finger.position.x/unit).toInt()).coerceIn(start,start+count-1)
+                            }
                             if(event.changes.size>1) { canDrop=false; trash=0 }
                             if(started && canDrop) {
                                 val over = abs(finger.position.x-size.width/2)<62.dp.toPx() &&
@@ -509,8 +572,8 @@ fun Workspace(vm: Studio) {
                                 trash=if(over) 2 else 1
                                 if(over && !finger.pressed && finger.previousPressed && !finger.isConsumed) {
                                     val current=vm.draft!!
-                                    vm.draft=current.copy(scene=current.scene.copy(free=true,
-                                        nodes=current.scene.nodes.filterIndexed { i,_ -> i!=id }))
+                                    vm.draft=current.copy(scene=removeUnused(current.scene,current.scene.copy(free=true,
+                                        nodes=current.scene.nodes.filterIndexed { i,_ -> i!=id })))
                                     clear()
                                     finger.consume()
                                     break
@@ -541,8 +604,8 @@ fun Workspace(vm: Studio) {
                                 val current = vm.draft!!
                                 val nodes = current.scene.nodes.toMutableList()
                                 val n = if (inside) nodes[id] else raw
-                                val dx = delta.x/size.width
-                                val dy = delta.y/size.width
+                                val dx = delta.x/unit
+                                val dy = delta.y/unit
                                 nodes[id] = if (inside) n.copy(
                                     zoom = (n.zoom*scale).coerceIn(1f,4f),
                                     panX = (n.panX+2*dx/n.w).coerceIn(-1f,1f),
@@ -556,7 +619,7 @@ fun Workspace(vm: Studio) {
                                 }
                                 if (!inside) {
                                     raw = nodes[id]
-                                    val match = current.scene.align(id,raw,vm.page,grid,tolerance)
+                                    val match = current.scene.align(id,raw,(raw.x+raw.w/2).toInt().coerceIn(0,current.scene.pages-1),grid,tolerance)
                                     guide = match
                                     nodes[id] = match.node
                                 }
@@ -569,29 +632,40 @@ fun Workspace(vm: Studio) {
                         } while (event.changes.any { it.pressed }) } finally { guide=null;trash=0 }
                     }
                 }) {
-                renderer.draw(drawContext.canvas.nativeCanvas,size.width,scene,vm.page,album.images::get)
+                val unit=size.width/count
+                val canvas=drawContext.canvas.nativeCanvas
+                repeat(count) { offset ->
+                    canvas.save()
+                    canvas.translate(offset*unit,0f)
+                    renderer.draw(canvas,unit,scene,start+offset,preview)
+                    canvas.restore()
+                }
                 fun vertical(x: Float,color: Color,stroke: Float) = drawLine(color,Offset(x,0f),Offset(x,size.height),stroke)
                 fun horizontal(y: Float,color: Color,stroke: Float) = drawLine(color,Offset(0f,y),Offset(size.width,y),stroke)
+                for(cut in 1 until count) {
+                    vertical(cut*unit,Color.Black.copy(alpha=.45f),2.dp.toPx())
+                    vertical(cut*unit,Color.White.copy(alpha=.85f),1.dp.toPx())
+                }
                 for (i in 1 until grid) {
-                    val x=size.width*i/grid
+                    val x=unit*i/grid
                     val y=size.height*i/grid
-                    vertical(x,Color.Black.copy(alpha=.28f),2.dp.toPx())
+                    repeat(count) { vertical(x+it*unit,Color.Black.copy(alpha=.28f),2.dp.toPx()) }
                     horizontal(y,Color.Black.copy(alpha=.28f),2.dp.toPx())
-                    vertical(x,Color.White.copy(alpha=.8f),1.dp.toPx())
+                    repeat(count) { vertical(x+it*unit,Color.White.copy(alpha=.8f),1.dp.toPx()) }
                     horizontal(y,Color.White.copy(alpha=.8f),1.dp.toPx())
                 }
-                guide?.vertical?.let { vertical((it-vm.page)*size.width,Color(0xffed247a),2.dp.toPx()) }
-                guide?.horizontal?.let { horizontal(it*size.width,Color(0xffed247a),2.dp.toPx()) }
-                for (i in ids) scene.nodes.getOrNull(i)?.takeIf { it.visible(vm.page) }?.let { n ->
+                guide?.vertical?.let { vertical((it-start)*unit,Color(0xffed247a),2.dp.toPx()) }
+                guide?.horizontal?.let { horizontal(it*unit,Color(0xffed247a),2.dp.toPx()) }
+                for (i in ids) scene.nodes.getOrNull(i)?.takeIf { (start until start+count).any(it::visible) }?.let { n ->
                     val c = drawContext.canvas.nativeCanvas
                     c.save()
                     c.clipRect(0f,0f,size.width,size.height)
-                    c.rotate(n.tilt,(n.x-vm.page+n.w/2)*size.width,(n.y+n.h/2)*size.width)
-                    drawRect(if (n.locked) Color(0xffffb000) else Color(0xff00bfa5),Offset((n.x-vm.page)*size.width,n.y*size.width),
-                        Size(n.w*size.width,n.h*size.width),style = Stroke(2.dp.toPx()))
+                    c.rotate(n.tilt,(n.x-start+n.w/2)*unit,(n.y+n.h/2)*unit)
+                    drawRect(if (n.locked) Color(0xffffb000) else Color(0xff00bfa5),Offset((n.x-start)*unit,n.y*unit),
+                        Size(n.w*unit,n.h*unit),style = Stroke(2.dp.toPx()))
                     c.restore()
                     if (ids.size==1 && !crop && !view && !multi) {
-                        n.grip(vm.page,size.width,18.dp.toPx())?.let { pos ->
+                        n.grip(start,unit,18.dp.toPx())?.let { pos ->
                             drawCircle(Color(0xff191a1d),16.dp.toPx(),pos)
                             drawCircle(Color(0xffdaff68),14.dp.toPx(),pos)
                             val d=6.dp.toPx()
@@ -601,6 +675,18 @@ fun Workspace(vm: Studio) {
                             line(0f,-1f,1f,-1f); line(1f,-1f,1f,0f)
                             line(-1f,0f,-1f,1f); line(-1f,1f,0f,1f)
                         }
+                    }
+                }
+            }
+            if(count>1 && !view && trash==0) Row(Modifier.fillMaxWidth().offset {
+                IntOffset(0,-canvasHeight/2-22.dp.roundToPx())
+            }) {
+                repeat(count) { offset ->
+                    val page=start+offset
+                    Box(Modifier.weight(1f).height(38.dp).clickable { vm.page=page;clear() },
+                        contentAlignment=Alignment.Center) {
+                        Text(if(count>5) "${page+1}" else "Página ${page+1}",fontSize=12.sp,
+                            color=if(page==vm.page) Lime else Color.LightGray)
                     }
                 }
             }
@@ -657,7 +743,7 @@ fun Workspace(vm: Studio) {
                         } }
                         "pages" -> Tools {
                             Tool("Añadir al final",enabled=scene.pages<12) {
-                                commit(scene.copy(free=true,pages=scene.pages+1));vm.page=scene.pages
+                                appendPage()
                             }
                             Tool("Eliminar actual",enabled=scene.pages>1 && !fixed) {dialog="remove"}
                             Tool("Formato",enabled=!fixed){panel="format"}
@@ -691,7 +777,15 @@ fun Workspace(vm: Studio) {
                             Tools {
                                 Tool("Dirección artística",true,canGenerate){dialog="direction"}
                                 Tool("Otra versión",enabled=if(fixed) !scene.free && scene.nodes.count { !it.locked }>1 else canGenerate){
-                                    clear();vm.compose(scene.pages,draft.style,draft.round+1)
+                                    val choices=Editorial.entries.filter {
+                                        when(it) {
+                                            Editorial.ARCHIVE -> album.photos.size>=3
+                                            Editorial.JOURNAL -> album.photos.size>=2
+                                            else -> true
+                                        }
+                                    }
+                                    val nextStyle=if(fixed) draft.style else choices[(choices.indexOfFirst { it.code==draft.style }+1)%choices.size].code
+                                    clear();vm.compose(scene.pages,nextStyle,draft.round+1)
                                 }
                                 listOf("Retícula","Collage","Tira").forEachIndexed { i,name ->
                                     Tool(name,enabled=canGenerate && album.photos.size>i) {
@@ -722,7 +816,10 @@ fun Workspace(vm: Studio) {
                                     Tool("Efectos"){effects=true}
                                     Tool("Máscara"){panel="mask"}
                                 }
-                                Kind.TEXT -> Tool("Editar texto"){dialog="edit"}
+                                Kind.TEXT -> {
+                                    Tool("Editar texto"){dialog="edit"}
+                                    Tool("Color"){dialog="ink"}
+                                }
                                 else -> Tool("Color"){dialog="ink"}
                             }
                             if(editable) Tool("Transformar"){panel="size"}
@@ -757,10 +854,7 @@ fun Workspace(vm: Studio) {
                             Tool("Intercambiar",enabled=scene.nodes.count { it.kind==Kind.PHOTO && !it.locked }>1){dialog="swap"}
                             Tool("Girar 90°"){change(node.copy(turns=(node.turns+1)%4))}
                         } else if(ids.size==1) {
-                            if(node.kind==Kind.TEXT) {
 
-                                Tool(listOf("Negrita","Serif","Mono","Cursiva")[node.font]){change(node.copy(font=(node.font+1)%4))}
-                            }
                             Tool("Color"){dialog="ink"}
                             if(node.kind==Kind.SHAPE) Tool("Forma"){panel="mask"}
                         }

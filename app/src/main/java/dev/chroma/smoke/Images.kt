@@ -32,7 +32,7 @@ val analyzer = PhotoIntelligence<Bitmap> { id, image ->
         sum/samples, sqrt(max(0.0,squares/samples-(sum/samples).pow(2))), saturation/samples)
 }
 
-fun Context.decode(uri: Uri, limit: Int): Bitmap {
+fun Context.decode(uri: Uri, limit: Int, precise:Boolean=false): Bitmap {
     if (uri.scheme=="file" && uri.lastPathSegment?.endsWith(".svg")==true)
         return renderVector(java.io.File(requireNotNull(uri.path)),limit)
     fun stream() = requireNotNull(contentResolver.openInputStream(uri))
@@ -42,6 +42,12 @@ fun Context.decode(uri: Uri, limit: Int): Bitmap {
     options.inJustDecodeBounds = false
     options.inSampleSize = 1
     while (max(options.outWidth, options.outHeight) / options.inSampleSize > limit) options.inSampleSize *= 2
+    if(precise && options.inSampleSize>1) {
+        options.inSampleSize/=2
+        options.inDensity=max(options.outWidth,options.outHeight)
+        options.inTargetDensity=limit*options.inSampleSize
+        options.inScaled=true
+    }
     val original = requireNotNull(stream().use { BitmapFactory.decodeStream(it, null, options) })
     val exif = runCatching { stream().use { ExifInterface(it) } }.getOrNull() ?: return original
     val matrix = Matrix()
@@ -180,12 +186,16 @@ fun Context.export(scene: Scene, folder: Uri?, image: (Int)->Bitmap) {
     val result = Bitmap.createBitmap(scene.format.widthPx,scene.format.heightPx,Bitmap.Config.ARGB_8888)
     val created = mutableListOf<Uri>()
     try {
-        for (page in 0 until scene.pages) {
+        // Newest-first galleries should show the cover first, even within a fast batch.
+        val stamp=java.text.SimpleDateFormat("yyyy:MM:dd HH:mm:ss",java.util.Locale.US)
+        for (page in scene.pages-1 downTo 0) {
+            val taken=batch-page*1000L
             renderer.draw(Canvas(result),result.width.toFloat(),scene,page,image)
-            val name = "CHROMA_${batch}_0${page+1}.jpg"
+            val name = "CHROMA_${batch}_${(page+1).toString().padStart(2,'0')}.jpg"
             val uri = if (Build.VERSION.SDK_INT >= 29) {
                 resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, ContentValues().apply {
                     put(MediaStore.MediaColumns.DISPLAY_NAME,name)
+                    put(MediaStore.Images.Media.DATE_TAKEN,taken)
                     put(MediaStore.MediaColumns.MIME_TYPE,"image/jpeg")
                     put(MediaStore.MediaColumns.RELATIVE_PATH,"Pictures/CHROMA")
                     put(MediaStore.MediaColumns.IS_PENDING,1)
@@ -195,9 +205,19 @@ fun Context.export(scene: Scene, folder: Uri?, image: (Int)->Bitmap) {
                 DocumentsContract.createDocument(resolver,parent,"image/jpeg",name)
             }
             created.add(requireNotNull(uri))
-            requireNotNull(resolver.openOutputStream(uri)).use {
-                check(result.compress(Bitmap.CompressFormat.JPEG,95,it))
-            }
+            val jpeg=java.io.File.createTempFile("chroma-export-", ".jpg",cacheDir)
+            try {
+                jpeg.outputStream().use { check(result.compress(Bitmap.CompressFormat.JPEG,95,it)) }
+                val time=stamp.format(java.util.Date(taken))
+                ExifInterface(jpeg.absolutePath).apply {
+                    setAttribute(ExifInterface.TAG_DATETIME_ORIGINAL,time)
+                    setAttribute(ExifInterface.TAG_DATETIME,time)
+                    saveAttributes()
+                }
+                requireNotNull(resolver.openOutputStream(uri)).use { output ->
+                    jpeg.inputStream().use { it.copyTo(output) }
+                }
+            } finally { jpeg.delete() }
         }
         if (Build.VERSION.SDK_INT >= 29) created.forEach {
             check(resolver.update(it,ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING,0) },null,null)==1)

@@ -1,0 +1,90 @@
+package dev.chroma.smoke
+
+import android.graphics.Bitmap
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.grid.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.*
+import androidx.compose.ui.window.*
+import kotlinx.coroutines.*
+
+fun Album.without(ids:Set<Int>, scene:Scene): Pair<Album,Scene> {
+    val keep=images.indices.filterNot(ids::contains)
+    val mapping=keep.withIndex().associate { it.value to photos[it.value].copy(id=it.index) }
+    val files=sources()
+    val next=Album(keep.map(images::get),keep.map(files::get),keep.map(mapping::getValue))
+    return next to scene.copy(nodes=scene.nodes.mapNotNull { n ->
+        if(n.kind!=Kind.PHOTO) n else mapping[n.photo.id]?.let { n.copy(photo=it) }
+    })
+}
+
+@Composable
+fun ProjectPhotos(album:Album,scene:Scene,page:Int,close:()->Unit,add:()->Unit,place:(Photo)->Unit,remove:(Int)->Unit) {
+    var deleting by remember { mutableIntStateOf(-1) }
+    val uses=scene.nodes.filter { it.kind==Kind.PHOTO }.groupBy { it.photo.id }
+    Dialog(close,DialogProperties(usePlatformDefaultWidth=false)) {
+        Surface(Modifier.fillMaxSize(),color=CanvasBg) {
+            Column(Modifier.safeDrawingPadding().padding(horizontal=16.dp)) {
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                    Text("Fotos del proyecto",style=MaterialTheme.typography.titleLarge,modifier=Modifier.weight(1f))
+                    TextButton(onClick=close){Text("Listo")}
+                }
+                Text("Las sugerencias usan estas fotos. Toca una para colocarla en la página ${page+1}.",fontSize=14.sp)
+                Button(onClick=add,enabled=album.images.size<24,modifier=Modifier.fillMaxWidth().padding(vertical=12.dp)) {
+                    Text("+ Añadir fotos   ·   ${album.images.size}/24")
+                }
+                LazyVerticalGrid(GridCells.Adaptive(135.dp),horizontalArrangement=Arrangement.spacedBy(12.dp),
+                    verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                    items(album.images.size) { i ->
+                        val copies=uses[i].orEmpty()
+                        Column(Modifier.clip(RoundedCornerShape(14.dp)).background(Panel)) {
+                            Image(album.images[i].asImageBitmap(),"Colocar foto ${i+1}",Modifier.fillMaxWidth().aspectRatio(1f)
+                                .clickable { place(album.photos[i]) },contentScale=ContentScale.Crop)
+                            Row(verticalAlignment=Alignment.CenterVertically) {
+                                Text(when(copies.size){0->"Sin usar";1->"1 uso";else->"${copies.size} usos"},
+                                    Modifier.weight(1f).padding(start=10.dp),fontSize=12.sp)
+                                val locked=copies.any { it.locked }
+                                TextButton(onClick={deleting=i},enabled=!locked){Text(if(locked) "Bloqueada" else "Quitar")}
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if(deleting>=0) AlertDialog(onDismissRequest={deleting=-1},title={Text("¿Quitar la foto del proyecto?")},
+            text={Text("Se retirará de las sugerencias y del lienzo. Copias afectadas · ${uses[deleting].orEmpty().size}. Tu original seguirá en la galería.")},
+            confirmButton={Button(onClick={val id=deleting;deleting=-1;remove(id)}){Text("Quitar")}},
+            dismissButton={TextButton(onClick={deleting=-1}){Text("Cancelar")}})
+    }
+}
+
+// Keep thumbnails for all assets and load only the largest visible photos at display resolution.
+@Composable
+fun previewImages(album:Album,scene:Scene,start:Int,count:Int,selected:Int,zoomed:Boolean): (Int)->Bitmap {
+    val context=LocalContext.current
+    val priority=scene.nodes.withIndex().filter { (_,n) -> n.kind==Kind.PHOTO && !n.hidden &&
+        (start until start+count).any(n::visible) && album.uris.getOrNull(n.photo.id)?.scheme=="file" }
+        .sortedByDescending { (i,n)-> if(i==selected) Float.MAX_VALUE else n.w*n.h*n.zoom }
+        .map { it.value.photo.id }.distinct().take(if(zoomed) 1 else 3)
+    val limit=if(zoomed) 2560 else if(count>1) 1360 else 1792
+    val cache=remember(album,limit){ mutableStateMapOf<Int,Bitmap>() }
+    LaunchedEffect(album,limit,priority) {
+        cache.keys.toList().filterNot(priority::contains).forEach { cache.remove(it) }
+        delay(100)
+        for(id in priority) if(id !in cache) {
+            try {
+                cache[id]=withContext(Dispatchers.IO) { context.decode(album.uris[id],limit,true) }
+            } catch(e:CancellationException) { throw e }
+            catch(_:Exception) { /* Keep the existing thumbnail if the original cannot be read. */ }
+        }
+    }
+    return { id -> cache[id] ?: album.images[id] }
+}

@@ -100,3 +100,13 @@ En Proyectos, elegir Respaldar proyecto actual y guardar el ZIP en una ubicació
 Prueba en ChromaTest con SVG enmascarado. Guardar a través del selector de Android y abrir como copia conservó los atributos del proyecto y generó rutas independientes. Se repitió la restauración en la compilación final. Se comprobaron doble toque para encuadrar, pulsación larga para Más, arrastre a Eliminar, deshacer y navegación de página 2 a 1 sobre un área vacía. Falta validar con dedos reales la ergonomía del giro y pellizco simultáneos.
 
 La actualización por USB del Samsung de 0.2 a 0.4 conservó los tres proyectos. Se compararon 20 sumas SHA-256, incluido el archivo de preferencias, contra la copia privada del Mac y después de instalar, antes de abrir. Arranque confirmado. Las copias personales quedan fuera de Git.
+
+## 0.5 · Carrusel, álbum y galería
+
+Una, Dos y Todas cambian cuántas páginas comparten el lienzo. Los rótulos permiten elegir el destino de las inserciones. Las líneas divisorias son ayudas del editor. Con + Página se añade una al final hasta el máximo de doce. Vista amplía una página. El editor de texto incluye cuatro fuentes y un control de tamaño relativo.
+
+Fotos muestra hasta 24 recursos del proyecto. Añadir fotos incorpora una selección al álbum para las sugerencias. Tocar una miniatura la coloca en la página activa. Quitar elimina todas sus copias del proyecto con confirmación y respeta los bloqueos. Borrar la última capa que usa una foto la saca del álbum. Para proyectos anteriores, revisar las miniaturas sin usar y quitar las que no se quieran conservar. Los archivos originales del teléfono no se modifican. Las miniaturas se complementan con hasta tres previsualizaciones de mayor resolución o una de hasta 2560 píxeles al ampliar o encuadrar.
+
+Pruebas con ChromaTest. Se arrastró una imagen de la página 1 a la 2, se quitó del álbum y se recuperó con Deshacer. Se aplicó texto en Serif. Al quitar una muestra de seis y regenerar tras desbloquear la capa restante, la composición conservó exactamente las cinco muestras esperadas. Motor probado con 8208 series y 2958 diseños editoriales. La exportación de tres páginas en Android creó 03, 02 y 01 en ese orden. MediaStore confirmó fechas descendentes de 01 a 03 con un segundo de separación. La presentación final depende del orden elegido en la galería.
+
+Instalación 0.4 a 0.5 por USB sobre el Samsung. Copia privada previa verificada y comparación idéntica de 32 archivos antes de abrir. Arranque confirmado con cuatro proyectos. Pendiente evaluar en pantalla física el detalle de las fotos y el orden visual en Galería Samsung.
