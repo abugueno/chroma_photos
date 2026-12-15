@@ -1,0 +1,67 @@
+package dev.chroma.smoke
+
+import android.content.Context
+import android.net.Uri
+import java.io.File
+import org.json.JSONArray
+import org.json.JSONObject
+
+class Projects(private val context: Context) {
+    private val prefs = context.getSharedPreferences("projects-v1", Context.MODE_PRIVATE)
+    val last get() = prefs.getLong("last",0)
+    fun ids() = prefs.all.keys.mapNotNull { it.toLongOrNull() }.sortedDescending()
+
+    fun importAlbum(files: List<Uri>): Album {
+        val dir = File(context.filesDir, "photos/${java.util.UUID.randomUUID()}")
+        check(dir.mkdirs())
+        try {
+            val copies = files.mapIndexed { i, uri ->
+                val file = File(dir,i.toString())
+                requireNotNull(context.contentResolver.openInputStream(uri)).use { input ->
+                    file.outputStream().use { input.copyTo(it) }
+                }
+                Uri.fromFile(file)
+            }
+            return Album(copies.map { context.decode(it,900) },copies)
+        } catch (e: Exception) {
+            dir.deleteRecursively()
+            throw e
+        }
+    }
+
+    fun save(id: Long, album: Album, draft: Draft, page: Int) {
+        val s = draft.scene
+        val data = JSONObject().apply {
+            put("version",1)
+            put("files",JSONArray(album.uris.map { it.toString() }))
+            put("format",s.format.name)
+            put("page",page)
+            put("pages",s.pages)
+            put("background",s.background)
+            put("style",draft.style)
+            put("round",draft.round)
+            put("seed",s.seed)
+            put("layers",JSONArray(s.nodes.map {
+                JSONArray(listOf(it.photo.id,it.x,it.y,it.w,it.h,it.zoom,it.turns))
+            }))
+        }
+        prefs.edit().putString(id.toString(),data.toString()).putLong("last",id).apply()
+    }
+
+    fun open(id: Long): Triple<Album,Draft,Int> {
+        val data = JSONObject(requireNotNull(prefs.getString(id.toString(),null)))
+        require(data.getInt("version")==1)
+        val files = data.getJSONArray("files")
+        val uris = List(files.length()) { Uri.parse(files.getString(it)) }
+        val album = Album(if (uris.isEmpty()) List(6,::sample) else uris.map { context.decode(it,900) },uris)
+        val layers = data.getJSONArray("layers")
+        val nodes = List(layers.length()) { index ->
+            val a = layers.getJSONArray(index)
+            Node(album.photos[a.getInt(0)],a.getDouble(1).toFloat(),a.getDouble(2).toFloat(),
+                a.getDouble(3).toFloat(),a.getDouble(4).toFloat(),a.getDouble(5).toFloat(),a.getInt(6))
+        }
+        val scene = Scene(data.getInt("pages"),data.getInt("background"),nodes,data.getInt("seed"),
+            Format.valueOf(data.getString("format")))
+        return Triple(album,Draft(scene,data.getInt("style"),data.getInt("round")),data.getInt("page"))
+    }
+}

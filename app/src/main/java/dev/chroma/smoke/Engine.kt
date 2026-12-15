@@ -15,7 +15,7 @@ enum class Format(val label: String, val widthPx: Int, val heightPx: Int) {
 }
 data class Photo(val id: Int, val aspect: Float, val color: Int)
 data class Direction(val background: Int, val margin: Float, val gap: Float)
-data class Node(val photo: Photo, val x: Float, val y: Float, val w: Float, val h: Float) {
+data class Node(val photo: Photo, val x: Float, val y: Float, val w: Float, val h: Float, val zoom: Float = 1f, val turns: Int = 0) {
     fun visible(page: Int) = x < page + 1 && x + w > page
     fun move(dx: Float, dy: Float, pages: Int, format: Format) = copy(
         x = (x + dx).coerceIn(-w * .85f, pages - w * .15f),

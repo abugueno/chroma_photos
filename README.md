@@ -4,16 +4,22 @@ Editor local de carruseles fotográficos para Android. Prototipo 0.2 con Kotlin 
 
 ## Probar el editor
 
-Abre la raíz del repositorio en Android Studio, sincroniza Gradle y ejecuta el módulo app. La muestra contiene seis ilustraciones generadas en el dispositivo. Para usar imágenes propias, pulsa **Importar fotos** y elige de 1 a 12 archivos.
+Abre la raíz del repositorio en Android Studio, sincroniza Gradle y ejecuta el módulo app. La muestra contiene seis ilustraciones generadas en el dispositivo. Para usar imágenes propias, pulsa **＋ Fotos** y elige de 1 a 12 archivos.
 
-- Cierra el selector con Atrás o deslízalo hacia abajo si aparece como panel. Después de elegir, pulsa **Volver al editor** para conservar la página y el diseño, o **Importar** para sustituirlos.
+- Cierra el selector con Atrás o deslízalo hacia abajo si aparece como panel. Después de elegir, pulsa **Volver al editor** para conservar la página y el diseño, o **Importar** para crear otro proyecto.
 - Elige de 1 a 6 páginas y una dirección visual entre Papel, Tinta y Croma.
 - En propuestas de dos o más páginas, al menos una imagen atraviesa una división. La tira superior muestra el carrusel unido. Toca una miniatura para editar esa página. La línea inferior indica la página activa y no forma parte de la exportación.
 - Pulsa **Otra versión** para regenerar. Arrastra una foto para moverla y usa **Deshacer** para recuperar el estado anterior.
 - Toca **4:5 ▾** para elegir el formato de todo el carrusel. La posición relativa y los cruces se conservan. El recorte centrado se ajusta al marco sin deformar las imágenes. **Deshacer** recupera el formato anterior.
 - **Exportar** guarda un JPG por página en Pictures/CHROMA desde Android 10. En versiones anteriores se solicita una carpeta.
 
-Los proyectos se mantienen en memoria. Exporta antes de cerrar. La aplicación no solicita permiso de Internet. Las fotos y los archivos generados permanecen fuera del repositorio.
+## Proyectos y edición
+
+Cada importación guarda copias privadas en el dispositivo. Al abrir la app se recupera el último diseño. En **Proyectos** puedes abrir por fecha o duplicar el actual para probar variaciones. Las copias del proyecto comparten los archivos de imagen.
+
+Toca una foto. Usa − y + para cambiar el recorte centrado entre 100 y 400 %, gira en pasos de 90° o desliza la barra lateralmente para cambiar el orden de las capas. Regenerar el diseño sustituye los ajustes manuales. Deshacer solo conserva el historial de la sesión actual.
+
+Los proyectos ocupan espacio local y se pierden al desinstalar o borrar datos. Todavía no hay eliminación individual ni copia de seguridad de proyectos editables. La aplicación no solicita permiso de Internet. Las fotos y los archivos generados permanecen fuera del repositorio.
 
 | Formato | Píxeles por página |
 |---|---|

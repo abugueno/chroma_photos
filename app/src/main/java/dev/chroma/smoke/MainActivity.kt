@@ -14,6 +14,10 @@ import androidx.activity.result.contract.ActivityResultContracts.*
 import androidx.activity.viewModels
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
@@ -33,6 +37,8 @@ data class Album(val images: List<Bitmap>, val uris: List<Uri>) {
 }
 data class Draft(val scene: Scene, val style: Int, val round: Int)
 class Studio : ViewModel() {
+    var project by mutableLongStateOf(0L)
+    var selected by mutableIntStateOf(-1)
     var album by mutableStateOf<Album?>(null)
     var draft by mutableStateOf<Draft?>(null)
     var page by mutableIntStateOf(0)
@@ -42,11 +48,13 @@ class Studio : ViewModel() {
         if (history.size > 40) history.removeAt(0)
     }
     fun compose(pages: Int, style: Int, round: Int) {
+        selected = -1
         save()
         draft = Draft(propose(album!!.photos,pages,style,round,draft?.scene?.format ?: Format.PORTRAIT),style,round)
         page = page.coerceAtMost(pages-1)
     }
     fun load(value: Album) {
+        project = System.currentTimeMillis()
         album = value
         draft = null
         history.clear()
@@ -71,6 +79,8 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun Workspace(vm: Studio) {
     val context = LocalContext.current
+    val store = remember { Projects(context.applicationContext) }
+    var library by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     var busy by remember { mutableStateOf(false) }
@@ -98,13 +108,13 @@ fun Workspace(vm: Studio) {
         AlertDialog(
             onDismissRequest = { pending = emptyList() },
             title = { Text("¿Importar $count?") },
-            text = { Text("Se sustituirá la composición actual. Puedes volver sin perder los cambios.") },
+            text = { Text("Se creará un proyecto nuevo con copias locales. El anterior seguirá en Proyectos.") },
             confirmButton = {
                 Button(onClick = {
                     pending = emptyList()
                     work {
                         vm.load(withContext(Dispatchers.IO) {
-                            Album(files.map { context.decode(it,900) }, files)
+                            store.importAlbum(files)
                         })
                     }
                 }) { Text("Importar") }
@@ -127,18 +137,60 @@ fun Workspace(vm: Studio) {
         }
     }
     val tree = rememberLauncherForActivityResult(OpenDocumentTree()) { if (it != null) exportTo(it) }
-    LaunchedEffect(Unit) {
-        if (vm.album == null) vm.load(withContext(Dispatchers.Default) { Album(List(6,::sample),emptyList()) })
+    suspend fun openProject(id: Long) {
+        val (album,draft,page) = withContext(Dispatchers.IO) { store.open(id) }
+        vm.project = id
+        vm.album = album
+        vm.draft = draft
+        vm.page = page
+        vm.selected = -1
+        vm.history.clear()
     }
+    LaunchedEffect(Unit) {
+        if (vm.album == null) {
+            if (store.last != 0L) try {
+                openProject(store.last)
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                message("No se pudo recuperar el proyecto. Sigue en Proyectos.")
+            }
+            if (vm.album == null) vm.load(withContext(Dispatchers.Default) { Album(List(6,::sample),emptyList()) })
+        }
+    }
+    LaunchedEffect(vm.project,vm.draft,vm.page) {
+        val draft = vm.draft ?: return@LaunchedEffect
+        store.save(vm.project,vm.album!!,draft,vm.page)
+    }
+    if (library) AlertDialog(onDismissRequest = { library = false },
+        title = { Text("Proyectos locales") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                for (id in store.ids()) {
+                    val date = android.text.format.DateFormat.format("dd/MM/yyyy · HH:mm:ss",id)
+                    TextButton(onClick = {
+                        library = false
+                        if (vm.project != id) work { openProject(id) }
+                    }) { Text(if (id == vm.project) "$date · Actual" else date.toString()) }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = {
+            library = false
+            vm.project = System.currentTimeMillis()
+            vm.history.clear()
+            message("Copia creada")
+        }) { Text("Duplicar actual") } },
+        dismissButton = { TextButton(onClick = { library = false }) { Text("Cerrar") } })
     Scaffold(snackbarHost = { SnackbarHost(snackbar) }) { padding ->
         Column(Modifier.padding(padding).verticalScroll(rememberScrollState()).fillMaxWidth()
             .padding(horizontal = 20.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("CHROMA", fontSize = 23.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
+                Text("CHROMA", fontSize = 18.sp, fontWeight = FontWeight.Black)
+                TextButton(enabled = !busy && vm.album != null, onClick = { library = true }) { Text("Proyectos") }
                 Spacer(Modifier.weight(1f))
                 TextButton(enabled = !busy, onClick = {
                     picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
-                }) { Text("＋ Importar fotos") }
+                }) { Text("＋ Fotos") }
             }
             val draft = vm.draft
             val album = vm.album
@@ -175,12 +227,20 @@ fun Workspace(vm: Studio) {
             }
             Canvas(Modifier.widthIn(max = ((if (scene.pages > 1) 353f else 438f) / scene.format.height).coerceAtMost(480f).dp).fillMaxWidth().aspectRatio(1f/scene.format.height)
                 .pointerInput(vm.page, album, busy, scene.format) {
+                    if (!busy) detectTapGestures { point ->
+                        val x = point.x / size.width + vm.page
+                        val y = point.y / size.width
+                        vm.selected = vm.draft!!.scene.nodes.indexOfLast { x in it.x..it.x+it.w && y in it.y..it.y+it.h }
+                    }
+                }
+                .pointerInput(vm.page, album, busy, scene.format) {
                     if (busy) return@pointerInput
                     var id = -1
                     detectDragGestures(onDragStart = { point ->
                         val x = point.x / size.width + vm.page
                         val y = point.y / size.width
                         id = vm.draft!!.scene.nodes.indexOfLast { x in it.x..it.x+it.w && y in it.y..it.y+it.h }
+                        vm.selected = id
                         if (id >= 0) vm.save()
                     }) { change, delta ->
                         if (id >= 0) {
@@ -193,6 +253,33 @@ fun Workspace(vm: Studio) {
                     }
                 }) {
                 renderer.draw(drawContext.canvas.nativeCanvas,size.width,scene,vm.page,album.images::get)
+                scene.nodes.getOrNull(vm.selected)?.takeIf { it.visible(vm.page) }?.let { n ->
+                    val left = (n.x-vm.page).coerceAtLeast(0f)
+                    val top = n.y.coerceAtLeast(0f)
+                    drawRect(Color(0xff00bfa5),Offset(left*size.width,top*size.width),
+                        Size(((n.x+n.w-vm.page).coerceAtMost(1f)-left)*size.width,
+                             ((n.y+n.h).coerceAtMost(scene.format.height)-top)*size.width),style = Stroke(2.dp.toPx()))
+                }
+            }
+            val index = vm.selected
+            val node = scene.nodes.getOrNull(index)
+            if (node != null && node.visible(vm.page)) {
+                fun change(value: Node, target: Int = index) {
+                    vm.save()
+                    val layers = scene.nodes.toMutableList()
+                    layers.removeAt(index)
+                    layers.add(target,value)
+                    vm.selected = target
+                    vm.draft = draft.copy(scene = scene.copy(nodes = layers))
+                }
+                Row(Modifier.horizontalScroll(rememberScrollState()),verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(enabled = !busy && node.zoom > 1f,onClick = { change(node.copy(zoom = node.zoom-.25f)) }) { Text("−") }
+                    Text("${(node.zoom*100).toInt()} %")
+                    TextButton(enabled = !busy && node.zoom < 4f,onClick = { change(node.copy(zoom = node.zoom+.25f)) }) { Text("+") }
+                    TextButton(enabled = !busy,onClick = { change(node.copy(turns = (node.turns+1)%4)) }) { Text("Girar 90°") }
+                    TextButton(enabled = !busy && index < scene.nodes.lastIndex,onClick = { change(node,scene.nodes.lastIndex) }) { Text("Al frente") }
+                    TextButton(enabled = !busy && index > 0,onClick = { change(node,0) }) { Text("Al fondo") }
+                }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextButton(enabled = vm.page > 0, onClick = { vm.page-- }) { Text("‹",fontSize = 22.sp) }
@@ -206,6 +293,7 @@ fun Workspace(vm: Studio) {
                 TextButton(enabled = !busy && scene.pages<6, onClick = { vm.compose(scene.pages+1,draft.style,draft.round) }) { Text("+") }
                 Spacer(Modifier.weight(1f))
                 TextButton(enabled = !busy && vm.history.isNotEmpty(), onClick = {
+                    vm.selected = -1
                     vm.draft = vm.history.removeAt(vm.history.lastIndex)
                     vm.page = minOf(vm.page,vm.draft!!.scene.pages-1)
                 }) { Text("Deshacer") }
@@ -224,7 +312,7 @@ fun Workspace(vm: Studio) {
                 }) { Text("Exportar") }
             }
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-            Text("Arrastra las fotos para moverlas. Cambiar el estilo o las páginas recompone el diseño. Exporta antes de salir.",
+            Text("Toca una foto para editarla o arrástrala para moverla. Guardado automático local. Cambiar estilo o páginas recompone el diseño.",
                 fontSize = 13.sp,lineHeight = 18.sp,color = Color.DarkGray)
         }
     }

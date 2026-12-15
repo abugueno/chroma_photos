@@ -78,12 +78,15 @@ val renderer = RenderEngine { canvas, width, scene, page, image ->
         val y = n.y*width
         val w = n.w*width
         val h = n.h*width
-        val scale = max(w/bitmap.width, h/bitmap.height)
-        val dx = (bitmap.width*scale-w)/2
-        val dy = (bitmap.height*scale-h)/2
+        val odd = n.turns % 2 != 0
+        val scale = max((if (odd) h else w)/bitmap.width, (if (odd) w else h)/bitmap.height) * n.zoom
+        val halfW = bitmap.width * scale / 2
+        val halfH = bitmap.height * scale / 2
         canvas.save()
         canvas.clipRect(x,y,x+w,y+h)
-        canvas.drawBitmap(bitmap,null,RectF(x-dx,y-dy,x+w+dx,y+h+dy),paint)
+        canvas.translate(x+w/2,y+h/2)
+        canvas.rotate(n.turns * 90f)
+        canvas.drawBitmap(bitmap,null,RectF(-halfW,-halfH,halfW,halfH),paint)
         canvas.restore()
     }
     canvas.restore()
