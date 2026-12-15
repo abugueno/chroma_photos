@@ -91,11 +91,13 @@ val renderer = RenderEngine { canvas, width, scene, page, image ->
             }
         }
         val border = when (n.frame) {
+            Frame.CRT -> edge*.065f
+            Frame.VHS -> edge*.027f
             Frame.PRINT -> edge*.064f
             Frame.FILM -> edge*.029f
             else -> 0f
         }
-        val vertical = if (n.frame == Frame.FILM) edge*.135f else border
+        val vertical = when(n.frame) { Frame.CRT -> edge*.105f; Frame.FILM -> edge*.135f; else -> border }
         val iw = w-2*border
         val ih = h-2*vertical-(if (n.frame == Frame.PRINT) edge*.12f else 0f)
         if (n.frame != Frame.NONE) {
@@ -126,18 +128,27 @@ val renderer = RenderEngine { canvas, width, scene, page, image ->
                 }
             }
         }
+        if (n.frame == Frame.CRT) canvas.television(RectF(x,y,x+w,y+h),edge)
         paint.color = Color.WHITE
         val odd = n.turns % 2 != 0
         val scale = max((if (odd) ih else iw)/bitmap.width, (if (odd) iw else ih)/bitmap.height) * n.zoom
         val halfW = bitmap.width * scale / 2
         val halfH = bitmap.height * scale / 2
         canvas.save()
-        canvas.clipRect(x+border,y+vertical,x+border+iw,y+vertical+ih)
+        val aperture = RectF(x+border,y+vertical,x+border+iw,y+vertical+ih)
+        if (n.frame == Frame.CRT) canvas.clipPath(Path().apply {
+            addRoundRect(aperture,edge*.083f,edge*.083f,Path.Direction.CW)
+        }) else canvas.clipRect(aperture)
+        canvas.save()
         val dx = ((if (odd) halfH else halfW)-iw/2)*n.panX
         val dy = ((if (odd) halfW else halfH)-ih/2)*n.panY
         canvas.translate(x+border+iw/2+dx,y+vertical+ih/2+dy)
         canvas.rotate(n.turns * 90f)
+        paint.colorFilter = n.colorTreatment()
         canvas.drawBitmap(bitmap,null,RectF(-halfW,-halfH,halfW,halfH),paint)
+        paint.colorFilter = null
+        canvas.restore()
+        canvas.finishPhoto(n,aperture)
         canvas.restore()
         canvas.restore()
     }

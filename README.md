@@ -53,3 +53,13 @@ La prueba de geometría usa el compilador Kotlin incluido en la distribución de
 ## Tira de película
 
 Con tres o más fotos, elige **Tira** para generar negativos numerados sobre un fondo continuo. Desde cuatro fotos se añade una instantánea inclinada. Arrastra un fotograma para mover toda su tira y usa **Recortar** para ajustar únicamente la imagen seleccionada. La tira se mantiene dentro del lienzo. Los marcos sueltos ofrecen **Inclinar** en pasos de 3°. Los proyectos anteriores conservan su composición hasta que cambies de modo o generes otra versión.
+
+## Efectos por fotografía
+
+Toca una foto y abre **Efectos**. El panel muestra la página actual. **Aplicar** guarda el conjunto como una operación que puedes deshacer. **Cancelar** descarta la prueba.
+
+- **Filtros** ofrece Original, Cálido, Frío, Cine, Lavado y B/N. La intensidad mezcla cada tratamiento con el color original. Son interpretaciones propias sin calibración de películas comerciales.
+- **Texturas** permite combinar grano, viñeta y fuga de luz con intensidad independiente. El grano se genera con semilla fija.
+- **Marcos** incluye TV CRT con carcasa, pantalla redondeada, reflejo y líneas de barrido, y VHS con indicador de reproducción, contador decorativo y ruido de seguimiento. Los fotogramas de una tira conservan su marco compartido.
+
+Al regenerar, cada foto mantiene filtro y texturas. Los marcos y el recorte siguen el diseño nuevo. El análisis cromático usa el original. Los efectos se guardan como parámetros y se dibujan en la vista previa y la exportación sin alterar los archivos de origen.

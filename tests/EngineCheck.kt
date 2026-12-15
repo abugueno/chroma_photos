@@ -43,6 +43,13 @@ fun main() {
             check(frames.size >= 2 && frames.all { it.contains(it.x+it.w/2,it.y+it.h/2) })
             check(frames.zipWithNext().all { (a,b) -> kotlin.math.abs(a.x+a.w-b.x)<.0001f && a.y==b.y })
         }
+        val treated = scene.copy(nodes = scene.nodes.reversed().map {
+            it.copy(look = Look.CINEMA,grain = it.photo.id / 50f,leak = .45f)
+        })
+        val result = scene.keepTreatments(treated)
+        check(result.nodes.zip(scene.nodes).all { (a,b) ->
+            a == b.copy(look = Look.CINEMA,grain = b.photo.id / 50f,leak = .45f)
+        })
         total++
     }
     println("OK: $total series")

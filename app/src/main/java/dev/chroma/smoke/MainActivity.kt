@@ -52,7 +52,7 @@ class Studio : ViewModel() {
                 strip: Boolean = draft?.scene?.strip ?: false) {
         selected = -1
         save()
-        draft = Draft(propose(album!!.photos,pages,style,round,draft?.scene?.format ?: Format.PORTRAIT,collage,strip),style,round)
+        draft = Draft(propose(album!!.photos,pages,style,round,draft?.scene?.format ?: Format.PORTRAIT,collage,strip).keepTreatments(draft?.scene),style,round)
         page = page.coerceAtMost(pages-1)
     }
     fun load(value: Album) {
@@ -311,7 +311,13 @@ fun Workspace(vm: Studio) {
                     vm.selected = target
                     vm.draft = draft.copy(scene = scene.copy(nodes = layers))
                 }
+                var effects by remember(vm.project,index) { mutableStateOf(false) }
+                if (effects) EffectEditor(scene,index,vm.page,album,{ effects = false }) {
+                    if (it != node) change(it)
+                    effects = false
+                }
                 Row(Modifier.horizontalScroll(rememberScrollState()),verticalAlignment = Alignment.CenterVertically) {
+                    FilledTonalButton(enabled = !busy,onClick = { effects = true }) { Text("Efectos") }
                     FilterChip(selected = crop, onClick = { crop = !crop },label = { Text(if (crop) "Recortando" else "Recortar") })
                     if (node.roll == 0) TextButton(enabled = !busy,onClick = {
                         change(node.copy(tilt = if (node.tilt >= 9f) -9f else node.tilt+3f))

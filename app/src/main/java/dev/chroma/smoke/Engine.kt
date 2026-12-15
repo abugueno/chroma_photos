@@ -15,9 +15,14 @@ enum class Format(val label: String, val widthPx: Int, val heightPx: Int) {
 }
 data class Photo(val id: Int, val aspect: Float, val color: Int)
 data class Direction(val background: Int, val margin: Float, val gap: Float)
-enum class Frame { NONE, PRINT, FILM }
+enum class Frame { NONE, PRINT, FILM, CRT, VHS }
+enum class Look(val label: String) {
+    ORIGINAL("Original"), WARM("Cálido"), COOL("Frío"), CINEMA("Cine"), FADED("Lavado"), MONO("B/N")
+}
 data class Node(val photo: Photo, val x: Float, val y: Float, val w: Float, val h: Float, val zoom: Float = 1f, val turns: Int = 0, val frame: Frame = Frame.NONE, val panX: Float = 0f, val panY: Float = 0f,
-    val tilt: Float = 0f, val roll: Int = 0, val number: Int = 0) {
+    val tilt: Float = 0f, val roll: Int = 0, val number: Int = 0,
+    val look: Look = Look.ORIGINAL, val strength: Float = 1f, val grain: Float = 0f,
+    val vignette: Float = 0f, val leak: Float = 0f) {
     fun contains(px: Float, py: Float): Boolean {
         val a = tilt * PI / 180
         val dx = px-x-w/2
@@ -214,4 +219,15 @@ fun List<Node>.transformRoll(id: Int, target: Node, pages: Int, height: Float): 
     val y = target.y.coerceIn(0f,height-target.h)
     return map { if (it.roll != anchor.roll) it else
         it.copy(x=x+(it.x-anchor.x)*scale,y=y,w=target.w,h=target.h) }
+}
+
+// Treatments belong to the photo. The new layout supplies frames and geometry.
+fun Scene.keepTreatments(previous: Scene?): Scene {
+    if (previous == null) return this
+    val byId = previous.nodes.associateBy { it.photo.id }
+    return copy(nodes = nodes.map { next ->
+        val old = byId[next.photo.id] ?: return@map next
+        next.copy(look = old.look, strength = old.strength, grain = old.grain,
+            vignette = old.vignette, leak = old.leak)
+    })
 }
