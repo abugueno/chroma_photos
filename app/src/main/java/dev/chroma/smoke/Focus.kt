@@ -87,7 +87,14 @@ fun Scene.protectSubjects(): Pair<Scene,Double> {
     return copy(nodes=adjusted) to loss
 }
 
-data class SnapResult(val node: Node, val vertical: Float? = null, val horizontal: Float? = null)
+fun magneticAngle(angle:Float):Float {
+    val step=round(angle/45f)*45f
+    return if(abs(angle-step)<=3f) step else angle
+}
+
+data class Gap(val start:Float,val end:Float,val cross:Float,val vertical:Boolean)
+data class SnapResult(val node: Node, val vertical: Float? = null, val horizontal: Float? = null,
+                      val gaps:List<Gap> = emptyList())
 
 private fun Node.extents(): Pair<Float,Float> {
     val angle = tilt*PI/180
@@ -97,6 +104,13 @@ private fun Node.extents(): Pair<Float,Float> {
 }
 
 fun Scene.align(index: Int, raw: Node, page: Int, divisions: Int, tolerance: Float): SnapResult {
+    val (a,b) = raw.extents()
+    val midX=raw.x+raw.w/2
+    val midY=raw.y+raw.h/2
+    var left=Float.NEGATIVE_INFINITY
+    var right=Float.POSITIVE_INFINITY
+    var top=Float.NEGATIVE_INFINITY
+    var bottom=Float.POSITIVE_INFINITY
     val xs = (0..pages).map { it.toFloat() }.toMutableList()
     val ys = mutableListOf(0f,format.height)
     for (i in 1 until divisions) {
@@ -107,11 +121,19 @@ fun Scene.align(index: Int, raw: Node, page: Int, divisions: Int, tolerance: Flo
     ys += format.height/2
     for ((i,n) in nodes.withIndex()) {
         if (i==index || n.hidden || !n.visible(page) || (raw.roll>0 && raw.roll==n.roll)) continue
-        val (a,b) = n.extents()
+        val (nx,ny) = n.extents()
         val cx=n.x+n.w/2
         val cy=n.y+n.h/2
-        xs.addAll(listOf(cx-a,cx,cx+a))
-        ys.addAll(listOf(cy-b,cy,cy+b))
+        xs.addAll(listOf(cx-nx,cx,cx+nx))
+        ys.addAll(listOf(cy-ny,cy,cy+ny))
+        if(abs(cy-midY)<ny) {
+            if(cx+nx<midX-a) left=max(left,cx+nx)
+            if(cx-nx>midX+a) right=min(right,cx-nx)
+        }
+        if(abs(cx-midX)<nx) {
+            if(cy+ny<midY-b) top=max(top,cy+ny)
+            if(cy-ny>midY+b) bottom=min(bottom,cy-ny)
+        }
     }
     fun match(center: Float, radius: Float, targets: List<Float>): Pair<Float,Float?> {
         var offset = 0f
@@ -125,10 +147,19 @@ fun Scene.align(index: Int, raw: Node, page: Int, divisions: Int, tolerance: Flo
         }
         return offset to line
     }
-    val (a,b) = raw.extents()
-    val (dx,v) = match(raw.x+raw.w/2,a,xs)
-    val (dy,h) = match(raw.y+raw.h/2,b,ys)
-    return SnapResult(raw.copy(x=raw.x+dx,y=raw.y+dy),v,h)
+    val (dx,v)=match(midX,a,xs)
+    val (dy,h)=match(midY,b,ys)
+    val equalX=(left+right)/2
+    val equalY=(top+bottom)/2
+    val useX=abs(equalX-midX)<=tolerance && (v==null || abs(equalX-midX)<=abs(dx))
+    val useY=abs(equalY-midY)<=tolerance && (h==null || abs(equalY-midY)<=abs(dy))
+    val x=if(useX) equalX else midX+dx
+    val y=if(useY) equalY else midY+dy
+    val gaps=buildList {
+        if(useX) {add(Gap(left,x-a,y,false));add(Gap(x+a,right,y,false))}
+        if(useY) {add(Gap(top,y-b,x,true));add(Gap(y+b,bottom,x,true))}
+    }
+    return SnapResult(raw.copy(x=x-raw.w/2,y=y-raw.h/2),if(useX) null else v,if(useY) null else h,gaps)
 }
 
 fun Node.withImage(source: Node) = copy(photo=source.photo,look=source.look,strength=source.strength,

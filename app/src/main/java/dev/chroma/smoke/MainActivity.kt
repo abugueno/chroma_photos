@@ -19,6 +19,9 @@ import androidx.compose.foundation.gestures.*
 
 import kotlin.math.*
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -55,26 +58,32 @@ class Studio : ViewModel() {
         draft?.let { history.add(it to requireNotNull(resources)) }
         if (history.size > 40) history.removeAt(0)
     }
-    fun compose(pages: Int, style: Int, round: Int, collage: Boolean = draft?.scene?.collage ?: true,
+    suspend fun compose(pages: Int, style: Int, round: Int, collage: Boolean = draft?.scene?.collage ?: true,
                 strip: Boolean = draft?.scene?.strip ?: false) {
-        selected = -1
-        save()
+        val photos=requireNotNull(album).photos
         val format = draft?.scene?.format ?: Format.PORTRAIT
         val direction = Editorial.entries.find { it.code == style }
         val prior = draft?.scene
-        val scene = if (prior != null && prior.nodes.any { it.locked }) prior.varyUnlocked(round)
-            else if (direction != null) editorial(album!!.photos,pages,format,direction,round,draft?.scene)
-            else propose(album!!.photos,pages,style,round,format,collage,strip).keepTreatments(prior).protectSubjects().first
+        val scene = withContext(Dispatchers.Default) {
+            if (prior != null && prior.nodes.any { it.locked }) prior.varyUnlocked(round)
+            else if (direction != null) editorial(photos,pages,format,direction,round,prior)
+            else propose(photos,pages,style,round,format,collage,strip).keepTreatments(prior).protectSubjects().first
+        }
+        selected=-1
+        save()
         draft = Draft(scene,style,round)
         page = page.coerceAtMost(pages-1)
     }
-    fun load(value: Album) {
+    suspend fun load(value: Album) {
+        val pages=minOf(3,value.photos.size)
+        val style=direct(value.photos).style
+        val initial=withContext(Dispatchers.Default) { editorial(value.photos,pages,Format.PORTRAIT,style,0) }
         project = System.currentTimeMillis()
         album = value
-        draft = null
+        draft = Draft(initial,style.code,0)
+        selected=-1
         history.clear(); redo.clear()
         page = 0
-        compose(minOf(3,value.photos.size),direct(value.photos).style.code,0)
     }
 }
 
@@ -93,6 +102,8 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun Workspace(vm: Studio) {
     val context = LocalContext.current
+    val host=androidx.compose.ui.platform.LocalView.current
+    fun tick() { host.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK) }
     val store = remember { Projects(context.applicationContext) }
     var library by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -195,7 +206,8 @@ fun Workspace(vm: Studio) {
             if (vm.album == null) vm.load(withContext(Dispatchers.Default) { Album(List(6,::sample),emptyList()) })
         }
     }
-    LaunchedEffect(vm.project,vm.draft,vm.page,vm.album) {
+    var transforming by remember { mutableStateOf(false) }
+    if(!transforming) LaunchedEffect(vm.project,vm.draft,vm.page,vm.album) {
         val draft = vm.draft ?: return@LaunchedEffect
         store.save(vm.project,vm.album!!,draft,vm.page)
     }
@@ -247,6 +259,15 @@ fun Workspace(vm: Studio) {
     val ids=(collection(index)+extras).filter { it in scene.nodes.indices }.toSet()
     val editable=ids.none { scene.nodes[it].locked }
     fun clear() { vm.selected=-1; extras=emptySet(); multi=false; panel=""; cropTarget=-1 }
+    fun travel(redo:Boolean) {
+        val from=if(redo) vm.redo else vm.history
+        if(from.isEmpty() || busy) return
+        val to=if(redo) vm.history else vm.redo
+        to.add(vm.draft!! to vm.album!!)
+        val (design,resources)=from.removeAt(from.lastIndex)
+        vm.draft=design;vm.album=resources;clear()
+        vm.page=minOf(vm.page,design.scene.pages-1)
+    }
     fun select(i:Int) {
         if(i!=index) cropTarget=-1
         if (multi && i>=0) {
@@ -346,10 +367,11 @@ fun Workspace(vm: Studio) {
         vm.page=0
         clear()
     }
-    fun placePhoto(photo:Photo) {
+    fun placePhoto(photo:Photo,point:Offset?=null) {
         val w=minOf(.77f,.76f*scene.format.height*photo.aspect)
         val h=w/photo.aspect
-        add(Node(photo,vm.page+(1-w)/2,(scene.format.height-h)/2,w,h))
+        val at=point ?: Offset(vm.page+.5f,scene.format.height/2)
+        add(Node(photo,at.x-w/2,at.y-h/2,w,h).move(0f,0f,scene.pages,scene.format))
     }
     val addPhotos=rememberLauncherForActivityResult(PickMultipleVisualMedia(24)) { files ->
         if(files.size+album.images.size>24) message("Puedes añadir hasta ${24-album.images.size} fotos.")
@@ -379,6 +401,9 @@ fun Workspace(vm: Studio) {
     }
     fun close() { dialog="" }
     when(dialog) {
+        "gestures" -> AlertDialog(onDismissRequest=::close,title={Text("Gestos del editor")},
+            text={Text("Un dedo mueve la capa. Arrastra la esquina para girar y escalar.\n\nDos dedos recorren o amplían el lienzo. En Recortar ajustan la foto.\n\nToque breve con dos dedos para deshacer y con tres para rehacer.\n\nElige Cambiar y arrastra hasta otra foto para intercambiarlas.")},
+            confirmButton={TextButton(onClick=::close){Text("Listo")}})
         "templates" -> TemplatePicker(album,scene.format,::close) { preset ->
             close()
             if(album.images.isEmpty()) {
@@ -444,6 +469,8 @@ fun Workspace(vm: Studio) {
     androidx.activity.compose.BackHandler(enabled=panel!="" || node!=null) {
         if(panel!="") panel="" else if(crop) cropTarget=-1 else clear()
     }
+    var stripDrag by remember(vm.project,panel) { mutableStateOf<Pair<Photo,Offset>?>(null) }
+    var canvasOrigin by remember { mutableStateOf(Offset.Zero) }
     var viewport by remember { mutableStateOf(IntSize(1,1)) }
     val ratio=scene.format.height
     var camera by remember(vm.project,scene.format) {
@@ -473,6 +500,7 @@ fun Workspace(vm: Studio) {
                 Box {
                     TextButton(onClick={menu=true}) { Text("CHROMA ▾",color=Lime,fontWeight=FontWeight.Black,letterSpacing=1.sp) }
                     DropdownMenu(expanded=menu,onDismissRequest={menu=false}) {
+                        DropdownMenuItem(text={Text("Gestos del editor")},onClick={menu=false;dialog="gestures"})
                         DropdownMenuItem(text={Text("Formato · ${scene.format.label}")},enabled=!fixed,onClick={menu=false;clear();panel="format"})
                         DropdownMenuItem(text={Text("Diseño editorial")},onClick={menu=false;clear();panel="auto"})
                         DropdownMenuItem(text={Text("Nuevo Free Studio")},onClick={menu=false;create=true})
@@ -484,16 +512,10 @@ fun Workspace(vm: Studio) {
                 }
 
                 IconButton(modifier=Modifier.semantics { contentDescription="Deshacer" },enabled=vm.history.isNotEmpty() && !busy,onClick={
-                    vm.redo.add(draft to album)
-                    val prior=vm.history.removeAt(vm.history.lastIndex)
-                    vm.draft=prior.first;vm.album=prior.second;clear()
-                    vm.page=minOf(vm.page,vm.draft!!.scene.pages-1)
+                    travel(false)
                 }){Text("↶",fontSize=26.sp)}
                 IconButton(modifier=Modifier.semantics { contentDescription="Rehacer" },enabled=vm.redo.isNotEmpty() && !busy,onClick={
-                    vm.history.add(draft to album)
-                    val next=vm.redo.removeAt(vm.redo.lastIndex)
-                    vm.draft=next.first;vm.album=next.second;clear()
-                    vm.page=minOf(vm.page,vm.draft!!.scene.pages-1)
+                    travel(true)
                 }){Text("↷",fontSize=26.sp)}
                 TextButton(enabled=!busy,onClick={library=true}) { Text("Proyectos",color=Color.White) }
                 Button(enabled=!busy,onClick={if(Build.VERSION.SDK_INT>=29) exportTo(null) else tree.launch(null)},
@@ -509,6 +531,15 @@ fun Workspace(vm: Studio) {
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             Box(Modifier.fillMaxWidth().weight(1f).background(Color(0xff191a1d)).clipToBounds()
                 .padding(horizontal=10.dp,vertical=8.dp),contentAlignment=Alignment.Center) {
+            val swapping=panel=="exchange" && node!=null
+            var swapTarget by remember(swapping) { mutableIntStateOf(-1) }
+            val exchange by rememberUpdatedState<(Int)->Unit> { target ->
+                if(target!=index && target in scene.nodes.indices && scene.nodes[target].kind==Kind.PHOTO && !scene.nodes[target].locked) {
+                    commit(scene.swap(index,target),target)
+                    tick()
+                }
+            }
+            var angleLabel by remember { mutableStateOf<String?>(null) }
             var trash by remember { mutableIntStateOf(0) }
             val latestSelect by rememberUpdatedState<(Int)->Unit> { select(it) }
             val latestIds by rememberUpdatedState(ids)
@@ -525,9 +556,9 @@ fun Workspace(vm: Studio) {
             }
             val currentFrame by rememberUpdatedState<()->CarouselFrame> { frame() }
             val key=scene.pages to scene.format
-            Canvas(Modifier.fillMaxSize().onSizeChanged { viewport=it }
-                .pointerInput(key,album,busy,grid,multi,vm.project) {
-                    if(busy) return@pointerInput
+            Canvas(Modifier.fillMaxSize().onGloballyPositioned { canvasOrigin=it.positionInRoot() }.onSizeChanged { viewport=it }
+                .pointerInput(key,album,busy,grid,multi,vm.project,swapping) {
+                    if(busy || swapping) return@pointerInput
                     fun hit(p:Offset):Int {
                         val f=currentFrame()
                         val x=f.worldX(p.x);val y=f.worldY(p.y)
@@ -538,7 +569,7 @@ fun Workspace(vm: Studio) {
                     detectTapGestures(onLongPress={ shortcut(hit(it),true) },
                         onDoubleTap={ shortcut(hit(it),false) },onTap={latestSelect(hit(it))})
                 }
-                .pointerInput(key,album,busy,grid,multi,vm.project) {
+                .pointerInput(key,album,busy,grid,multi,vm.project,swapping) {
                     if(busy) return@pointerInput
                     awaitEachGesture {
                         val down=awaitFirstDown(requireUnconsumed=false,pass=PointerEventPass.Initial)
@@ -553,26 +584,55 @@ fun Workspace(vm: Studio) {
                         val handle = grip != null && (grip-down.position).getDistance() <= 24.dp.toPx()
                         val id = if(handle) chosen!! else if(x in 0f..f.pages.toFloat() && y in 0f..f.ratio)
                             layers.indexOfLast { it.contains(x,y) } else -1
+                        if(swapping) {
+                            try {
+                                do {
+                                    val event=awaitPointerEvent(PointerEventPass.Initial)
+                                    if(event.changes.size!=1) break
+                                    val pointer=event.changes.first()
+                                    val px=f.worldX(pointer.position.x)
+                                    val py=f.worldY(pointer.position.y)
+                                    val target=layers.indices.lastOrNull { i ->
+                                        i!=chosen && layers[i].kind==Kind.PHOTO && !layers[i].locked && layers[i].contains(px,py)
+                                    } ?: -1
+                                    if(target>=0 && target!=swapTarget) tick()
+                                    swapTarget=target
+                                    pointer.consume()
+                                    if(!pointer.pressed && pointer.previousPressed && target>=0) exchange(target)
+                                } while(pointer.pressed)
+                            } finally { swapTarget=-1 }
+                            return@awaitEachGesture
+                        }
                         suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.panCanvas(
                             initial:androidx.compose.ui.input.pointer.PointerEvent?=null
                         ) {
                             var pending=initial
                             var active=initial!=null
+                            var peak=1
+                            var moved=transforming
+                            val origins=mutableMapOf(down.id to down.position)
                             do {
                                 val e=pending ?: awaitPointerEvent(PointerEventPass.Initial)
                                 pending=null
                                 val fingers=e.changes.count { it.pressed }
+                                peak=maxOf(peak,fingers)
+                                for(change in e.changes) {
+                                    val origin=origins.getOrPut(change.id) { change.position }
+                                    if((change.position-origin).getDistance()>viewConfiguration.touchSlop) moved=true
+                                }
+                                if(e.changes.first().uptimeMillis-down.uptimeMillis>240L) moved=true
                                 if(!active && (fingers>1 || (e.changes.first().position-down.position).getDistance()>viewConfiguration.touchSlop)) active=true
                                 if(active) {
                                     val center=e.calculateCentroid(useCurrent=false)
-                                    if(center!=Offset.Unspecified && fingers>0) {
+                                    if(moved && center!=Offset.Unspecified && fingers>0) {
                                         val pan=e.calculatePan()
                                         camera=currentFrame().transform(center.x,center.y,pan.x,pan.y,e.calculateZoom())
                                     }
                                     e.changes.forEach { it.consume() }
                                 }
                             } while(e.changes.any { it.pressed })
-                            if(active) vm.page=currentFrame().let { it.page(it.w/2) }
+                            if(!moved && peak in 2..3) travel(peak==3)
+                            else if(active) vm.page=currentFrame().let { it.page(it.w/2) }
                         }
                         if(id<0 || layers[id].locked) {panCanvas();return@awaitEachGesture}
                         val groupId=vm.draft!!.scene.nodes[id].group
@@ -587,6 +647,8 @@ fun Workspace(vm: Studio) {
                         val center = Offset(f.left+(raw.x+raw.w/2)*unit,f.top+(raw.y+raw.h/2)*unit)
                         var canDrop = !handle && !inside && raw.roll==0 && groupIds.size==1
                         var started = false
+                        var snappedAngle:Float?=null
+                        var lastTick=0L
                         try { do {
                             val event = awaitPointerEvent(PointerEventPass.Initial)
                             if(!inside && event.changes.count { it.pressed }>1) {
@@ -632,6 +694,7 @@ fun Workspace(vm: Studio) {
                                     vm.selected = id
                                     extras=groupIds-id
                                     vm.save()
+                                    transforming=true
                                     started = true
                                 }
                                 val current = vm.draft!!
@@ -652,7 +715,17 @@ fun Workspace(vm: Studio) {
                                 }
                                 if (!inside) {
                                     raw = nodes[id]
-                                    val match = current.scene.align(id,raw,(raw.x+raw.w/2).toInt().coerceIn(0,current.scene.pages-1),grid,tolerance)
+                                    val angle=if(handle) magneticAngle(raw.tilt) else raw.tilt
+                                    val snapped=if(handle && angle%45f==0f) angle else null
+                                    if(handle) angleLabel="${angle.roundToInt()}°"
+                                    val match = current.scene.align(id,raw.copy(tilt=angle),(raw.x+raw.w/2).toInt().coerceIn(0,current.scene.pages-1),grid,tolerance)
+                                    val was=guide
+                                    val entering=if(handle) snapped!=null && snapped!=snappedAngle else
+                                        (match.vertical!=null && match.vertical!=was?.vertical) ||
+                                        (match.horizontal!=null && match.horizontal!=was?.horizontal) ||
+                                        (match.gaps.isNotEmpty() && was?.gaps.isNullOrEmpty())
+                                    if(entering && finger.uptimeMillis-lastTick>90L) {tick();lastTick=finger.uptimeMillis}
+                                    snappedAngle=snapped
                                     guide = match
                                     nodes[id] = match.node
                                 }
@@ -662,7 +735,7 @@ fun Workspace(vm: Studio) {
                                 vm.draft = current.copy(scene = current.scene.copy(nodes = updated))
                                 event.changes.forEach { it.consume() }
                             }
-                        } while (event.changes.any { it.pressed }) } finally { guide=null;trash=0 }
+                        } while (event.changes.any { it.pressed }) } finally { transforming=false;guide=null;trash=0;angleLabel=null }
                     }
                 }) {
                 val f=currentFrame()
@@ -697,6 +770,19 @@ fun Workspace(vm: Studio) {
                 }
                 guide?.vertical?.let { vertical((it-start)*unit,Color(0xffed247a),2.dp.toPx()) }
                 guide?.horizontal?.let { horizontal(it*unit,Color(0xffed247a),2.dp.toPx()) }
+                guide?.gaps?.forEach { gap ->
+                    fun pos(t:Float)=if(gap.vertical) Offset((gap.cross-start)*unit,t*unit) else Offset((t-start)*unit,gap.cross*unit)
+                    val mark=if(gap.vertical) Offset(4.dp.toPx(),0f) else Offset(0f,4.dp.toPx())
+                    val ink=Color(0xffed247a)
+                    drawLine(ink,pos(gap.start),pos(gap.end),2.dp.toPx())
+                    for(t in listOf(gap.start,gap.end)) drawLine(ink,pos(t)-mark,pos(t)+mark,2.dp.toPx())
+                }
+                scene.nodes.getOrNull(swapTarget)?.let { target ->
+                    canvas.save()
+                    canvas.rotate(target.tilt,(target.x-start+target.w/2)*unit,(target.y+target.h/2)*unit)
+                    drawRect(Lime.copy(alpha=.35f),Offset((target.x-start)*unit,target.y*unit),Size(target.w*unit,target.h*unit))
+                    canvas.restore()
+                }
                 for (i in ids) scene.nodes.getOrNull(i)?.takeIf { (start until start+count).any(it::visible) }?.let { n ->
                     val c = drawContext.canvas.nativeCanvas
                     c.save()
@@ -719,6 +805,17 @@ fun Workspace(vm: Studio) {
                     }
                 }
                 canvas.restore()
+            }
+            stripDrag?.let { (photo,position) ->
+                val p=position-canvasOrigin
+                Image(album.images[photo.id].asImageBitmap(),null,Modifier.align(Alignment.TopStart)
+                    .offset { IntOffset(p.x.roundToInt()-44.dp.roundToPx(),p.y.roundToInt()-44.dp.roundToPx()) }
+                    .size(88.dp).border(2.dp,Lime),contentScale=androidx.compose.ui.layout.ContentScale.Crop)
+            }
+            angleLabel?.let { label ->
+                Surface(Modifier.align(Alignment.TopCenter),shape=CircleShape,color=Lime) {
+                    Text(label,Modifier.padding(horizontal=16.dp,vertical=6.dp),color=Color.Black)
+                }
             }
             if(trash>0) Surface(modifier=Modifier.align(Alignment.BottomCenter)
                 .size(124.dp,48.dp),shape=CircleShape,color=if(trash==2) Color(0xffbb2340) else Panel) {
@@ -744,7 +841,7 @@ fun Workspace(vm: Studio) {
                     Row(Modifier.fillMaxWidth().padding(horizontal=15.dp),verticalAlignment=Alignment.CenterVertically) {
                         Text(when(panel) {
                             "format" -> "Formato"; "shape" -> "Formas"; "mask" -> "Máscaras"; "texture" -> "Texturas"
-                            "pages" -> "Páginas"; "align" -> "Alinear y distribuir"; "size" -> "Transformar"
+                            "strip" -> "Álbum"; "exchange" -> "Intercambiar"; "pages" -> "Páginas"; "align" -> "Alinear y distribuir"; "size" -> "Transformar"
                             "bg" -> "Fondo"; "auto" -> "Diseño automático"; "add" -> "Añadir"; else -> "Estudio"
                         },fontWeight=FontWeight.Bold)
                         Spacer(Modifier.weight(1f))
@@ -770,6 +867,25 @@ fun Workspace(vm: Studio) {
                         "texture" -> Tools { listOf("Papel","Rayado","Arañazos").forEachIndexed { i,name ->
                             Tool(name){add(graphicNode(Kind.PAPER).copy(font=i))}
                         } }
+                        "strip" -> AlbumStrip(album,{placePhoto(it)},{photo,pos ->
+                            if(stripDrag==null) tick()
+                            stripDrag=photo to pos
+                        }) { dropped ->
+                            val current=stripDrag
+                            stripDrag=null
+                            if(dropped && current!=null) {
+                                val p=current.second-canvasOrigin
+                                val f=frame()
+                                val at=Offset(f.worldX(p.x),f.worldY(p.y))
+                                if(p.x in 0f..f.w && p.y in 0f..f.h && at.x in 0f..scene.pages.toFloat() && at.y in 0f..ratio) {
+                                    vm.page=f.page(p.x)
+                                    placePhoto(current.first,at)
+                                    tick()
+                                }
+                            }
+                        }
+                        "exchange" -> Text("Arrastra sobre otra foto o tócala para intercambiar. Se conservan los marcos.",
+                            Modifier.padding(horizontal=16.dp),fontSize=13.sp,lineHeight=17.sp)
                         "pages" -> Tools {
                             Tool("Añadir al final",enabled=scene.pages<12) {
                                 appendPage()
@@ -806,23 +922,17 @@ fun Workspace(vm: Studio) {
                             Tools {
                                 Tool("Dirección artística",true,canGenerate){dialog="direction"}
                                 Tool("Otra versión",enabled=if(fixed) !scene.free && scene.nodes.count { !it.locked }>1 else canGenerate){
-                                    val choices=Editorial.entries.filter {
-                                        when(it) {
-                                            Editorial.ARCHIVE -> album.photos.size>=3
-                                            Editorial.JOURNAL -> album.photos.size>=2
-                                            else -> true
-                                        }
-                                    }
+                                    val choices=Editorial.entries.filter { it.available(album.photos.size) }
                                     val nextStyle=if(fixed) draft.style else choices[(choices.indexOfFirst { it.code==draft.style }+1)%choices.size].code
-                                    clear();vm.compose(scene.pages,nextStyle,draft.round+1)
+                                    clear();work { vm.compose(scene.pages,nextStyle,draft.round+1) }
                                 }
                                 listOf("Retícula","Collage","Tira").forEachIndexed { i,name ->
                                     Tool(name,enabled=canGenerate && album.photos.size>i) {
-                                        clear();vm.compose(scene.pages,0,draft.round,i>0,i==2)
+                                        clear();work { vm.compose(scene.pages,0,draft.round,i>0,i==2) }
                                     }
                                 }
                                 listOf("Papel","Tinta","Croma").forEachIndexed { i,name ->
-                                    Tool(name,enabled=canGenerate){clear();vm.compose(scene.pages,i,draft.round)}
+                                    Tool(name,enabled=canGenerate){clear();work { vm.compose(scene.pages,i,draft.round) }}
                                 }
                                 Tool("Nuevo automático"){picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))}
                             }
@@ -842,6 +952,8 @@ fun Workspace(vm: Studio) {
                             if(editable && ids.size==1) when(node.kind) {
                                 Kind.PHOTO -> {
                                     Tool("Recortar"){cropTarget=index;panel=""}
+                                    if(scene.nodes.count { it.kind==Kind.PHOTO && !it.hidden && !it.locked }>1)
+                                        Tool("Cambiar"){panel="exchange"}
                                     Tool("Efectos"){effects=true}
                                     Tool("Máscara"){panel="mask"}
                                 }
@@ -899,6 +1011,7 @@ fun Workspace(vm: Studio) {
                             if(album.images.size>=24) message("Límite de 24 imágenes por proyecto")
                             else insert.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
                         }
+                        if(album.images.isNotEmpty()) DockItem("▥","Álbum"){panel="strip"}
                         DockItem("◇","SVG"){
                             if(album.images.size>=24) message("Límite de 24 imágenes por proyecto")
                             else vectorPicker.launch(arrayOf("image/svg+xml","application/xml","text/xml"))

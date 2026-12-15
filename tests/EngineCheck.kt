@@ -44,6 +44,20 @@ fun main() {
     check(guide.snapped(2,1f,.005f)==guide)
     check(kotlin.math.abs(guide.copy(x=1.61f,y=.69f).snapped(2,1f,.02f).y-.7f)<.00001f)
     check(kotlin.math.abs(guide.copy(x=-.01f).snapped(2,1f,.02f).x)<.00001f)
+    check(magneticAngle(43f)==45f && magneticAngle(-92f)==-90f && magneticAngle(4f)==4f)
+    val blocks=listOf(.08f,.357f,.64f).map { guide.copy(x=it,y=.23f,w=.12f,h=.21f) }
+    val spaced=single.copy(nodes=blocks).align(1,blocks[1],0,0,.01f)
+    check(spaced.gaps.size==2 && kotlin.math.abs(spaced.node.x-.36f)<.00001f)
+    check(direct(neutral.map { it.copy(foci=listOf(Focus(.5f,.5f,face=true))) }).style==Editorial.FASHION)
+    val full=List(24) { Photo(it,if(it%2==0) .72f else 1.65f,0xff557788.toInt(),foci=listOf(Focus(.3f,.6f))) }
+    for(style in listOf(Editorial.SWISS,Editorial.FASHION,Editorial.ZINE)) {
+        for(pages in listOf(1,3,12)) for(round in 0..2) {
+            val spread=editorial(full,pages,Format.PORTRAIT,style,round)
+            check(spread.nodes.map { it.photo.id }.sorted()==full.indices.toList())
+            check(spread.nodes.all { it.w>0 && it.h>0 && it.x>=0 && it.y>=0 && it.x+it.w<=pages+.0001f && it.y+it.h<=1.2501f })
+            check((0 until pages).all { i -> spread.nodes.any { it.visible(i) } })
+        }
+    }
     val pinned = guide.copy(locked=true,x=.62f,y=.17f)
     val freeA = guide.copy(photo=neutral[1],x=.2f,y=.6f,frame=Frame.PRINT,manual=Focus(.2f,.7f))
     val freeB = guide.copy(photo=neutral[2],x=.75f,y=.7f,frame=Frame.FILM)

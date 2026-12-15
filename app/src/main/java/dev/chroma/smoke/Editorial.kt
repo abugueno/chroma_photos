@@ -9,9 +9,17 @@ enum class Editorial(val title: String, val description: String) {
     JOURNAL("Diario de viaje", "Fotos de fondo e instantáneas superpuestas"),
     ARCHIVE("Archivo analógico", "Secuencia de negativos y copias impresas"),
     PANORAMA("Horizonte", "Una panorámica continua con una secuencia de detalles"),
-    POSTER("Cartel", "Retratos en arco sobre bloques de color y fotos a sangre");
+    POSTER("Cartel", "Retratos en arco sobre bloques de color y fotos a sangre"),
+    SWISS("Retícula suiza", "Columnas desiguales, ritmo vertical y acentos de color"),
+    ZINE("Fanzine", "Copias inclinadas y recortes sobre una franja fotográfica"),
+    FASHION("Moda", "Retrato de apertura y dobles páginas con detalles en contraste");
 
     val code get() = ordinal + 3
+    fun available(count:Int)=count>=when(this) {
+        ARCHIVE -> 3
+        JOURNAL -> 2
+        else -> 1
+    }
 }
 
 data class Brief(val style: Editorial, val reason: String, val palette: List<Int>)
@@ -26,6 +34,10 @@ fun direct(photos: List<Photo>): Brief {
     val vivid = photos.map { it.saturation }.average() > .47
     val contrast = photos.map { it.contrast }.average()
     val (style,why) = when {
+        photos.size>=3 && photos.count { p -> p.aspect<1f && p.foci.any { it.face } }*2>=photos.size ->
+            Editorial.FASHION to "Predominan los retratos verticales"
+        photos.size>=6 && photos.all { it.aspect in .92f..1.08f } ->
+            Editorial.SWISS to "La serie cuadrada admite un ritmo de columnas"
         dark -> Editorial.CINEMA to "Predominan los tonos oscuros"
         wide*2 >= photos.size -> Editorial.CINEMA to "Al menos la mitad de las fotos son horizontales"
         vivid -> Editorial.COLOR to "La serie tiene colores intensos"
@@ -67,9 +79,14 @@ fun editorial(photos: List<Photo>, pages: Int, format: Format, style: Editorial,
         Editorial.COLOR -> Direction(lead,.068f,.026f)
         else -> Direction(0xffeee4d5.toInt(),.05f,.015f)
     }
-    val options = (0 until 18).map { offset ->
+    val old = previous?.nodes?.associateBy { it.photo.id }.orEmpty()
+    val previousCover=previous?.nodes?.filter { it.visible(0) && it.kind==Kind.PHOTO }?.maxByOrNull { min(it.w,1f)*it.h }
+    val tries=when { photos.size==1 -> 1; photos.size>=16 -> 10; else -> 18 }
+    val options = (0 until tries).asSequence().map { offset ->
         val seed = round*101+style.ordinal*10007+offset
         val base = when {
+            style==Editorial.SWISS || style==Editorial.ZINE || style==Editorial.FASHION ->
+                collectionSpread(photos,pages,format,seed,round,style,lead)
             style==Editorial.PANORAMA || style==Editorial.POSTER ->
                 featureSpread(photos,pages,format,seed,round,style==Editorial.POSTER,lead)
             style == Editorial.ARCHIVE && photos.size >= 3 -> filmSpread(photos,pages,art,seed,format)
@@ -89,13 +106,11 @@ fun editorial(photos: List<Photo>, pages: Int, format: Format, style: Editorial,
         }
         base.copy(nodes=nodes)
     }
-    val old = previous?.nodes?.associateBy { it.photo.id }.orEmpty()
     return options.map { it.keepTreatments(previous).protectSubjects() }.minBy { (scene,loss) ->
         val repeated = scene.nodes.count { n ->
             val a = old[n.photo.id]
             a != null && abs(a.x-n.x)+abs(a.y-n.y)+abs(a.w-n.w)+abs(a.h-n.h)<.08f
         }
-        val previousCover=previous?.nodes?.filter { it.visible(0) && it.kind==Kind.PHOTO }?.maxByOrNull { min(it.w,1f)*it.h }
         val cover=scene.nodes.filter { it.visible(0) }.maxBy { min(it.w,1f)*it.h }
         val sameLead=if(photos.size>1 && previousCover?.photo?.id==cover.photo.id) 3.5 else 0.0
         editorialCost(scene)+repeated*1.6+sameLead+loss
@@ -132,4 +147,67 @@ private fun featureSpread(photos:List<Photo>,pages:Int,format:Format,seed:Int,ro
     }
     return Scene(pages,if(poster) lead else 0xff131417.toInt(),nodes,seed,format,collage=true,
         backgrounds=if(poster) (0 until pages).associateWith { if(it%2==0) lead else accent } else emptyMap())
+}
+
+// Fit a variable number of images into a continuous strip. The lead always crosses a seam.
+private fun collectionSpread(photos:List<Photo>,pages:Int,format:Format,seed:Int,round:Int,
+                             style:Editorial,lead:Int):Scene {
+    val rng=kotlin.random.Random(seed)
+    val order=photos.shuffled(rng)
+    val h=format.height
+    val p=pages.toFloat()
+    val variant=round.mod(3)
+    val mirror=round.mod(2)==1
+    val nodes=mutableListOf<Node>()
+    fun place(photo:Photo,x:Float,y:Float,w:Float,height:Float,frame:Frame=Frame.NONE,angle:Float=0f) {
+        val left=(if(mirror) p-x-w else x).coerceIn(0f,p-.001f)
+        val top=y*h
+        nodes+=Node(photo,left,top,min(w,p-left),min(height*h,h-top),frame=frame,tilt=angle)
+    }
+    val count=photos.size-1
+    val paper=when(style) {
+        Editorial.SWISS -> 0xfff6f4eb.toInt()
+        Editorial.FASHION -> if(mirror) 0xff19191b.toInt() else 0xffe6dfd8.toInt()
+        else -> 0xff212322.toInt()
+    }
+    if(style==Editorial.ZINE) {
+        place(order.first(),0f,.16f,p,.68f)
+        val cols=min(count,pages*3)
+        for(i in 0 until count) {
+            val rows=(count+cols-1)/cols
+            val row=i/cols
+            val cell=p/min(cols,count-row*cols)
+            val w=min(.72f,cell*1.04f)
+            val height=if(rows==1) .48f else .85f/rows
+            val y=if(rows==1) if((i+variant)%2==0) .04f else .48f else (row+.5f)/rows-height/2
+            val center=(i%cols+.5f)*cell
+            place(order[i+1],(center-w/2).coerceIn(0f,p-w),y,w,height,
+                if(i%3==variant) Frame.NONE else Frame.PRINT,rng.nextInt(4,10)*(if(i%2==0) 1f else -1f))
+        }
+    } else {
+        val swiss=style==Editorial.SWISS
+        val split=when {
+            count==0 -> p
+            pages==1 -> listOf(.54f,.66f,.42f)[variant]
+            else -> maxOf(1.09f,p*listOf(.46f,.58f,.37f)[variant])
+        }
+        val pad=if(swiss) .035f else .008f
+        val heroTop=if(swiss) listOf(.07f,.24f,.13f)[variant] else 0f
+        place(order.first(),pad,heroTop,split-2*pad,1f-heroTop-if(swiss) .06f else 0f)
+        val cols=if(swiss) min(count,max(1,ceil((p-split)*2).toInt())) else min(count,maxOf(1,pages-1,(count+3)/4))
+        var cursor=1
+        for(col in 0 until cols) {
+            val rows=(count+1-cursor+cols-col-1)/(cols-col)
+            val cell=(p-split)/cols
+            val gutter=min(pad,cell*.08f)
+            val inset=if(swiss) .04f else if((col+variant)%2==0) .14f else .02f
+            val rowH=(1f-2*inset)/rows
+            for(row in 0 until rows) {
+                val extra=if(swiss && (row+col+variant)%3==0) rowH*.21f else 0f
+                place(order[cursor++],split+col*cell+gutter,inset+row*rowH+extra,cell-2*gutter,rowH*.95f-extra)
+            }
+        }
+    }
+    val colors=if(style==Editorial.SWISS) mapOf((if(mirror) 0 else pages-1) to lead) else emptyMap()
+    return Scene(pages,paper,nodes,seed,format,collage=style==Editorial.ZINE,backgrounds=colors)
 }

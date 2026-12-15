@@ -128,3 +128,15 @@ Proyectos → Borradores muestra las portadas de los trabajos locales, incluidos
 Las instantáneas locales comparten los originales privados del proyecto. No sustituyen a una copia externa. Para respaldar un post concreto usar Editar copia y, en Borradores, Respaldar actual. El ZIP corresponde a ese proyecto y no incluye toda la galería.
 
 Prueba en ChromaTest con nueve proyectos previos. Se exportó un carrusel, se archivó manualmente otra versión, se navegó a la página 2 y se creó una copia editable. Se verificaron los doce registros y la igualdad de los nueve anteriores. Al reabrir el diseño con la fuente Manuscrita se exportaron tres JPG. Los gestos de zoom y desplazamiento no cambiaron los datos de las capas.
+
+## 0.7 · Dirección artística, gestos y rendimiento
+
+En CHROMA → Diseño editorial → Dirección artística, las propuestas se muestran a medida que se calculan. Se añaden Moda, Retícula suiza y Fanzine. La recomendación reconoce series con mayoría de retratos verticales con rostro y series cuadradas. Las familias se adaptan al número de imágenes y páginas. Los álbumes de 16 fotos en adelante evalúan diez candidatos por estilo en vez de dieciocho para reducir la espera. Esto limita la búsqueda de encuadres óptimos.
+
+En el editor, Álbum permite mantener pulsada una miniatura y soltarla dentro del lienzo. Para intercambiar dos imágenes, seleccionar una foto, tocar Cambiar y arrastrar hasta otra foto o tocar el destino. Se conserva la geometría de los marcos. El control de esquina encaja cada 45° con un margen de 3°. Las guías rosas indican espacios iguales entre vecinos. Toque breve con dos dedos para deshacer y tres para rehacer, fuera del modo Recortar. La ayuda está en CHROMA → Gestos del editor. La respuesta háptica respeta la configuración del teléfono.
+
+El cálculo de propuestas se realiza fuera del hilo de interfaz, las vistas previas recientes tienen una caché por álbum de 8 a 32 MiB y el autoguardado espera al final del gesto. Esa cifra limita la caché de previsualizaciones recientes, no la memoria total de la app.
+
+Verificación local con bash tests/check.sh. Pasaron 8208 series y 4272 diseños editoriales, junto con pruebas de rotación, separación y las tres familias nuevas con 24 fotos en 1, 3 y 12 páginas. En ChromaTest se aplicó Fanzine, se añadió una capa desde Álbum y se intercambiaron dos fotos sin alterar las posiciones ni los tamaños. Tras interrumpirse una ejecución durante la reinstalación del auxiliar temporal, se repitió dos veces la instrumentación con el auxiliar ya instalado. Los estados de las capas coincidieron al deshacer, rehacer y navegar.
+
+Microprueba en la JVM del Mac con los siete estilos comunes a 0.6 y 0.7, seis páginas 4:5 y 24 fichas simuladas con punto focal, alternando proporciones 0,72 y 1,65. Dos ejecuciones por versión, cinco rondas de calentamiento y once medidas por ejecución. Medianas por conjunto de siete propuestas de 21,35 y 26,62 ms en 0.6 y de 11,45 y 15,04 ms en 0.7. No incluye lectura de fotos, detección facial ni renderizado. Queda medir el rendimiento, la precisión de los gestos y la vibración en el Samsung con fotos reales.

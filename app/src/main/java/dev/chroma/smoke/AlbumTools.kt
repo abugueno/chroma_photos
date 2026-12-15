@@ -1,6 +1,12 @@
 package dev.chroma.smoke
 
 import android.graphics.Bitmap
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.*
@@ -76,15 +82,50 @@ fun previewImages(album:Album,scene:Scene,start:Int,count:Int,selected:Int,zoome
         .map { it.value.photo.id }.distinct().take(if(zoomed) 1 else 3)
     val limit=if(zoomed) 2560 else if(count>1) 1360 else 1792
     val cache=remember(album,limit){ mutableStateMapOf<Int,Bitmap>() }
+    val recent=remember(album) {
+        object:android.util.LruCache<Pair<Int,Int>,Bitmap>((Runtime.getRuntime().maxMemory()/10).coerceIn(8L shl 20,32L shl 20).toInt()) {
+            override fun sizeOf(key:Pair<Int,Int>,value:Bitmap)=value.allocationByteCount
+        }
+    }
     LaunchedEffect(album,limit,priority) {
         cache.keys.toList().filterNot(priority::contains).forEach { cache.remove(it) }
-        delay(100)
+        for(id in priority) recent.get(id to limit)?.let { cache[id]=it }
+        if(priority.all(cache::containsKey)) return@LaunchedEffect
+        delay(110)
         for(id in priority) if(id !in cache) {
             try {
-                cache[id]=withContext(Dispatchers.IO) { context.decode(album.uris[id],limit,true) }
+                val image=withContext(Dispatchers.IO) { context.decode(album.uris[id],limit,true) }
+                recent.put(id to limit,image)
+                cache[id]=image
             } catch(e:CancellationException) { throw e }
             catch(_:Exception) { /* Keep the existing thumbnail if the original cannot be read. */ }
         }
     }
     return { id -> cache[id] ?: album.images[id] }
+}
+
+@Composable
+fun AlbumStrip(album:Album,place:(Photo)->Unit,drag:(Photo,Offset)->Unit,finish:(Boolean)->Unit) {
+    Text("Toca para colocar o mantén pulsado y arrastra.",Modifier.padding(horizontal=14.dp),fontSize=13.sp)
+    LazyRow(Modifier.padding(vertical=8.dp),contentPadding=PaddingValues(horizontal=12.dp),
+        horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+        items(album.images.size) { id ->
+            val photo=album.photos[id]
+            var origin by remember { mutableStateOf(Offset.Zero) }
+            val latestDrag by rememberUpdatedState(drag)
+            val latestFinish by rememberUpdatedState(finish)
+            Image(album.images[id].asImageBitmap(),"Foto ${id+1}",Modifier.size(76.dp).clip(RoundedCornerShape(10.dp))
+                .onGloballyPositioned { origin=it.positionInRoot() }
+                .clickable { place(photo) }
+                .pointerInput(album,id) {
+                    detectDragGesturesAfterLongPress(
+                        onDragStart={latestDrag(photo,origin+it)},
+                        onDragEnd={latestFinish(true)},onDragCancel={latestFinish(false)}
+                    ) { change,_ ->
+                        change.consume()
+                        latestDrag(photo,origin+change.position)
+                    }
+                },contentScale=ContentScale.Crop)
+        }
+    }
 }

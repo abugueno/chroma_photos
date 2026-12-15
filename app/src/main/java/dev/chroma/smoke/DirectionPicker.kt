@@ -2,6 +2,7 @@ package dev.chroma.smoke
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -19,17 +20,17 @@ import kotlinx.coroutines.withContext
 fun DirectionPicker(album: Album, draft: Draft, close: () -> Unit, choose: (Draft) -> Unit) {
     val brief = remember(album) { direct(album.photos) }
     var round by remember { mutableIntStateOf(draft.round+1) }
-    val options by produceState<List<Draft>>(emptyList(),album,draft,round) {
-        value = emptyList()
-        val seed = round
-        value = withContext(Dispatchers.Default) {
-            (listOf(brief.style)+Editorial.entries).distinct().filter {
-                when(it) {
-                    Editorial.ARCHIVE -> album.photos.size >= 3
-                    Editorial.JOURNAL -> album.photos.size >= 2
-                    else -> true
-                }
-            }.map { style ->
+    val styles=remember(album) {
+        (listOf(brief.style,Editorial.FASHION,Editorial.ZINE,Editorial.SWISS)+Editorial.entries)
+            .distinct().filter { it.available(album.photos.size) }
+    }
+    val options=remember(album,draft,round){ mutableStateListOf<Draft>() }
+    val scroll=rememberLazyListState()
+    LaunchedEffect(round,album,draft) {
+        scroll.scrollToItem(0)
+        val seed=round
+        for(style in styles) {
+            options+=withContext(Dispatchers.Default) {
                 Draft(editorial(album.photos,draft.scene.pages,draft.scene.format,style,seed,draft.scene),style.code,seed)
             }
         }
@@ -50,9 +51,9 @@ fun DirectionPicker(album: Album, draft: Draft, close: () -> Unit, choose: (Draf
                 Text(if (faces == 0) "Encuadre por detalle local" else "Rostros detectados · $faces",
                     style = MaterialTheme.typography.labelMedium)
                 Text(brief.reason+".",Modifier.padding(vertical=8.dp))
-                if (options.isEmpty()) LinearProgressIndicator(Modifier.fillMaxWidth())
-                Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                    options.forEachIndexed { index, candidate ->
+                if (options.size<styles.size) LinearProgressIndicator(Modifier.fillMaxWidth())
+                LazyColumn(Modifier.weight(1f),state=scroll) {
+                    itemsIndexed(options,key={_,d -> d.style}) { index, candidate ->
                         val style = Editorial.entries.first { it.code == candidate.style }
                         val scene = candidate.scene
                         Card(onClick = { choose(candidate) },modifier = Modifier.padding(vertical=6.dp).fillMaxWidth()) {
@@ -74,7 +75,7 @@ fun DirectionPicker(album: Album, draft: Draft, close: () -> Unit, choose: (Draf
                 }
                 Text("Toca una propuesta para aplicarla. Puedes deshacer el cambio.",
                     style = MaterialTheme.typography.bodySmall)
-                TextButton(enabled = options.isNotEmpty() && album.photos.size>1,onClick = { round++ }) {
+                TextButton(enabled = options.isNotEmpty(),onClick = { round++ }) {
                     Text("Generar otras propuestas")
                 }
             }
