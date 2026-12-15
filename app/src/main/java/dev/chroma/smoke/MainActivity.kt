@@ -128,7 +128,7 @@ fun Workspace(vm: Studio) {
             if (draft == null || album == null) { CircularProgressIndicator(); return@Column }
             val scene = draft.scene
             Row(Modifier.fillMaxWidth().padding(bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(if (album.uris.isEmpty()) "MUESTRA" else "${album.photos.size} FOTOS",
+                Text(if (album.uris.isEmpty()) "MUESTRA" else if (album.photos.size == 1) "1 FOTO" else "${album.photos.size} FOTOS",
                     fontSize = 11.sp, letterSpacing = 1.sp)
                 Spacer(Modifier.width(10.dp))
                 album.photos.forEach { Box(Modifier.padding(end = 3.dp).size(12.dp).background(Color(it.color),CircleShape)) }

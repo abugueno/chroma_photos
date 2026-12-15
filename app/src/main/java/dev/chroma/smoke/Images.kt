@@ -26,6 +26,7 @@ fun Context.decode(uri: Uri, limit: Int): Bitmap {
     stream().use { BitmapFactory.decodeStream(it, null, options) }
     require(options.outWidth > 0 && options.outHeight > 0)
     options.inJustDecodeBounds = false
+    options.inSampleSize = 1
     while (max(options.outWidth, options.outHeight) / options.inSampleSize > limit) options.inSampleSize *= 2
     val original = requireNotNull(stream().use { BitmapFactory.decodeStream(it, null, options) })
     val exif = runCatching { stream().use { ExifInterface(it) } }.getOrNull() ?: return original

@@ -24,4 +24,4 @@ source ./android-env.sh
 bash tests/check.sh
 ```
 
-La prueba de geometría usa el compilador Kotlin incluido en la distribución de Gradle del proyecto. Se probaron 1368 combinaciones de cantidades, estilos y semillas. En un emulador ARM64 API 37 se comprobó el arranque y la exportación de tres JPG de 1080 × 1350. Pendientes la validación con fotografías reales y las pruebas de rendimiento en teléfono físico.
+La prueba de geometría usa el compilador Kotlin incluido en la distribución de Gradle del proyecto. Se probaron 1368 combinaciones de cantidades, estilos y semillas. En un emulador ARM64 API 37 se comprobó el arranque y la exportación de tres JPG de 1080 × 1350. Se reimportó un JPG y se exportó en dos páginas tras inicializar el factor de muestreo en 1 para evitar una división por cero. Pendientes la validación con fotografías reales y las pruebas de rendimiento en teléfono físico.
