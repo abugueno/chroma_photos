@@ -13,7 +13,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts.*
 import androidx.activity.viewModels
 import androidx.compose.foundation.*
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.*
+
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -47,10 +48,10 @@ class Studio : ViewModel() {
         draft?.let { history.add(it) }
         if (history.size > 40) history.removeAt(0)
     }
-    fun compose(pages: Int, style: Int, round: Int) {
+    fun compose(pages: Int, style: Int, round: Int, collage: Boolean = draft?.scene?.collage ?: true) {
         selected = -1
         save()
-        draft = Draft(propose(album!!.photos,pages,style,round,draft?.scene?.format ?: Format.PORTRAIT),style,round)
+        draft = Draft(propose(album!!.photos,pages,style,round,draft?.scene?.format ?: Format.PORTRAIT,collage),style,round)
         page = page.coerceAtMost(pages-1)
     }
     fun load(value: Album) {
@@ -222,6 +223,16 @@ fun Workspace(vm: Studio) {
                     }
                 }
             }
+            var crop by remember(vm.project,vm.selected) { mutableStateOf(false) }
+            val cropMode by rememberUpdatedState(crop)
+            if (album.photos.size > 1) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                listOf("Retícula","Collage").forEachIndexed { i,label ->
+                    val active = scene.collage == (i == 1)
+                    FilterChip(selected = active, enabled = !busy, label = { Text(label) }, onClick = {
+                        if (!active) vm.compose(scene.pages,draft.style,draft.round,i == 1)
+                    })
+                }
+            }
             if (scene.pages > 1) {
                 CarouselStrip(scene, album, vm.page) { vm.page = it }
             }
@@ -235,21 +246,44 @@ fun Workspace(vm: Studio) {
                 }
                 .pointerInput(vm.page, album, busy, scene.format) {
                     if (busy) return@pointerInput
-                    var id = -1
-                    detectDragGestures(onDragStart = { point ->
-                        val x = point.x / size.width + vm.page
-                        val y = point.y / size.width
-                        id = vm.draft!!.scene.nodes.indexOfLast { x in it.x..it.x+it.w && y in it.y..it.y+it.h }
-                        vm.selected = id
-                        if (id >= 0) vm.save()
-                    }) { change, delta ->
-                        if (id >= 0) {
-                            change.consume()
-                            val current = vm.draft!!
-                            val nodes = current.scene.nodes.toMutableList()
-                            nodes[id] = nodes[id].move(delta.x/size.width,delta.y/size.width,current.scene.pages,current.scene.format)
-                            vm.draft = current.copy(scene = current.scene.copy(nodes = nodes))
-                        }
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        val x = down.position.x / size.width + vm.page
+                        val y = down.position.y / size.width
+                        val id = vm.draft!!.scene.nodes.indexOfLast { x in it.x..it.x+it.w && y in it.y..it.y+it.h }
+                        if (id < 0) return@awaitEachGesture
+                        val inside = vm.selected == id && cropMode
+                        var started = false
+                        do {
+                            val event = awaitPointerEvent()
+                            val delta = event.calculatePan()
+                            val scale = event.calculateZoom()
+                            if (delta != Offset.Zero || scale != 1f) {
+                                if (!started) {
+                                    vm.selected = id
+                                    vm.save()
+                                    started = true
+                                }
+                                val current = vm.draft!!
+                                val nodes = current.scene.nodes.toMutableList()
+                                val n = nodes[id]
+                                val dx = delta.x/size.width
+                                val dy = delta.y/size.width
+                                nodes[id] = if (inside) n.copy(
+                                    zoom = (n.zoom*scale).coerceIn(1f,4f),
+                                    panX = (n.panX+2*dx/n.w).coerceIn(-1f,1f),
+                                    panY = (n.panY+2*dy/n.h).coerceIn(-1f,1f)
+                                ) else {
+                                    val factor = scale.coerceIn(minOf(1f,.05f/minOf(n.w,n.h)),maxOf(1f,6f/maxOf(n.w,n.h)))
+                                    val w = n.w*factor
+                                    val h = n.h*factor
+                                    n.copy(w=w,h=h).move(dx+(n.w-w)/2,dy+(n.h-h)/2,
+                                        current.scene.pages,current.scene.format)
+                                }
+                                vm.draft = current.copy(scene = current.scene.copy(nodes = nodes))
+                                event.changes.forEach { it.consume() }
+                            }
+                        } while (event.changes.any { it.pressed })
                     }
                 }) {
                 renderer.draw(drawContext.canvas.nativeCanvas,size.width,scene,vm.page,album.images::get)
@@ -273,9 +307,13 @@ fun Workspace(vm: Studio) {
                     vm.draft = draft.copy(scene = scene.copy(nodes = layers))
                 }
                 Row(Modifier.horizontalScroll(rememberScrollState()),verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(enabled = !busy && node.zoom > 1f,onClick = { change(node.copy(zoom = node.zoom-.25f)) }) { Text("−") }
+                    FilterChip(selected = crop, onClick = { crop = !crop },label = { Text(if (crop) "Recortando" else "Recortar") })
+                    TextButton(enabled = !busy,onClick = {
+                        change(node.copy(frame = Frame.entries[(node.frame.ordinal+1)%Frame.entries.size]))
+                    }) { Text("Marco") }
+                    TextButton(enabled = !busy && node.zoom > 1f,onClick = { change(node.copy(zoom = (node.zoom-.25f).coerceAtLeast(1f))) }) { Text("−") }
                     Text("${(node.zoom*100).toInt()} %")
-                    TextButton(enabled = !busy && node.zoom < 4f,onClick = { change(node.copy(zoom = node.zoom+.25f)) }) { Text("+") }
+                    TextButton(enabled = !busy && node.zoom < 4f,onClick = { change(node.copy(zoom = (node.zoom+.25f).coerceAtMost(4f))) }) { Text("+") }
                     TextButton(enabled = !busy,onClick = { change(node.copy(turns = (node.turns+1)%4)) }) { Text("Girar 90°") }
                     TextButton(enabled = !busy && index < scene.nodes.lastIndex,onClick = { change(node,scene.nodes.lastIndex) }) { Text("Al frente") }
                     TextButton(enabled = !busy && index > 0,onClick = { change(node,0) }) { Text("Al fondo") }
@@ -312,7 +350,7 @@ fun Workspace(vm: Studio) {
                 }) { Text("Exportar") }
             }
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-            Text("Toca una foto para editarla o arrástrala para moverla. Guardado automático local. Cambiar estilo o páginas recompone el diseño.",
+            Text("Pellizca para cambiar el tamaño. En Recortar, arrastra o pellizca la imagen dentro del marco. Guardado automático local. Cambiar estilo o páginas recompone el diseño.",
                 fontSize = 13.sp,lineHeight = 18.sp,color = Color.DarkGray)
         }
     }

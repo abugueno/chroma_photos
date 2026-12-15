@@ -13,11 +13,17 @@ Abre la raíz del repositorio en Android Studio, sincroniza Gradle y ejecuta el 
 - Toca **4:5 ▾** para elegir el formato de todo el carrusel. La posición relativa y los cruces se conservan. El recorte centrado se ajusta al marco sin deformar las imágenes. **Deshacer** recupera el formato anterior.
 - **Exportar** guarda un JPG por página en Pictures/CHROMA desde Android 10. En versiones anteriores se solicita una carpeta.
 
+## Collage y retícula
+
+Los proyectos nuevos con varias imágenes empiezan en Collage. Para aplicar el efecto a un proyecto anterior selecciona **Collage**. El generador usa fotos de fondo a sangre y coloca encima instantáneas y negativos según la cantidad de imágenes. **Otra versión** conserva el modo. **Retícula** vuelve a separar las fotos. Cambiar de modo regenera la composición. Usa Deshacer para recuperar los ajustes o duplica antes de experimentar.
+
+Toca una capa y pulsa **Marco** para alternar entre foto sin borde, instantánea y película. Pellizca sobre la foto para redimensionar su marco. Activa **Recortar** para mover o ampliar la imagen dentro del marco. El desplazamiento queda limitado al área sobrante de la imagen. Si no hay margen, amplía primero.
+
 ## Proyectos y edición
 
 Cada importación guarda copias privadas en el dispositivo. Al abrir la app se recupera el último diseño. En **Proyectos** puedes abrir por fecha o duplicar el actual para probar variaciones. Las copias del proyecto comparten los archivos de imagen.
 
-Toca una foto. Usa − y + para cambiar el recorte centrado entre 100 y 400 %, gira en pasos de 90° o desliza la barra lateralmente para cambiar el orden de las capas. Regenerar el diseño sustituye los ajustes manuales. Deshacer solo conserva el historial de la sesión actual.
+Toca una foto. Usa − y + para cambiar la ampliación entre 100 y 400 %, gira en pasos de 90° o desliza la barra lateralmente para cambiar el orden de las capas. Regenerar el diseño sustituye los ajustes manuales. Deshacer solo conserva el historial de la sesión actual.
 
 Los proyectos ocupan espacio local y se pierden al desinstalar o borrar datos. Todavía no hay eliminación individual ni copia de seguridad de proyectos editables. La aplicación no solicita permiso de Internet. Las fotos y los archivos generados permanecen fuera del repositorio.
 

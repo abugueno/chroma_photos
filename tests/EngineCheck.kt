@@ -23,6 +23,16 @@ fun main() {
             check(a.x == b.x && a.w == b.w && a.photo == b.photo)
             check(kotlin.math.abs(a.h-b.h) < 1e-5 && kotlin.math.abs(a.y-b.y) < 1e-5)
         }
+        if (n > 1) {
+            val collage = propose(photos,p,style,seed,format,true)
+            check(collage.nodes.map { it.photo.id }.sorted() == photos.indices.toList())
+            check(collage.nodes.all { it.x>=0 && it.y>=0 && it.x+it.w<=p && it.y+it.h<=format.height })
+            check(collage.nodes.any { it.frame == Frame.PRINT })
+            check(collage.nodes.filter { it.frame != Frame.NONE }.all { layer ->
+                collage.nodes.any { it.frame == Frame.NONE && layer.x >= it.x && layer.x+layer.w <= it.x+it.w }
+            })
+            if (p>1) check(collage.nodes.any { it.w>=2f })
+        }
         total++
     }
     println("OK: $total series")

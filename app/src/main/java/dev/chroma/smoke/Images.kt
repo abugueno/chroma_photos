@@ -78,13 +78,39 @@ val renderer = RenderEngine { canvas, width, scene, page, image ->
         val y = n.y*width
         val w = n.w*width
         val h = n.h*width
+        val edge = min(w,h)
+        val border = when (n.frame) {
+            Frame.PRINT -> edge*.064f
+            Frame.FILM -> edge*.029f
+            else -> 0f
+        }
+        val vertical = if (n.frame == Frame.FILM) edge*.135f else border
+        val iw = w-2*border
+        val ih = h-2*vertical-(if (n.frame == Frame.PRINT) edge*.12f else 0f)
+        if (n.frame != Frame.NONE) {
+            paint.color = if (n.frame == Frame.PRINT) 0xfffffcf4.toInt() else 0xff19181a.toInt()
+            canvas.drawRect(x,y,x+w,y+h,paint)
+            if (n.frame == Frame.FILM) {
+                paint.color = 0xffb7afa0.toInt()
+                val holes = (w/(edge*.115f)).toInt()
+                repeat(holes) { k ->
+                    val cx = x+(k+.5f)*w/holes
+                    for (cy in listOf(y+vertical/2,y+h-vertical/2)) {
+                        canvas.drawRoundRect(cx-edge*.028f,cy-edge*.037f,cx+edge*.028f,cy+edge*.037f,
+                            edge*.009f,edge*.009f,paint)
+                    }
+                }
+            }
+        }
         val odd = n.turns % 2 != 0
-        val scale = max((if (odd) h else w)/bitmap.width, (if (odd) w else h)/bitmap.height) * n.zoom
+        val scale = max((if (odd) ih else iw)/bitmap.width, (if (odd) iw else ih)/bitmap.height) * n.zoom
         val halfW = bitmap.width * scale / 2
         val halfH = bitmap.height * scale / 2
         canvas.save()
-        canvas.clipRect(x,y,x+w,y+h)
-        canvas.translate(x+w/2,y+h/2)
+        canvas.clipRect(x+border,y+vertical,x+border+iw,y+vertical+ih)
+        val dx = ((if (odd) halfH else halfW)-iw/2)*n.panX
+        val dy = ((if (odd) halfW else halfH)-ih/2)*n.panY
+        canvas.translate(x+border+iw/2+dx,y+vertical+ih/2+dy)
         canvas.rotate(n.turns * 90f)
         canvas.drawBitmap(bitmap,null,RectF(-halfW,-halfH,halfW,halfH),paint)
         canvas.restore()

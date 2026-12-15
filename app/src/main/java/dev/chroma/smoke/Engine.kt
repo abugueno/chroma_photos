@@ -15,14 +15,15 @@ enum class Format(val label: String, val widthPx: Int, val heightPx: Int) {
 }
 data class Photo(val id: Int, val aspect: Float, val color: Int)
 data class Direction(val background: Int, val margin: Float, val gap: Float)
-data class Node(val photo: Photo, val x: Float, val y: Float, val w: Float, val h: Float, val zoom: Float = 1f, val turns: Int = 0) {
+enum class Frame { NONE, PRINT, FILM }
+data class Node(val photo: Photo, val x: Float, val y: Float, val w: Float, val h: Float, val zoom: Float = 1f, val turns: Int = 0, val frame: Frame = Frame.NONE, val panX: Float = 0f, val panY: Float = 0f) {
     fun visible(page: Int) = x < page + 1 && x + w > page
     fun move(dx: Float, dy: Float, pages: Int, format: Format) = copy(
         x = (x + dx).coerceIn(-w * .85f, pages - w * .15f),
         y = (y + dy).coerceIn(-h * .85f, format.height - h * .15f)
     )
 }
-data class Scene(val pages: Int, val background: Int, val nodes: List<Node>, val seed: Int, val format: Format) {
+data class Scene(val pages: Int, val background: Int, val nodes: List<Node>, val seed: Int, val format: Format, val collage: Boolean = false) {
     // Preserve horizontal seams, ordering and manual offsets. Rendering crops to fit.
     fun reframe(target: Format): Scene {
         val scale = target.height / format.height
@@ -109,7 +110,47 @@ val ranker = CreativeRanking { scene ->
     crop + jumps / 1800.0
 }
 
-fun propose(photos: List<Photo>, pages: Int, style: Int, seed: Int, format: Format = Format.PORTRAIT): Scene {
+fun propose(photos: List<Photo>, pages: Int, style: Int, seed: Int, format: Format = Format.PORTRAIT, collage: Boolean = false): Scene {
     val art = director.choose(photos, style)
-    return (0..11).map { layout.generate(photos, pages, art, seed * 12 + it, format) }.minBy(ranker::cost)
+    return (0..11).map {
+        val key = seed * 12 + it
+        if (collage && photos.size > 1) layered(photos,pages,art,key,format)
+        else layout.generate(photos,pages,art,key,format)
+    }.minBy(ranker::cost)
+}
+
+// Backgrounds partition the full spread. Foreground prints occupy independent slots.
+private fun layered(photos: List<Photo>, pages: Int, art: Direction, seed: Int, format: Format): Scene {
+    val rng = Random(seed)
+    val order = photos.shuffled(rng)
+    val height = format.height
+    val bases = min(max(1,pages-1),max(1,photos.size/3))
+    val layers = MutableList(bases) { i ->
+        val start = i*pages/bases
+        Node(order[i],start.toFloat(),0f,((i+1)*pages/bases-start).toFloat(),height)
+    }
+    val count = order.size - bases
+    val active = min(pages,count)
+    val offset = rng.nextInt(pages)
+    val margin = art.margin * .45f
+    for (i in 0 until active) {
+        val page = (i+offset)%pages
+        val start = i*count/active
+        val n = (i+1)*count/active-start
+        val mirror = rng.nextBoolean()
+        val top = rng.nextBoolean()
+        for (j in 0 until n) {
+            val print = j == 0
+            val cols = if (n <= 3) 2 else ceil(sqrt(n.toFloat())).toInt()
+            val rows = (n+cols-1)/cols
+            val w = if (n<=3) (if (print) .41f else .51f) else .91f/cols
+            val h = height * if (n<=3) (if (print) .62f else .29f) else .82f/rows
+            val x = if (n<=3) (if (print) margin else .47f) else .035f+j%cols*.94f/cols
+            val y = height * if (n<=3) (if (print) .21f else if (j==1) .65f else .30f)
+                else .09f+j/cols*.85f/rows
+            layers += Node(order[bases+start+j], page + (if (mirror) 1-w-x else x),
+                if (top) height-y-h else y,w,h,frame=if (print) Frame.PRINT else Frame.FILM)
+        }
+    }
+    return Scene(pages,art.background,layers,seed,format,true)
 }
