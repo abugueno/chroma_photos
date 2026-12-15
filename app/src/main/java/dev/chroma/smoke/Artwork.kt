@@ -35,12 +35,7 @@ fun Canvas.graphicLayer(n:Node,b:RectF) {
     when(n.kind) {
         Kind.SHAPE -> drawPath(outline(n.cut,b),p)
         Kind.TEXT -> {
-            p.typeface=when(n.font) {
-                1 -> Typeface.SERIF
-                2 -> Typeface.MONOSPACE
-                3 -> Typeface.create(Typeface.SERIF,Typeface.ITALIC)
-                else -> Typeface.DEFAULT_BOLD
-            }
+            p.typeface=Lettering.entries.getOrNull(n.font)?.face ?: Typeface.DEFAULT_BOLD
             p.textAlign=Paint.Align.CENTER
             val lines=n.text.lines()
             p.textSize=100f

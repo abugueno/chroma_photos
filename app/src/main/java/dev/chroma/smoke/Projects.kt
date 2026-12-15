@@ -2,6 +2,8 @@ package dev.chroma.smoke
 
 import android.content.Context
 import android.net.Uri
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import java.io.File
 import java.util.zip.*
 import org.json.JSONArray
@@ -42,7 +44,7 @@ class Projects(private val context: Context) {
         }
     }
 
-    fun save(id: Long, album: Album, draft: Draft, page: Int) {
+    private fun encode(album: Album, draft: Draft, page: Int):String {
         val s = draft.scene
         val data = JSONObject().apply {
             put("version",1)
@@ -65,7 +67,49 @@ class Projects(private val context: Context) {
                     it.kind.name,it.text,it.ink,it.cut.name,it.opacity,it.hidden,it.group,it.font,JSONArray(it.contour.map { pt -> JSONArray(listOf(pt.x,pt.y)) })))
             }))
         }
-        prefs.edit().putString(id.toString(),data.toString()).putLong("last",id).apply()
+        return data.toString()
+    }
+
+    fun save(id:Long,album:Album,draft:Draft,page:Int) {
+        prefs.edit().putString(id.toString(),encode(album,draft,page)).putLong("last",id).apply()
+    }
+
+    // Snapshot the layer data. Imported originals are immutable and may be shared by projects.
+    fun archive(album:Album,draft:Draft,exported:Boolean):Long {
+        var id=System.currentTimeMillis()
+        while(prefs.contains("post:$id")) id++
+        val data=JSONObject(encode(album,draft,0)).put("exported",exported)
+        check(prefs.edit().putString("post:$id",data.toString()).commit())
+        return id
+    }
+
+    fun entries(posts:Boolean):List<ProjectEntry> = prefs.all.mapNotNull { (key,value) ->
+        if(key.startsWith("post:")!=posts) return@mapNotNull null
+        val id=key.removePrefix("post:").toLongOrNull() ?: return@mapNotNull null
+        val data=runCatching { JSONObject(value as String) }.getOrNull() ?: return@mapNotNull null
+        ProjectEntry(id,posts,data.optInt("pages",1),data.optBoolean("exported"))
+    }.sortedByDescending { it.id }
+
+    private fun read(entry:ProjectEntry)=JSONObject(requireNotNull(prefs.getString(
+        if(entry.post) "post:${entry.id}" else entry.id.toString(),null)))
+    fun copyPost(entry:ProjectEntry)=parse(read(entry))
+
+    fun thumbnail(entry:ProjectEntry,page:Int,width:Int):Bitmap {
+        val (album,draft)=parse(read(entry),true)
+        val scene=draft.scene
+        val output=Bitmap.createBitmap(width,(width*scene.format.height).toInt(),Bitmap.Config.ARGB_8888)
+        val images=mutableMapOf<Int,Bitmap>()
+        renderer.draw(Canvas(output),width.toFloat(),scene,page) { i ->
+            images.getOrPut(i) {
+                val uri=album.uris.getOrNull(i)
+                when {
+                    uri==null -> sample(i)
+                    uri.scheme=="sample" -> sample(uri.schemeSpecificPart.toInt())
+                    else -> context.decode(uri,width*2)
+                }
+            }
+        }
+        return output
     }
 
     fun backup(id: Long, destination: Uri) {
@@ -137,7 +181,7 @@ class Projects(private val context: Context) {
             val loaded=parse(data)
             for(node in loaded.second.scene.nodes) {
                 require(node.kind!=Kind.PHOTO || node.photo.id in loaded.first.images.indices)
-                require(node.kind!=Kind.TEXT || node.font in 0..3)
+                require(node.kind!=Kind.TEXT || node.font in Lettering.entries.indices)
                 require(node.w>0 && node.h>0 && node.w<=64 && node.h<=64)
                 require(node.x.isFinite() && node.y.isFinite() && node.tilt.isFinite())
                 require(node.zoom.isFinite() && node.zoom>0 && node.panX.isFinite() && node.panY.isFinite())
@@ -151,11 +195,13 @@ class Projects(private val context: Context) {
 
     fun open(id: Long) = parse(JSONObject(requireNotNull(prefs.getString(id.toString(),null))))
 
-    private fun parse(data:JSONObject): Triple<Album,Draft,Int> {
+    private fun parse(data:JSONObject,metadataOnly:Boolean=false): Triple<Album,Draft,Int> {
         require(data.getInt("version")==1)
         val files = data.getJSONArray("files")
         val uris = List(files.length()) { Uri.parse(files.getString(it)) }
-        val album = Album(when {
+        val album = if(metadataOnly) Album(emptyList(),uris,List(if(uris.isEmpty()) 6 else uris.size) {
+            Photo(it,1f,0)
+        }) else Album(when {
             data.optBoolean("empty") -> emptyList()
             uris.isEmpty() -> List(6,::sample)
             else -> uris.map { if(it.scheme=="sample") sample(it.schemeSpecificPart.toInt()) else context.decode(it,900) }

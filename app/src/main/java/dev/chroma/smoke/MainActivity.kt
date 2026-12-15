@@ -2,7 +2,7 @@ package dev.chroma.smoke
 
 import android.graphics.Bitmap
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.nativeCanvas
@@ -139,14 +140,21 @@ fun Workspace(vm: Studio) {
     }
     fun exportTo(folder: Uri?) {
         val album = vm.album ?: return
-        val scene = vm.draft!!.scene
+        val exportedDraft=vm.draft!!
+        val scene = exportedDraft.scene
         work {
             withContext(Dispatchers.IO) {
                 context.export(scene,folder) { id ->
                     if (album.uris.isEmpty() || album.uris[id].scheme=="sample") album.images[id] else context.decode(album.uris[id],3000)
                 }
             }
-            message("Exportación completa · ${scene.pages} JPG en " + if (folder == null) "Pictures/CHROMA" else "la carpeta elegida")
+            try {
+                withContext(Dispatchers.IO) { store.archive(album,exportedDraft,true) }
+                message("${scene.pages} JPG exportados · Guardado en Mis posts")
+            } catch(e:Exception) {
+                if(e is CancellationException) throw e
+                message("JPG exportados. No se pudo guardar la copia en Mis posts.")
+            }
         }
     }
     val tree = rememberLauncherForActivityResult(OpenDocumentTree()) { if (it != null) exportTo(it) }
@@ -191,30 +199,27 @@ fun Workspace(vm: Studio) {
         val draft = vm.draft ?: return@LaunchedEffect
         store.save(vm.project,vm.album!!,draft,vm.page)
     }
-    if (library) AlertDialog(onDismissRequest = { library = false },
-        title = { Text("Proyectos locales") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                Button(onClick={library=false;backup.launch("CHROMA-${vm.project}.zip")}) { Text("Respaldar proyecto actual") }
-                OutlinedButton(onClick={library=false;restore.launch(arrayOf("application/zip","application/x-zip-compressed"))}) { Text("Restaurar como copia") }
-                Text("El ZIP incluye tus fotos y capas. Guárdalo en una ubicación privada.",fontSize=13.sp)
-                HorizontalDivider(Modifier.padding(vertical=12.dp))
-                for (id in store.ids()) {
-                    val date = android.text.format.DateFormat.format("dd/MM/yyyy · HH:mm:ss",id)
-                    TextButton(onClick = {
-                        library = false
-                        if (vm.project != id) work { openProject(id) }
-                    }) { Text(if (id == vm.project) "$date · Actual" else date.toString()) }
-                }
-            }
+    if(library) ProjectGallery(store,vm.project,
+        close={library=false},
+        choose={entry ->
+            library=false
+            if(entry.post) work {
+                val loaded=withContext(Dispatchers.IO) { store.copyPost(entry) }
+                var id=System.currentTimeMillis()
+                while(id in store.ids()) id++
+                activate(id,loaded)
+                message("Copia editable creada")
+            } else if(vm.project!=entry.id) work { openProject(entry.id) }
         },
-        confirmButton = { TextButton(onClick = {
-            library = false
-            vm.project = System.currentTimeMillis()
-            vm.history.clear(); vm.redo.clear()
+        archive={store.archive(requireNotNull(vm.album),requireNotNull(vm.draft),false)},
+        backup={library=false;backup.launch("CHROMA-${vm.project}.zip")},
+        restore={library=false;restore.launch(arrayOf("application/zip","application/x-zip-compressed"))},
+        duplicate={
+            library=false
+            vm.project=System.currentTimeMillis()
+            vm.history.clear();vm.redo.clear()
             message("Copia creada")
-        }) { Text("Duplicar actual") } },
-        dismissButton = { TextButton(onClick = { library = false }) { Text("Cerrar") } })
+        })
     var create by remember { mutableStateOf(false) }
     val draft = vm.draft
     val album = vm.album
@@ -235,9 +240,6 @@ fun Workspace(vm: Studio) {
     val cropMode by rememberUpdatedState(crop)
     var multi by remember(vm.project) { mutableStateOf(false) }
     var extras by remember(vm.project) { mutableStateOf(emptySet<Int>()) }
-    var view by remember(vm.project) { mutableStateOf(false) }
-    var magnification by remember(vm.project,vm.page) { mutableFloatStateOf(1f) }
-    var shift by remember(vm.project,vm.page) { mutableStateOf(Offset.Zero) }
     fun collection(i:Int):Set<Int> {
         val n=scene.nodes.getOrNull(i) ?: return emptySet()
         return if(n.group==0) setOf(i) else scene.nodes.indices.filter { scene.nodes[it].group==n.group }.toSet()
@@ -359,8 +361,31 @@ fun Workspace(vm: Studio) {
             dialog="photos"
         }
     }
+    var pendingTemplate by rememberSaveable { mutableStateOf<String?>(null) }
+    fun createTemplate(preset:Preset,resources:Album) {
+        val design=preset.build(resources.photos,scene.format)
+        var id=System.currentTimeMillis()
+        while(id in store.ids()) id++
+        activate(id,Triple(resources,Draft(design,0,0),0))
+        message("Nuevo proyecto · ${preset.title}")
+    }
+    val templatePhotos=rememberLauncherForActivityResult(PickMultipleVisualMedia(24)) { files ->
+        val preset=pendingTemplate?.let(Preset::valueOf)
+        pendingTemplate=null
+        if(files.isNotEmpty() && preset!=null) work {
+            val resources=withContext(Dispatchers.IO) { store.importAlbum(files.take(24)) }
+            createTemplate(preset,resources)
+        }
+    }
     fun close() { dialog="" }
     when(dialog) {
+        "templates" -> TemplatePicker(album,scene.format,::close) { preset ->
+            close()
+            if(album.images.isEmpty()) {
+                pendingTemplate=preset.name
+                templatePhotos.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
+            } else createTemplate(preset,album)
+        }
         "photos" -> ProjectPhotos(album,scene,vm.page,::close,{
             close();addPhotos.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
         },{placePhoto(it);close()}) { id ->
@@ -416,18 +441,29 @@ fun Workspace(vm: Studio) {
             dismissButton={TextButton(onClick=::close){Text("Cancelar")}})
     }
     val canGenerate=album.photos.isNotEmpty() && !fixed
-    androidx.activity.compose.BackHandler(enabled=panel!="" || node!=null || view) {
-        if(panel!="") panel="" else if(crop) cropTarget=-1 else if(view) {view=false;magnification=1f;shift=Offset.Zero} else clear()
+    androidx.activity.compose.BackHandler(enabled=panel!="" || node!=null) {
+        if(panel!="") panel="" else if(crop) cropTarget=-1 else clear()
     }
-    var mode by remember(vm.project) { mutableIntStateOf(2) }
-    val count=if(view) 1 else minOf(scene.pages,mode)
-    var windowStart by remember(vm.project,count) { mutableIntStateOf(vm.page.coerceAtMost(scene.pages-count)) }
-    val start=windowStart.coerceIn(maxOf(0,vm.page-count+1),minOf(vm.page,scene.pages-count))
-    SideEffect { windowStart=start }
-    val preview=previewImages(album,scene,start,count,index,view || crop)
+    var viewport by remember { mutableStateOf(IntSize(1,1)) }
+    val ratio=scene.format.height
+    var camera by remember(vm.project,scene.format) {
+        mutableStateOf(CarouselCamera(vm.page+.5f,ratio/2,if(scene.pages==1) 1f else .68f))
+    }
+    fun frame()=camera.frame(viewport.width.toFloat(),viewport.height.toFloat(),scene.pages,ratio)
+    val visible=frame()
+    val preview=previewImages(album,scene,visible.first,visible.last-visible.first+1,index,visible.unit>visible.w || crop)
+    fun jump(page:Int) {
+        clear()
+        vm.page=page
+        camera=CarouselCamera(page+.5f,ratio/2,maxOf(.68f,camera.scale))
+    }
+    LaunchedEffect(vm.page,scene.pages) {
+        val f=frame()
+        if(vm.page !in f.first..f.last) camera=camera.copy(x=vm.page+.5f)
+    }
     fun appendPage() {
         commit(scene.copy(free=true,pages=scene.pages+1))
-        vm.page=scene.pages
+        jump(scene.pages)
     }
     Scaffold(snackbarHost = { SnackbarHost(snackbar) },containerColor=CanvasBg) { padding ->
         Column(Modifier.padding(padding).fillMaxSize(),horizontalAlignment=Alignment.CenterHorizontally) {
@@ -466,24 +502,13 @@ fun Workspace(vm: Studio) {
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal=8.dp),
                 verticalAlignment=Alignment.CenterVertically) {
                 TextButton(onClick={dialog="photos"}) { Text("Fotos · ${album.images.size}",color=Lime) }
-                TextButton(enabled=scene.pages<12,onClick={view=false;appendPage()}) { Text("+ Página") }
-                if(scene.pages>1 && !view) {
-                    TextButton(onClick={mode=1}) { Text("Una",color=if(count==1) Lime else Color.White) }
-                    TextButton(onClick={mode=2}) { Text("Dos",color=if(count==2) Lime else Color.White) }
-                    if(scene.pages>2) TextButton(onClick={mode=12}) { Text("Todas",color=if(count==scene.pages) Lime else Color.White) }
-                }
+                TextButton(enabled=scene.pages<12,onClick={appendPage()}) { Text("+ Página") }
+                TextButton(onClick={dialog="templates"}) { Text("Plantillas") }
             }
-            if(crop && !view) Text("Encuadre · Arrastra o pellizca dentro del marco",color=Lime,fontSize=13.sp)
+            if(crop) Text("Encuadre · Arrastra o pellizca dentro del marco",color=Lime,fontSize=13.sp)
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-            Box(Modifier.fillMaxWidth().weight(1f).background(Color(0xff191a1d)).zIndex(1f).then(if(view) Modifier.clipToBounds() else Modifier)
-                .then(if(view) Modifier.pointerInput(vm.page) {
-                    detectTransformGestures { _,pan,zoom,_ ->
-                        magnification=(magnification*zoom).coerceIn(1f,5f)
-                        val limit=(magnification-1)/2
-                        shift=Offset((shift.x+pan.x).coerceIn(-size.width*limit,size.width*limit),
-                            (shift.y+pan.y).coerceIn(-size.height*limit,size.height*limit))
-                    }
-                } else Modifier).padding(16.dp),contentAlignment=Alignment.Center) {
+            Box(Modifier.fillMaxWidth().weight(1f).background(Color(0xff191a1d)).clipToBounds()
+                .padding(horizontal=10.dp,vertical=8.dp),contentAlignment=Alignment.Center) {
             var trash by remember { mutableIntStateOf(0) }
             val latestSelect by rememberUpdatedState<(Int)->Unit> { select(it) }
             val latestIds by rememberUpdatedState(ids)
@@ -498,77 +523,85 @@ fun Workspace(vm: Studio) {
                     }
                 }
             }
-            val navigate by rememberUpdatedState<(Int)->Unit> { step ->
-                vm.page=(vm.page+step).coerceIn(0,scene.pages-1)
-                clear()
-            }
-            var canvasHeight by remember { mutableIntStateOf(0) }
-            Canvas(Modifier.aspectRatio(count.toFloat()/scene.format.height).onSizeChanged { canvasHeight=it.height }.graphicsLayer {
-                scaleX=magnification;scaleY=magnification;translationX=shift.x;translationY=shift.y;clip=true
-            }
-
-                .pointerInput(start,count,album,busy,scene.format,grid,view,multi) {
-                    val unit=size.width.toFloat()/count
-                    fun hit(p:Offset) = vm.draft!!.scene.nodes.indexOfLast {
-                        it.contains(p.x/unit+start,p.y/unit)
+            val currentFrame by rememberUpdatedState<()->CarouselFrame> { frame() }
+            val key=scene.pages to scene.format
+            Canvas(Modifier.fillMaxSize().onSizeChanged { viewport=it }
+                .pointerInput(key,album,busy,grid,multi,vm.project) {
+                    if(busy) return@pointerInput
+                    fun hit(p:Offset):Int {
+                        val f=currentFrame()
+                        val x=f.worldX(p.x);val y=f.worldY(p.y)
+                        if(x !in 0f..f.pages.toFloat() || y !in 0f..f.ratio) return -1
+                        vm.page=f.page(p.x)
+                        return vm.draft!!.scene.nodes.indexOfLast { it.contains(x,y) }
                     }
-                    if (!busy && !view) detectTapGestures(
-                        onLongPress={ shortcut(hit(it),true) },
-                        onDoubleTap={ shortcut(hit(it),false) },
-                        onTap={
-                            vm.page=(start+(it.x/unit).toInt()).coerceIn(start,start+count-1)
-                            latestSelect(hit(it))
-                        })
+                    detectTapGestures(onLongPress={ shortcut(hit(it),true) },
+                        onDoubleTap={ shortcut(hit(it),false) },onTap={latestSelect(hit(it))})
                 }
-                .pointerInput(start,count,album,busy,scene.format,grid,view,multi) {
-                    if (busy || view) return@pointerInput
+                .pointerInput(key,album,busy,grid,multi,vm.project) {
+                    if(busy) return@pointerInput
                     awaitEachGesture {
-                        val unit=size.width.toFloat()/count
-                        val down = awaitFirstDown(requireUnconsumed = false)
-                        val x = down.position.x / unit + start
-                        val y = down.position.y / unit
+                        val down=awaitFirstDown(requireUnconsumed=false,pass=PointerEventPass.Initial)
+                        val f=currentFrame()
+                        val unit=f.unit
+                        val x=f.worldX(down.position.x)
+                        val y=f.worldY(down.position.y)
                         val layers = vm.draft!!.scene.nodes
                         val chosen = latestIds.singleOrNull()
                         val grip = if (!cropMode && !multi && chosen != null)
-                            layers[chosen].grip(start,unit,18.dp.toPx()) else null
+                            layers[chosen].grip(0,unit,18.dp.toPx())?.plus(Offset(f.left,f.top)) else null
                         val handle = grip != null && (grip-down.position).getDistance() <= 24.dp.toPx()
-                        val id = if (handle) chosen!! else layers.indexOfLast { it.contains(x,y) }
-                        if (id < 0) {
+                        val id = if(handle) chosen!! else if(x in 0f..f.pages.toFloat() && y in 0f..f.ratio)
+                            layers.indexOfLast { it.contains(x,y) } else -1
+                        suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.panCanvas(
+                            initial:androidx.compose.ui.input.pointer.PointerEvent?=null
+                        ) {
+                            var pending=initial
+                            var active=initial!=null
                             do {
-                                val event=awaitPointerEvent()
-                                if(event.changes.size!=1) break
-                                val finger=event.changes.first()
-                                val distance=finger.position-down.position
-                                if(abs(distance.x)>48.dp.toPx() && abs(distance.x)>abs(distance.y)*1.5f) {
-                                    finger.consume()
-                                    navigate(if(distance.x<0) 1 else -1)
-                                    break
+                                val e=pending ?: awaitPointerEvent(PointerEventPass.Initial)
+                                pending=null
+                                val fingers=e.changes.count { it.pressed }
+                                if(!active && (fingers>1 || (e.changes.first().position-down.position).getDistance()>viewConfiguration.touchSlop)) active=true
+                                if(active) {
+                                    val center=e.calculateCentroid(useCurrent=false)
+                                    if(center!=Offset.Unspecified && fingers>0) {
+                                        val pan=e.calculatePan()
+                                        camera=currentFrame().transform(center.x,center.y,pan.x,pan.y,e.calculateZoom())
+                                    }
+                                    e.changes.forEach { it.consume() }
                                 }
-                            } while(finger.pressed)
-                            return@awaitEachGesture
+                            } while(e.changes.any { it.pressed })
+                            if(active) vm.page=currentFrame().let { it.page(it.w/2) }
                         }
+                        if(id<0 || layers[id].locked) {panCanvas();return@awaitEachGesture}
                         val groupId=vm.draft!!.scene.nodes[id].group
                         val groupIds=if(id in latestIds) latestIds else if(groupId==0) setOf(id)
                             else vm.draft!!.scene.nodes.indices.filter { vm.draft!!.scene.nodes[it].group==groupId }.toSet()
-                        if(groupIds.any { vm.draft!!.scene.nodes[it].locked }) return@awaitEachGesture
+                        if(groupIds.any { vm.draft!!.scene.nodes[it].locked }) {panCanvas();return@awaitEachGesture}
                         val inside = vm.selected == id && cropMode && groupIds.size==1
                         // Keep the unsnapped position so small successive drags can escape a guide.
                         var raw = vm.draft!!.scene.nodes[id]
                         if (raw.locked || (raw.roll>0 && !inside && vm.draft!!.scene.nodes.any { it.roll==raw.roll && it.locked })) return@awaitEachGesture
                         val tolerance = 7.dp.toPx()/unit
-                        val center = Offset((raw.x-start+raw.w/2)*unit,(raw.y+raw.h/2)*unit)
+                        val center = Offset(f.left+(raw.x+raw.w/2)*unit,f.top+(raw.y+raw.h/2)*unit)
                         var canDrop = !handle && !inside && raw.roll==0 && groupIds.size==1
                         var started = false
                         try { do {
-                            val event = awaitPointerEvent()
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            if(!inside && event.changes.count { it.pressed }>1) {
+                                guide=null;trash=0
+                                panCanvas(event)
+                                break
+                            }
                             val finger = event.changes.firstOrNull { it.id==down.id } ?: break
                             if(started && !finger.pressed && !inside && !handle) {
-                                vm.page=(start+(finger.position.x/unit).toInt()).coerceIn(start,start+count-1)
+                                vm.page=f.page(finger.position.x)
                             }
                             if(event.changes.size>1) { canDrop=false; trash=0 }
                             if(started && canDrop) {
                                 val over = abs(finger.position.x-size.width/2)<62.dp.toPx() &&
-                                    finger.position.y in (size.height+4.dp.toPx())..(size.height+52.dp.toPx())
+                                    finger.position.y in (size.height-52.dp.toPx())..size.height.toFloat()
                                 trash=if(over) 2 else 1
                                 if(over && !finger.pressed && finger.previousPressed && !finger.isConsumed) {
                                     val current=vm.draft!!
@@ -632,23 +665,31 @@ fun Workspace(vm: Studio) {
                         } while (event.changes.any { it.pressed }) } finally { guide=null;trash=0 }
                     }
                 }) {
-                val unit=size.width/count
+                val f=currentFrame()
+                val unit=f.unit
+                val start=f.first
+                val count=f.last-start+1
                 val canvas=drawContext.canvas.nativeCanvas
+                canvas.save()
+                canvas.translate(f.left+start*unit,f.top)
+                val width=count*unit
+                val height=unit*f.ratio
+                canvas.clipRect(0f,0f,width,height)
                 repeat(count) { offset ->
                     canvas.save()
                     canvas.translate(offset*unit,0f)
                     renderer.draw(canvas,unit,scene,start+offset,preview)
                     canvas.restore()
                 }
-                fun vertical(x: Float,color: Color,stroke: Float) = drawLine(color,Offset(x,0f),Offset(x,size.height),stroke)
-                fun horizontal(y: Float,color: Color,stroke: Float) = drawLine(color,Offset(0f,y),Offset(size.width,y),stroke)
+                fun vertical(x: Float,color: Color,stroke: Float) = drawLine(color,Offset(x,0f),Offset(x,height),stroke)
+                fun horizontal(y: Float,color: Color,stroke: Float) = drawLine(color,Offset(0f,y),Offset(width,y),stroke)
                 for(cut in 1 until count) {
                     vertical(cut*unit,Color.Black.copy(alpha=.45f),2.dp.toPx())
                     vertical(cut*unit,Color.White.copy(alpha=.85f),1.dp.toPx())
                 }
                 for (i in 1 until grid) {
                     val x=unit*i/grid
-                    val y=size.height*i/grid
+                    val y=height*i/grid
                     repeat(count) { vertical(x+it*unit,Color.Black.copy(alpha=.28f),2.dp.toPx()) }
                     horizontal(y,Color.Black.copy(alpha=.28f),2.dp.toPx())
                     repeat(count) { vertical(x+it*unit,Color.White.copy(alpha=.8f),1.dp.toPx()) }
@@ -659,12 +700,12 @@ fun Workspace(vm: Studio) {
                 for (i in ids) scene.nodes.getOrNull(i)?.takeIf { (start until start+count).any(it::visible) }?.let { n ->
                     val c = drawContext.canvas.nativeCanvas
                     c.save()
-                    c.clipRect(0f,0f,size.width,size.height)
+                    c.clipRect(0f,0f,width,height)
                     c.rotate(n.tilt,(n.x-start+n.w/2)*unit,(n.y+n.h/2)*unit)
                     drawRect(if (n.locked) Color(0xffffb000) else Color(0xff00bfa5),Offset((n.x-start)*unit,n.y*unit),
                         Size(n.w*unit,n.h*unit),style = Stroke(2.dp.toPx()))
                     c.restore()
-                    if (ids.size==1 && !crop && !view && !multi) {
+                    if (ids.size==1 && !crop && !multi) {
                         n.grip(start,unit,18.dp.toPx())?.let { pos ->
                             drawCircle(Color(0xff191a1d),16.dp.toPx(),pos)
                             drawCircle(Color(0xffdaff68),14.dp.toPx(),pos)
@@ -677,20 +718,9 @@ fun Workspace(vm: Studio) {
                         }
                     }
                 }
+                canvas.restore()
             }
-            if(count>1 && !view && trash==0) Row(Modifier.fillMaxWidth().offset {
-                IntOffset(0,-canvasHeight/2-22.dp.roundToPx())
-            }) {
-                repeat(count) { offset ->
-                    val page=start+offset
-                    Box(Modifier.weight(1f).height(38.dp).clickable { vm.page=page;clear() },
-                        contentAlignment=Alignment.Center) {
-                        Text(if(count>5) "${page+1}" else "Página ${page+1}",fontSize=12.sp,
-                            color=if(page==vm.page) Lime else Color.LightGray)
-                    }
-                }
-            }
-            if(trash>0) Surface(modifier=Modifier.offset { androidx.compose.ui.unit.IntOffset(0,canvasHeight/2+28.dp.roundToPx()) }
+            if(trash>0) Surface(modifier=Modifier.align(Alignment.BottomCenter)
                 .size(124.dp,48.dp),shape=CircleShape,color=if(trash==2) Color(0xffbb2340) else Panel) {
                 Box(contentAlignment=Alignment.Center) { Text(if(trash==2) "Soltar para borrar" else "Eliminar",color=Color.White,fontSize=12.sp) }
             }
@@ -698,20 +728,19 @@ fun Workspace(vm: Studio) {
             Row(Modifier.fillMaxWidth().padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically) {
                 if(scene.pages==1) TextButton(enabled=!fixed,onClick={clear();panel="format"}) {Text(scene.format.label,color=Lime)}
                 if(scene.pages>1) {
-                TextButton(enabled=vm.page>0,onClick={vm.page--;clear()}) { Text("‹",fontSize=24.sp) }
+                TextButton(enabled=vm.page>0,onClick={jump(vm.page-1)}) { Text("‹",fontSize=24.sp) }
                 Text("${vm.page+1} / ${scene.pages}",fontSize=13.sp)
-                TextButton(enabled=vm.page+1<scene.pages,onClick={vm.page++;clear()}) { Text("›",fontSize=24.sp) }
+                TextButton(enabled=vm.page+1<scene.pages,onClick={jump(vm.page+1)}) { Text("›",fontSize=24.sp) }
                 }
                 Spacer(Modifier.weight(1f))
                 TextButton(onClick={grid=when(grid){0->3;3->4;else->0}}) {Text(if(grid==0) "Guías" else "${grid}×$grid")}
-                TextButton(onClick={clear();view=!view;shift=Offset.Zero;magnification=1f}){Text(if(view) "Salir" else "Vista")}
+                TextButton(onClick={camera=CarouselCamera(scene.pages/2f,ratio/2,1f/scene.pages)}){Text("Ajustar")}
                 TextButton(onClick={dialog="layers"}){Text("Capas")}
             }
-            if(scene.pages>1 && panel=="pages" && !view) CarouselStrip(scene,album,vm.page){vm.page=it;clear()}
+            if(scene.pages>1 && panel=="pages") CarouselStrip(scene,album,vm.page){jump(it)}
             Surface(color=Panel,shape=androidx.compose.foundation.shape.RoundedCornerShape(topStart=22.dp,topEnd=22.dp)) {
             Column(Modifier.fillMaxWidth().heightIn(max=210.dp).verticalScroll(rememberScrollState()).padding(vertical=6.dp)) {
-                if(view) Text("Pellizca para ampliar y arrastra para recorrer el lienzo.",Modifier.padding(12.dp))
-                else if(panel!="" && panel!="more") {
+                if(panel!="" && panel!="more") {
                     Row(Modifier.fillMaxWidth().padding(horizontal=15.dp),verticalAlignment=Alignment.CenterVertically) {
                         Text(when(panel) {
                             "format" -> "Formato"; "shape" -> "Formas"; "mask" -> "Máscaras"; "texture" -> "Texturas"

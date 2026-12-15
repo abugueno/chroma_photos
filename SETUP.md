@@ -110,3 +110,21 @@ Fotos muestra hasta 24 recursos del proyecto. Añadir fotos incorpora una selecc
 Pruebas con ChromaTest. Se arrastró una imagen de la página 1 a la 2, se quitó del álbum y se recuperó con Deshacer. Se aplicó texto en Serif. Al quitar una muestra de seis y regenerar tras desbloquear la capa restante, la composición conservó exactamente las cinco muestras esperadas. Motor probado con 8208 series y 2958 diseños editoriales. La exportación de tres páginas en Android creó 03, 02 y 01 en ese orden. MediaStore confirmó fechas descendentes de 01 a 03 con un segundo de separación. La presentación final depende del orden elegido en la galería.
 
 Instalación 0.4 a 0.5 por USB sobre el Samsung. Copia privada previa verificada y comparación idéntica de 32 archivos antes de abrir. Arranque confirmado con cuatro proyectos. Pendiente evaluar en pantalla física el detalle de las fotos y el orden visual en Galería Samsung.
+
+## 0.6 · Navegación continua y plantillas
+
+Pellizcar con dos dedos acerca y aleja el carrusel alrededor del punto de contacto. Desplazar ambos dedos recorre la composición. Un dedo en el fondo libre también desplaza la vista. Un dedo sobre una capa la mueve y su control de esquina permite escalar y girar. En Recortar, pellizcar sobre la foto seleccionada modifica el encuadre. Ajustar muestra el carrusel completo. El zoom de navegación es temporal y no afecta a los JPG.
+
+Plantillas crea un proyecto independiente con el formato y álbum actuales. Con el álbum vacío se muestran ejemplos y se solicita seleccionar fotos al elegir el diseño. Se repiten imágenes si hay menos que espacios. Las restantes se mantienen en Fotos. Las capas y textos se pueden editar. Las seis plantillas originales son Costa norte, Última sesión, Estudio 01, Postales, Ventanas y Edición doble.
+
+Texto permite previsualizar doce estilos del sistema con el contenido escrito, cambiar el tamaño y confirmar con Aplicar. Las fuentes disponibles pueden variar entre dispositivos. Los cuatro estilos anteriores mantienen sus identificadores. Las versiones anteriores de CHROMA pueden rechazar respaldos que utilicen los nuevos estilos.
+
+Ejecutar bash tests/check.sh para las comprobaciones del motor, incluidas las coordenadas del zoom en 1 a 12 páginas y 108 combinaciones de plantillas, álbumes y formatos. En ChromaTest se verificaron los gestos mediante eventos de dos punteros, la vista de plantillas, la creación de Costa norte y la aplicación del estilo Manuscrita. Pendiente probar la ergonomía en un dispositivo físico.
+
+## Galería de proyectos de la versión 0.6
+
+Proyectos → Borradores muestra las portadas de los trabajos locales, incluidos los de versiones anteriores. Proyectos → Mis posts conserva una instantánea editable después de cada exportación exitosa desde esta versión. Guardar versión actual permite archivar sin generar JPG. Deslizar en un post permite recorrer sus páginas. Editar copia crea un borrador nuevo. No se publica nada en redes ni se reconstruyen exportaciones antiguas a partir de JPG.
+
+Las instantáneas locales comparten los originales privados del proyecto. No sustituyen a una copia externa. Para respaldar un post concreto usar Editar copia y, en Borradores, Respaldar actual. El ZIP corresponde a ese proyecto y no incluye toda la galería.
+
+Prueba en ChromaTest con nueve proyectos previos. Se exportó un carrusel, se archivó manualmente otra versión, se navegó a la página 2 y se creó una copia editable. Se verificaron los doce registros y la igualdad de los nueve anteriores. Al reabrir el diseño con la fuente Manuscrita se exportaron tres JPG. Los gestos de zoom y desplazamiento no cambiaron los datos de las capas.

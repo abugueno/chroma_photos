@@ -7,6 +7,27 @@ fun main() {
     check(direct(neutral.map { it.copy(saturation=.8) }).style == Editorial.COLOR)
     check(direct(neutral.map { it.copy(contrast=.4) }).style == Editorial.ARCHIVE)
     check(direct(neutral.drop(1)+neutral.first().copy(aspect=2f)).style == Editorial.JOURNAL)
+    for (format in Format.entries) {
+        for (preset in Preset.entries) for (n in listOf(1,5,24)) {
+            val resources=List(n) { Photo(it,1f,0) }
+            val design=preset.build(resources,format)
+            check(design.free && design.pages==preset.pages)
+            val pictures=design.nodes.filter { it.kind==Kind.PHOTO }
+            check(pictures.size==preset.slots && pictures.all { it.photo.id in resources.indices })
+            check((0 until design.pages).all { p -> pictures.any { it.visible(p) } })
+        }
+        for (pages in 1..12) {
+            fun CarouselCamera.view()=frame(1000f,1500f,pages,format.height)
+            val f=CarouselCamera(pages/2f,format.height/2,1.5f).view()
+            val zoom=f.transform(410f,730f,20f,10f,2f).view()
+            check(kotlin.math.abs(f.worldX(410f)-zoom.worldX(430f))<.001f)
+            check(kotlin.math.abs(f.worldY(730f)-zoom.worldY(740f))<.001f)
+            val fit=zoom.transform(500f,750f,0f,0f,.001f).view()
+            check(fit.first==0 && fit.last==pages-1)
+            check(f.transform(500f,750f,1e6f,0f,1f).view().first==0)
+            check(f.transform(500f,750f,-1e6f,0f,1f).view().last==pages-1)
+        }
+    }
     var editorialCount = 0
     val face = Photo(0,2f,0,foci=listOf(Focus(.86f,.5f,.05f,.12f,true)))
     val hero = Node(face,0f,0f,1f,1f)

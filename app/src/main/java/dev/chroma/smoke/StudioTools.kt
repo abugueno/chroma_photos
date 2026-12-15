@@ -12,8 +12,8 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.focus.*
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.foundation.lazy.grid.*
+import androidx.compose.ui.text.style.TextOverflow
 
 val Lime=Color(0xffd5fa74)
 val Panel=Color(0xff202123)
@@ -75,25 +75,41 @@ fun TextInput(initial:Node?,close:()->Unit,accept:(String,Int,Float)->Unit) {
     var font by remember { mutableIntStateOf(initial?.font ?: 0) }
     var scale by remember { mutableFloatStateOf(1f) }
     val focus=remember { FocusRequester() }
-    AlertDialog(onDismissRequest=close,title={Text(if(initial==null) "Añadir texto" else "Editar texto")},text={
-        Column(Modifier.verticalScroll(rememberScrollState())) {
-            OutlinedTextField(text,{text=it.take(500)},Modifier.fillMaxWidth().focusRequester(focus),
-                textStyle=MaterialTheme.typography.bodyLarge.copy(fontSize=(20*scale).sp,lineHeight=(24*scale).sp,
-                    fontWeight=if(font==0) FontWeight.Bold else FontWeight.Normal,
-                    fontStyle=if(font==3) FontStyle.Italic else FontStyle.Normal,
-                    fontFamily=when(font){1,3->FontFamily.Serif;2->FontFamily.Monospace;else->FontFamily.SansSerif}),
-                minLines=2,maxLines=4,placeholder={Text("Escribe tu título")})
-            LaunchedEffect(Unit) { focus.requestFocus() }
-            listOf("Negrita","Serif","Mono","Cursiva").chunked(2).forEachIndexed { row,names ->
-                Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                    names.forEachIndexed { i,name -> Tool(name,font==row*2+i){font=row*2+i} }
+    androidx.compose.ui.window.Dialog(close,androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth=false)) {
+        Surface(Modifier.fillMaxSize(),color=CanvasBg) {
+            Column(Modifier.safeDrawingPadding().imePadding().padding(horizontal=16.dp)) {
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                    TextButton(onClick=close){Text("Cancelar")}
+                    Spacer(Modifier.weight(1f))
+                    Button(enabled=text.isNotBlank(),onClick={accept(text,font,scale)}){Text("Aplicar")}
+                }
+                OutlinedTextField(text,{text=it.take(500)},Modifier.fillMaxWidth().focusRequester(focus),
+                    textStyle=MaterialTheme.typography.bodyLarge.copy(fontSize=(23*scale).sp,lineHeight=(28*scale).sp,
+                        fontFamily=Lettering.entries[font].compose),maxLines=3,placeholder={Text("Escribe tu título")})
+                LaunchedEffect(Unit) { if(initial==null) focus.requestFocus() }
+                Row(verticalAlignment=Alignment.CenterVertically) {
+                    Text("Tamaño  ${(scale*100).toInt()} %",fontSize=13.sp)
+                    Slider(scale,{scale=it},Modifier.weight(1f).padding(start=12.dp),valueRange=.5f..2f)
+                }
+                Text("Fuente  ·  ${Lettering.entries[font].title}",color=Lime,modifier=Modifier.padding(bottom=10.dp))
+                val manager=androidx.compose.ui.platform.LocalFocusManager.current
+                LazyVerticalGrid(GridCells.Fixed(2),Modifier.weight(1f),horizontalArrangement=Arrangement.spacedBy(8.dp),
+                    verticalArrangement=Arrangement.spacedBy(8.dp),contentPadding=PaddingValues(bottom=16.dp)) {
+                    items(Lettering.entries.size) { i ->
+                        val face=Lettering.entries[i]
+                        Surface(onClick={font=i;manager.clearFocus()},color=if(font==i) Lime else Panel,
+                            contentColor=if(font==i) Color.Black else Color.White,shape=RoundedCornerShape(14.dp)) {
+                            Column(Modifier.padding(12.dp)) {
+                                Text(text.trim().ifBlank { "Aa  Abc" },fontFamily=face.compose,fontSize=22.sp,
+                                    maxLines=1,overflow=TextOverflow.Ellipsis)
+                                Text(face.title,fontSize=12.sp)
+                            }
+                        }
+                    }
                 }
             }
-            Text("Tamaño · ${(scale*100).toInt()} %")
-            Slider(scale,{scale=it},valueRange=.5f..2f)
         }
-    },confirmButton={Button(enabled=text.isNotBlank(),onClick={accept(text,font,scale)}){Text("Aplicar")}},
-        dismissButton={TextButton(onClick=close){Text("Cancelar")}})
+    }
 }
 
 @Composable
