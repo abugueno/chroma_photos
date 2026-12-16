@@ -140,3 +140,29 @@ El cálculo de propuestas se realiza fuera del hilo de interfaz, las vistas prev
 Verificación local con bash tests/check.sh. Pasaron 8208 series y 4272 diseños editoriales, junto con pruebas de rotación, separación y las tres familias nuevas con 24 fotos en 1, 3 y 12 páginas. En ChromaTest se aplicó Fanzine, se añadió una capa desde Álbum y se intercambiaron dos fotos sin alterar las posiciones ni los tamaños. Tras interrumpirse una ejecución durante la reinstalación del auxiliar temporal, se repitió dos veces la instrumentación con el auxiliar ya instalado. Los estados de las capas coincidieron al deshacer, rehacer y navegar.
 
 Microprueba en la JVM del Mac con los siete estilos comunes a 0.6 y 0.7, seis páginas 4:5 y 24 fichas simuladas con punto focal, alternando proporciones 0,72 y 1,65. Dos ejecuciones por versión, cinco rondas de calentamiento y once medidas por ejecución. Medianas por conjunto de siete propuestas de 21,35 y 26,62 ms en 0.6 y de 11,45 y 15,04 ms en 0.7. No incluye lectura de fotos, detección facial ni renderizado. Queda medir el rendimiento, la precisión de los gestos y la vibración en el Samsung con fotos reales.
+
+## 0.8 · Referencias, plantillas y organización
+
+### Crear desde una referencia
+
+Con fotos en el álbum, tocar Referencia y elegir una captura. Recortar permite arrastrar de una esquina a la opuesta para excluir menús. El análisis local muestrea colores y busca bordes sostenidos, divisiones y un posible marco rectangular sobre el fondo. Reorganiza zonas demasiado estrechas según su área y orden de lectura, asigna fotos por proporción y aplica la protección de puntos focales. Elegir páginas y tocar Distribución, Galería invertida o Copias en papel. Se crea otro proyecto, sin añadir la captura al álbum.
+
+Es una aproximación geométrica. No reconoce texto, perspectiva, todas las superposiciones ni límites de página de forma fiable. Las capturas con interfaz, marcos inclinados, degradados y fotos sin separadores pueden dar resultados distintos al original. Se repiten fotos cuando hay más espacios que imágenes.
+
+### Plantillas y proyectos
+
+Atlas de viaje, Nocturno, Herbario y Marea llevan la colección a diez plantillas. La estrella de la tarjeta guarda una favorita. Plantillas → Mías → Guardar diseño actual conserva la distribución y los textos para aplicar a otro álbum. En Proyectos, usar ••• para nombrar, marcar como favorito o eliminar con confirmación. El filtro ★ muestra los favoritos de la pestaña activa. La eliminación quita el registro local y conserva los archivos de imagen privados, que pueden ser compartidos. No elimina los JPG de la galería.
+
+Páginas permite duplicar hasta un máximo de doce o mantener pulsada y arrastrar la miniatura. Los tramos consecutivos se mantienen unidos. Cuando se rompe la continuidad, una foto compartida puede convertirse en fragmentos editables con recortes independientes. Deshacer revierte la operación. Se requiere desbloquear las capas para reordenar.
+
+### Acabado y tipografía
+
+Efectos → Ajustes incluye exposición, contraste y calidez. Bordes controla sombra, grosor, esquinas y color. Deslizar las pestañas de Efectos hasta Mis estilos para guardar o aplicar un acabado. El botón Stickers añade capas de papel rasgado, cinta, sellos, corazones, destellos o estrellas. Texto → + TTF / OTF importa fuentes locales hasta 8 MB cada una. Los archivos usados se guardan por huella SHA-256 y viajan en el respaldo ZIP del proyecto. Usar fuentes con permiso para compartir si el ZIP se entrega a otra persona.
+
+Los nuevos campos de capa son opcionales para leer proyectos previos. Los ZIP con fuentes o recortes nuevos requieren 0.8 o posterior. Los favoritos, nombres, estilos y colección personal se guardan en la biblioteca local, aparte del ZIP de cada proyecto. Para copias técnicas con ADB incluir shared_prefs/projects-v1.xml, shared_prefs/library-v1.xml, files/photos y files/fonts cuando existan.
+
+### Pruebas
+
+La compilación inicial se corrigió indicando el formato de dos escenas nuevas. Las pruebas detectaron un error de precisión en la selección de capas sobre un borde después de mover páginas. Se añadió una tolerancia de una millonésima del ancho de página. Se comprobaron los límites con secuencias de duplicación, movimiento y eliminación, tres áreas de color y un marco superpuesto sintéticos, seis formatos y diez plantillas. Pasaron 8208 series y 4272 diseños editoriales.
+
+En ChromaTest se usaron cinco paisajes públicos de Unsplash solo como datos de prueba externos al repositorio. Se probaron la creación desde captura, el recorte, la duplicación y el arrastre de página, el guardado y la reutilización de una plantilla, la importación de Noto Serif TTF, el respaldo y la restauración en el mismo emulador con archivos de fotos independientes y datos de capas iguales. Se guardó el estilo Lino y se revisó la primera de cuatro páginas JPG exportadas con sombra, borde y esquinas. Queda probar una fuente OTF y el uso en el Samsung.

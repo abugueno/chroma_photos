@@ -14,6 +14,10 @@ import kotlin.math.roundToInt
 
 @Composable
 fun EffectEditor(scene: Scene, index: Int, page: Int, album: Album, close: () -> Unit, apply: (Node) -> Unit) {
+    val context=androidx.compose.ui.platform.LocalContext.current
+    val store=remember { Projects(context.applicationContext) }
+    var names by remember { mutableStateOf(store.savedNames("style")) }
+    var save by remember { mutableStateOf(false) }
     val original = scene.nodes[index]
     var edit by remember(original) { mutableStateOf(original) }
     var tab by remember { mutableIntStateOf(0) }
@@ -33,8 +37,8 @@ fun EffectEditor(scene: Scene, index: Int, page: Int, album: Album, close: () ->
                         renderer.draw(drawContext.canvas.nativeCanvas,size.width,preview,page,album.images::get)
                     }
                 }
-                Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.SpaceEvenly) {
-                    listOf("Filtros","Texturas","Marcos").forEachIndexed { i,name ->
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("Filtros","Ajustes","Bordes","Texturas","Marcos","Mis estilos").forEachIndexed { i,name ->
                         FilterChip(selected = tab == i,onClick = { tab = i },label = { Text(name) })
                     }
                 }
@@ -47,9 +51,32 @@ fun EffectEditor(scene: Scene, index: Int, page: Int, album: Album, close: () ->
                             if (edit.look != Look.ORIGINAL) Amount("Intensidad",edit.strength) { edit = edit.copy(strength = it) }
                         }
                         1 -> {
+                            Amount("Exposición",edit.finish.exposure,true){edit=edit.copy(finish=edit.finish.copy(exposure=it))}
+                            Amount("Contraste",edit.finish.contrast,true){edit=edit.copy(finish=edit.finish.copy(contrast=it))}
+                            Amount("Calidez",edit.finish.warmth,true){edit=edit.copy(finish=edit.finish.copy(warmth=it))}
+                        }
+                        2 -> {
+                            Amount("Sombra",edit.finish.shadow){edit=edit.copy(finish=edit.finish.copy(shadow=it))}
+                            Amount("Borde",edit.finish.border){edit=edit.copy(finish=edit.finish.copy(border=it))}
+                            Amount("Esquinas",edit.finish.radius){edit=edit.copy(finish=edit.finish.copy(radius=it))}
+                            val colors=listOf(-1,0xff111111.toInt(),0xfff1e4ce.toInt(),0xff9f3c28.toInt(),0xff324637.toInt(),0xff445579.toInt())
+                            Choices(listOf("Blanco","Negro","Crema","Teja","Oliva","Azul"),colors.indexOf(edit.finish.borderColor)) {
+                                edit=edit.copy(finish=edit.finish.copy(borderColor=colors[it]))
+                            }
+                        }
+                        3 -> {
                             Amount("Grano",edit.grain) { edit = edit.copy(grain = it) }
                             Amount("Viñeta",edit.vignette) { edit = edit.copy(vignette = it) }
                             Amount("Fuga de luz",edit.leak) { edit = edit.copy(leak = it) }
+                        }
+                        5 -> {
+                            Button(onClick={save=true}){Text("Guardar estilo actual")}
+                            names.forEach { name ->
+                                Row(verticalAlignment=Alignment.CenterVertically) {
+                                    TextButton(modifier=Modifier.weight(1f),onClick={edit=store.applyStyle(name,edit)}){Text(name)}
+                                    TextButton(onClick={store.removeSaved("style",name);names=store.savedNames("style")}){Text("Quitar")}
+                                }
+                            }
                         }
                         else -> if (edit.roll != 0) Text("Este fotograma forma parte de una tira. Usa Collage para elegir marcos individuales.")
                         else Choices(listOf("Sin marco","Instantánea","Negativo","TV CRT","VHS"),edit.frame.ordinal) {
@@ -57,8 +84,11 @@ fun EffectEditor(scene: Scene, index: Int, page: Int, album: Album, close: () ->
                         }
                     }
                 }
+                if(save) NameDialog("Guardar estilo",names,{save=false}) { name ->
+                    store.saveStyle(name,edit);names=store.savedNames("style")
+                }
                 TextButton(onClick = {
-                    edit = original.copy(look = Look.ORIGINAL,strength = 1f,grain = 0f,vignette = 0f,leak = 0f,
+                    edit = original.copy(finish=Finish(),look = Look.ORIGINAL,strength = 1f,grain = 0f,vignette = 0f,leak = 0f,
                         frame = if (original.roll == 0) Frame.NONE else original.frame)
                 }) { Text("Quitar efectos y marco") }
             }
@@ -79,10 +109,10 @@ private fun Choices(labels: List<String>, current: Int, select: (Int) -> Unit) {
 }
 
 @Composable
-private fun Amount(name: String, value: Float, change: (Float) -> Unit) {
+private fun Amount(name: String, value: Float, signed:Boolean=false, change: (Float) -> Unit) {
     Row(Modifier.fillMaxWidth(),verticalAlignment = Alignment.CenterVertically) {
         Text(name,Modifier.width(100.dp))
-        Slider(value = value,onValueChange = change,modifier = Modifier.weight(1f))
+        Slider(value = value,valueRange=if(signed) -1f..1f else 0f..1f,onValueChange = change,modifier = Modifier.weight(1f))
         Text("${(100*value).roundToInt()} %",Modifier.width(55.dp))
     }
 }

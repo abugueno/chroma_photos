@@ -91,6 +91,7 @@ class MainActivity : ComponentActivity() {
     private val studio by viewModels<Studio>()
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        ImportedFonts.init(applicationContext)
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(primary=Lime,onPrimary=Color.Black,background=CanvasBg,surface=Panel,secondaryContainer=Color(0xff41492f),onSecondaryContainer=Lime)) {
                 Surface(Modifier.fillMaxSize()) { Workspace(studio) }
@@ -222,6 +223,11 @@ fun Workspace(vm: Studio) {
                 activate(id,loaded)
                 message("Copia editable creada")
             } else if(vm.project!=entry.id) work { openProject(entry.id) }
+        },
+        deletedCurrent={
+            library=false
+            activate(System.currentTimeMillis(),Triple(Album(emptyList(),emptyList(),emptyList()),
+                Draft(Scene(1,0xfffffcf4.toInt(),emptyList(),0,Format.PORTRAIT,free=true),0,0),0))
         },
         archive={store.archive(requireNotNull(vm.album),requireNotNull(vm.draft),false)},
         backup={library=false;backup.launch("CHROMA-${vm.project}.zip")},
@@ -392,11 +398,34 @@ fun Workspace(vm: Studio) {
         message("Nuevo proyecto · ${preset.title}")
     }
     val templatePhotos=rememberLauncherForActivityResult(PickMultipleVisualMedia(24)) { files ->
-        val preset=pendingTemplate?.let(Preset::valueOf)
+        val preset=pendingTemplate
         pendingTemplate=null
         if(files.isNotEmpty() && preset!=null) work {
             val resources=withContext(Dispatchers.IO) { store.importAlbum(files.take(24)) }
-            createTemplate(preset,resources)
+            if(preset.startsWith("custom:")) {
+                val design=store.layout(preset.removePrefix("custom:"),resources.photos)
+                activate(System.currentTimeMillis(),Triple(resources,Draft(design,0,0),0))
+            } else createTemplate(Preset.valueOf(preset),resources)
+        }
+    }
+    var reference by remember(vm.project) { mutableStateOf<Pair<Bitmap,Reference>?>(null) }
+    val referencePicker=rememberLauncherForActivityResult(PickVisualMedia()) { uri ->
+        if(uri!=null) work {
+            reference=withContext(Dispatchers.IO) {
+                val bitmap=context.decode(uri,1200)
+                bitmap to bitmap.reference()
+            }
+        }
+    }
+    fun chooseReference() {
+        if(album.images.isEmpty()) { message("Añade primero tus fotos al proyecto.");dialog="photos" }
+        else referencePicker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
+    }
+    reference?.let { (bitmap,analysis) ->
+        ReferencePicker(bitmap,analysis,album,scene.format,scene.pages,{reference=null}) { design ->
+            reference=null
+            activate(System.currentTimeMillis(),Triple(album,Draft(design,0,0),0))
+            message("Nuevo proyecto inspirado en la referencia")
         }
     }
     fun close() { dialog="" }
@@ -404,12 +433,15 @@ fun Workspace(vm: Studio) {
         "gestures" -> AlertDialog(onDismissRequest=::close,title={Text("Gestos del editor")},
             text={Text("Un dedo mueve la capa. Arrastra la esquina para girar y escalar.\n\nDos dedos recorren o amplían el lienzo. En Recortar ajustan la foto.\n\nToque breve con dos dedos para deshacer y con tres para rehacer.\n\nElige Cambiar y arrastra hasta otra foto para intercambiarlas.")},
             confirmButton={TextButton(onClick=::close){Text("Listo")}})
-        "templates" -> TemplatePicker(album,scene.format,::close) { preset ->
+        "templates" -> TemplatePicker(album,draft,store,::close) { preset ->
             close()
             if(album.images.isEmpty()) {
-                pendingTemplate=preset.name
+                pendingTemplate=preset
                 templatePhotos.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
-            } else createTemplate(preset,album)
+            } else if(preset.startsWith("custom:")) {
+                val design=store.layout(preset.removePrefix("custom:"),album.photos)
+                activate(System.currentTimeMillis(),Triple(album,Draft(design,0,0),0))
+            } else createTemplate(Preset.valueOf(preset),album)
         }
         "photos" -> ProjectPhotos(album,scene,vm.page,::close,{
             close();addPhotos.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
@@ -437,9 +469,9 @@ fun Workspace(vm: Studio) {
             change(if(value.manual!=null) value else node.photo.foci.firstOrNull()?.let { value.focusAt(it).copy(manual=null) } ?: value)
             close()
         }
-        "text","edit" -> TextInput(if(dialog=="edit") node else null,::close) { text,font,scale ->
+        "text","edit" -> TextInput(if(dialog=="edit") node else null,::close) { text,font,scale,typeKey ->
             val base=if(dialog=="edit" && node!=null) node else graphicNode(Kind.TEXT,text=text)
-            val updated=base.copy(text=text,font=font,w=base.w*scale,h=base.h*scale,
+            val updated=base.copy(text=text,font=font,typeKey=typeKey,w=base.w*scale,h=base.h*scale,
                 x=base.x+base.w*(1-scale)/2,y=base.y+base.h*(1-scale)/2).move(0f,0f,scene.pages,scene.format)
             if(dialog=="edit") change(updated) else add(updated)
             close()
@@ -462,7 +494,7 @@ fun Workspace(vm: Studio) {
         }
         "remove" -> AlertDialog(onDismissRequest=::close,title={Text("¿Eliminar página ${vm.page+1}?")},
             text={Text("Se quitarán los elementos exclusivos de esta página. Puedes deshacerlo.")},
-            confirmButton={TextButton(onClick={commit(scene.removePage(vm.page));close()}){Text("Eliminar")}},
+            confirmButton={TextButton(onClick={commit(scene.sequence((0 until scene.pages).filterNot { it==vm.page }));close()}){Text("Eliminar")}},
             dismissButton={TextButton(onClick=::close){Text("Cancelar")}})
     }
     val canGenerate=album.photos.isNotEmpty() && !fixed
@@ -526,6 +558,7 @@ fun Workspace(vm: Studio) {
                 TextButton(onClick={dialog="photos"}) { Text("Fotos · ${album.images.size}",color=Lime) }
                 TextButton(enabled=scene.pages<12,onClick={appendPage()}) { Text("+ Página") }
                 TextButton(onClick={dialog="templates"}) { Text("Plantillas") }
+                TextButton(onClick={chooseReference()}) { Text("Referencia") }
             }
             if(crop) Text("Encuadre · Arrastra o pellizca dentro del marco",color=Lime,fontSize=13.sp)
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -834,13 +867,17 @@ fun Workspace(vm: Studio) {
                 TextButton(onClick={camera=CarouselCamera(scene.pages/2f,ratio/2,1f/scene.pages)}){Text("Ajustar")}
                 TextButton(onClick={dialog="layers"}){Text("Capas")}
             }
-            if(scene.pages>1 && panel=="pages") CarouselStrip(scene,album,vm.page){jump(it)}
+            if(panel=="pages") CarouselStrip(scene,album,vm.page,!fixed,{vm.page=it;camera=camera.copy(x=it+.5f)}) { from,to ->
+                val order=(0 until scene.pages).toMutableList()
+                order.add(to,order.removeAt(from))
+                commit(scene.sequence(order));jump(to);panel="pages"
+            }
             Surface(color=Panel,shape=androidx.compose.foundation.shape.RoundedCornerShape(topStart=22.dp,topEnd=22.dp)) {
             Column(Modifier.fillMaxWidth().heightIn(max=210.dp).verticalScroll(rememberScrollState()).padding(vertical=6.dp)) {
                 if(panel!="" && panel!="more") {
                     Row(Modifier.fillMaxWidth().padding(horizontal=15.dp),verticalAlignment=Alignment.CenterVertically) {
                         Text(when(panel) {
-                            "format" -> "Formato"; "shape" -> "Formas"; "mask" -> "Máscaras"; "texture" -> "Texturas"
+                            "decor" -> "Recortes y stickers"; "format" -> "Formato"; "shape" -> "Formas"; "mask" -> "Máscaras"; "texture" -> "Texturas"
                             "strip" -> "Álbum"; "exchange" -> "Intercambiar"; "pages" -> "Páginas"; "align" -> "Alinear y distribuir"; "size" -> "Transformar"
                             "bg" -> "Fondo"; "auto" -> "Diseño automático"; "add" -> "Añadir"; else -> "Estudio"
                         },fontWeight=FontWeight.Bold)
@@ -848,6 +885,18 @@ fun Workspace(vm: Studio) {
                         TextButton(onClick={panel=""}){Text("Listo")}
                     }
                     when(panel) {
+                        "decor" -> Tools {
+                            listOf(Cut.TORN,Cut.TAPE,Cut.BURST,Cut.HEART,Cut.SPARK,Cut.STAR).forEach { shape ->
+                                Tool(shape.title) {
+                                    val base=graphicNode(Kind.SHAPE,shape)
+                                    val paper=shape==Cut.TORN || shape==Cut.TAPE
+                                    val w=if(paper) .6f else .26f
+                                    val h=when(shape){Cut.TAPE->.13f;Cut.TORN->.27f;else->w}
+                                    add(base.copy(x=vm.page+.5f-w/2,y=(scene.format.height-h)/2,w=w,h=h,
+                                        ink=if(paper) 0xfff4e3bf.toInt() else base.ink,opacity=if(shape==Cut.TAPE) .72f else 1f,tilt=if(paper) -7f else 0f))
+                                }
+                            }
+                        }
                         "bg" -> Tools {
                             Tool("Esta página",true){dialog="pageColor"}
                             Tool("Todo el carrusel"){dialog="bg"}
@@ -887,6 +936,12 @@ fun Workspace(vm: Studio) {
                         "exchange" -> Text("Arrastra sobre otra foto o tócala para intercambiar. Se conservan los marcos.",
                             Modifier.padding(horizontal=16.dp),fontSize=13.sp,lineHeight=17.sp)
                         "pages" -> Tools {
+                            Tool("Duplicar",enabled=scene.pages<12 && !fixed) {
+                                val order=(0 until scene.pages).toMutableList()
+                                val dest=vm.page+1
+                                order.add(dest,vm.page)
+                                commit(scene.sequence(order));jump(dest);panel="pages"
+                            }
                             Tool("Añadir al final",enabled=scene.pages<12) {
                                 appendPage()
                             }
@@ -1017,6 +1072,7 @@ fun Workspace(vm: Studio) {
                             else vectorPicker.launch(arrayOf("image/svg+xml","application/xml","text/xml"))
                         }
                         DockItem("Tt","Texto"){dialog="text"}
+                        DockItem("✦","Stickers"){panel="decor"}
                         DockItem("◯","Forma"){panel="shape"}
                         DockItem("◩","Fondo"){panel="bg"}
                         DockItem("░","Textura"){panel="texture"}
@@ -1033,19 +1089,27 @@ fun Workspace(vm: Studio) {
 }
 
 @Composable
-private fun CarouselStrip(scene: Scene, album: Album, current: Int, select: (Int) -> Unit) {
-    Row(Modifier.padding(top = 6.dp, bottom = 10.dp).widthIn(max = (scene.pages * (56f / scene.format.height).coerceAtMost(135f)).dp)
-        .fillMaxWidth()) {
-        repeat(scene.pages) { index ->
-            Column(Modifier.weight(1f).semantics {
-                contentDescription = "Ir a página ${index + 1}"
-            }.clickable { select(index) }) {
-                Canvas(Modifier.fillMaxWidth().aspectRatio(1f / scene.format.height)) {
-                    renderer.draw(drawContext.canvas.nativeCanvas, size.width, scene, index, album.images::get)
+private fun CarouselStrip(scene:Scene,album:Album,current:Int,enabled:Boolean,select:(Int)->Unit,move:(Int,Int)->Unit) {
+    var target by remember(scene) { mutableIntStateOf(-1) }
+    Column(horizontalAlignment=Alignment.CenterHorizontally) {
+        Text(if(enabled) "Mantén pulsada una página y arrástrala" else "Desbloquea las capas para reordenar",fontSize=12.sp)
+        Row(Modifier.padding(8.dp).fillMaxWidth().pointerInput(scene,enabled) {
+            if(!enabled) return@pointerInput
+            var from=-1
+            fun page(x:Float)=(x*scene.pages/size.width).toInt().coerceIn(0,scene.pages-1)
+            detectDragGesturesAfterLongPress(onDragStart={from=page(it.x);target=from},
+                onDragCancel={target=-1},onDragEnd={
+                    if(from>=0 && target>=0 && from!=target) move(from,target)
+                    target=-1
+                }) { change,_ -> change.consume();target=page(change.position.x) }
+        }) {
+            repeat(scene.pages) { index ->
+                Column(Modifier.weight(1f).clickable { select(index) },horizontalAlignment=Alignment.CenterHorizontally) {
+                    Canvas(Modifier.heightIn(max=76.dp).aspectRatio(1f/scene.format.height)) {
+                        renderer.draw(drawContext.canvas.nativeCanvas,size.width,scene,index,album.images::get)
+                    }
+                    Text("${index+1}",color=if(target==index) Color.Magenta else if(current==index) Lime else Color.White,fontSize=12.sp)
                 }
-                Box(Modifier.padding(top = 3.dp).fillMaxWidth().height(3.dp).background(
-                    if (current == index) MaterialTheme.colorScheme.primary else Color.DarkGray
-                ))
             }
         }
     }

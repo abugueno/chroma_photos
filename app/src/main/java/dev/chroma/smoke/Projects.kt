@@ -64,7 +64,9 @@ class Projects(private val context: Context) {
             put("layers",JSONArray(s.nodes.map {
                 JSONArray(listOf(it.photo.id,it.x,it.y,it.w,it.h,it.zoom,it.turns,it.frame.name,it.panX,it.panY,it.tilt,it.roll,it.number,
                     it.look.name,it.strength,it.grain,it.vignette,it.leak,it.locked,it.manual?.x ?: -1f,it.manual?.y ?: -1f,
-                    it.kind.name,it.text,it.ink,it.cut.name,it.opacity,it.hidden,it.group,it.font,JSONArray(it.contour.map { pt -> JSONArray(listOf(pt.x,pt.y)) })))
+                    it.kind.name,it.text,it.ink,it.cut.name,it.opacity,it.hidden,it.group,it.font,JSONArray(it.contour.map { pt -> JSONArray(listOf(pt.x,pt.y)) }),
+                    JSONArray(listOf(it.finish.exposure,it.finish.contrast,it.finish.warmth,it.finish.shadow,it.finish.border,
+                        it.finish.radius,it.finish.borderColor)),it.typeKey,it.clipMin,it.clipMax))
             }))
         }
         return data.toString()
@@ -83,11 +85,47 @@ class Projects(private val context: Context) {
         return id
     }
 
+    private val library=context.getSharedPreferences("library-v1",Context.MODE_PRIVATE)
+    fun describe(entry:ProjectEntry,title:String,favorite:Boolean) {
+        library.edit().putString("name:${entry.key}",title.trim()).putBoolean("star:${entry.key}",favorite).apply()
+    }
+    fun delete(entry:ProjectEntry) {
+        val edit=prefs.edit().remove(entry.key)
+        if(!entry.post && entry.id==last) edit.remove("last")
+        edit.apply()
+        library.edit().remove("name:${entry.key}").remove("star:${entry.key}").apply()
+    }
+    fun savedNames(kind:String)=library.all.keys.filter { it.startsWith("$kind/") }.map { it.substringAfter('/') }.sorted()
+    fun removeSaved(kind:String,name:String) { library.edit().remove("$kind/$name").apply() }
+    fun favorite(name:String)=library.getBoolean("preset:$name",false)
+    fun favorite(name:String,value:Boolean) { library.edit().putBoolean("preset:$name",value).apply() }
+    fun saveLayout(name:String,album:Album,draft:Draft) {
+        library.edit().putString("layout/$name",encode(album,draft,0)).apply()
+    }
+    fun layout(name:String,photos:List<Photo>):Scene {
+        val scene=parse(JSONObject(requireNotNull(library.getString("layout/$name",null))),true).second.scene
+        val mapping=mutableMapOf<Int,Photo>()
+        return scene.copy(free=true,nodes=scene.nodes.map { n ->
+            if(n.kind!=Kind.PHOTO) n else n.copy(photo=mapping.getOrPut(n.photo.id) { photos[mapping.size%photos.size] },
+                manual=null,panX=0f,panY=0f)
+        }).protectSubjects().first
+    }
+    fun saveStyle(name:String,node:Node) {
+        val n=node.copy(photo=graphic,kind=Kind.SHAPE,contour=emptyList(),roll=0)
+        library.edit().putString("style/$name",encode(Album(emptyList(),emptyList(),emptyList()),Draft(Scene(1,0,listOf(n),0,Format.PORTRAIT),0,0),0)).apply()
+    }
+    fun applyStyle(name:String,node:Node):Node {
+        val n=parse(JSONObject(requireNotNull(library.getString("style/$name",null))),true).second.scene.nodes.first()
+        return node.copy(finish=n.finish,look=n.look,strength=n.strength,grain=n.grain,vignette=n.vignette,leak=n.leak,
+            frame=if(node.roll==0) n.frame else node.frame)
+    }
+
     fun entries(posts:Boolean):List<ProjectEntry> = prefs.all.mapNotNull { (key,value) ->
         if(key.startsWith("post:")!=posts) return@mapNotNull null
         val id=key.removePrefix("post:").toLongOrNull() ?: return@mapNotNull null
         val data=runCatching { JSONObject(value as String) }.getOrNull() ?: return@mapNotNull null
-        ProjectEntry(id,posts,data.optInt("pages",1),data.optBoolean("exported"))
+        ProjectEntry(id,posts,data.optInt("pages",1),data.optBoolean("exported"),
+            library.getString("name:$key","").orEmpty(),library.getBoolean("star:$key",false))
     }.sortedByDescending { it.id }
 
     private fun read(entry:ProjectEntry)=JSONObject(requireNotNull(prefs.getString(
@@ -112,6 +150,12 @@ class Projects(private val context: Context) {
         return output
     }
 
+    private fun fontKeys(data:JSONObject):List<String> {
+        val layers=data.getJSONArray("layers")
+        return (0 until layers.length()).map { layers.getJSONArray(it).optString(31,"") }
+            .filter { it.isNotEmpty() }.distinct().also { require(it.size<=64) }
+    }
+
     fun backup(id: Long, destination: Uri) {
         val data = JSONObject(requireNotNull(prefs.getString(id.toString(),null)))
         val files = data.getJSONArray("files")
@@ -134,6 +178,10 @@ class Projects(private val context: Context) {
                     zip.putNextEntry(ZipEntry(files.getString(i)))
                     File(uri.path!!).inputStream().use { it.copyTo(zip) }
                 }
+            }
+            fontKeys(data).forEach { key ->
+                zip.putNextEntry(ZipEntry("fonts/$key"))
+                ImportedFonts.file(key).inputStream().use { it.copyTo(zip) }
             }
             zip.putNextEntry(ZipEntry("complete"))
         }
@@ -174,6 +222,12 @@ class Projects(private val context: Context) {
                     val file=File(dir,if(svg) "$i.svg" else "$i")
                     remaining-=file.outputStream().use { extract(it,if(svg) minOf(remaining,MAX_SVG_BYTES.toLong()) else remaining) }
                     files.put(i,Uri.fromFile(file).toString())
+                }
+                fontKeys(json).forEach { key ->
+                    require(zip.nextEntry?.name=="fonts/$key")
+                    val font=File(dir,"font.tmp")
+                    remaining-=font.outputStream().use { extract(it,minOf(remaining,ImportedFonts.maxBytes.toLong())) }
+                    try { font.inputStream().use { ImportedFonts.install(it,key) } } finally { font.delete() }
                 }
                 require(zip.nextEntry?.name=="complete" && zip.read()==-1 && zip.nextEntry==null)
                 json
@@ -221,7 +275,11 @@ class Projects(private val context: Context) {
                 a.optJSONArray(29)?.let { path -> List(path.length()) { j ->
                     val pt=path.getJSONArray(j)
                     Vertex(pt.getDouble(0).toFloat(),pt.getDouble(1).toFloat())
-                }.takeIf(::validContour) }.orEmpty())
+                }.takeIf(::validContour) }.orEmpty(),
+                a.optJSONArray(30)?.let { f ->
+                    fun amount(i:Int,min:Float=0f)=f.optDouble(i,0.0).toFloat().coerceIn(min,1f)
+                    Finish(amount(0,-1f),amount(1,-1f),amount(2,-1f),amount(3),amount(4),amount(5),f.optInt(6,-1))
+                } ?: Finish(),a.optString(31,""),a.optDouble(32,-100.0).toFloat(),a.optDouble(33,100.0).toFloat())
         }
         val scene = Scene(data.getInt("pages"),data.getInt("background"),nodes,data.getInt("seed"),
             Format.valueOf(data.getString("format")),data.optBoolean("collage"),data.optBoolean("strip"),data.optBoolean("free"),

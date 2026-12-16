@@ -28,6 +28,37 @@ fun main() {
             check(f.transform(500f,750f,-1e6f,0f,1f).view().last==pages-1)
         }
     }
+    val blocks8=IntArray(120*80) { i -> when {
+        i%120<48 -> 0xff802020.toInt()
+        i/120<40 -> 0xff204080.toInt()
+        else -> 0xfffcf4dd.toInt()
+    } }
+    val inset=analyzeReference(IntArray(10000) { if(it%100 in 20..54 && it/100 in 30..74) -1 else 0xff191919.toInt() },100,100)
+    check(inset.inset!=null)
+    check(inset.compose(neutral.take(2),Format.SQUARE,1,0).nodes.last().w<.4f)
+    val ref=analyzeReference(blocks8,120,80)
+    check(ref.regions.size==3 && ref.palette.size==3)
+    check(analyzeReference(IntArray(600),20,30).regions.size==1)
+    for(n in listOf(1,3,7,24)) for(v in 0..2) {
+        val album=List(n) { Photo(it,1f,0) }
+        val design=ref.compose(album,Format.PORTRAIT,3,v)
+        check(design.nodes.map { it.photo.id }.toSet()==album.indices.toSet())
+        check(design.nodes.all { it.w>0 && it.h>0 })
+        check((0..2).all { p -> design.nodes.any { it.visible(p) } })
+    }
+    val spread8=Scene(3,0,listOf(Node(neutral[0],.5f,.1f,1.9f,.6f),Node(neutral[1],1.2f,.1f,.4f,.3f)),0,Format.PORTRAIT,backgrounds=mapOf(1 to 17))
+    for(order in listOf(listOf(1,0,2),listOf(0,1,1,2),listOf(0,2),listOf(2,1,0))) {
+        val changed=spread8.sequence(order)
+        check(changed.pages==order.size)
+        order.forEachIndexed { target,source ->
+            check(changed.backgrounds[target]==spread8.backgrounds[source])
+            for(j in 1..99) {
+                val x=j/100f
+                check(spread8.nodes.filter { it.contains(source+x,.2f) }.map { it.photo.id }==
+                    changed.nodes.filter { it.contains(target+x,.2f) }.map { it.photo.id }) { "order=$order target=$target x=$x" }
+            }
+        }
+    }
     var editorialCount = 0
     val face = Photo(0,2f,0,foci=listOf(Focus(.86f,.5f,.05f,.12f,true)))
     val hero = Node(face,0f,0f,1f,1f)

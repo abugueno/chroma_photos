@@ -6,6 +6,22 @@ import kotlin.math.*
 fun outline(cut: Cut,b: RectF) = Path().apply {
     val r=min(b.width(),b.height())*.12f
     when(cut) {
+        Cut.TORN,Cut.TAPE -> {
+            val rng=kotlin.random.Random(83)
+            val count=if(cut==Cut.TORN) 60 else 18
+            moveTo(b.left,b.top)
+            for(i in 0..count) lineTo(b.left+b.width()*i/count,b.top+if(cut==Cut.TORN) rng.nextFloat()*b.height()*.08f else 0f)
+            for(i in 0..18) lineTo(b.right-rng.nextFloat()*b.width()*.055f,b.top+b.height()*i/18)
+            for(i in count downTo 0) lineTo(b.left+b.width()*i/count,b.bottom-if(cut==Cut.TORN) rng.nextFloat()*b.height()*.09f else 0f)
+            for(i in 18 downTo 0) lineTo(b.left+rng.nextFloat()*b.width()*.05f,b.top+b.height()*i/18)
+            close()
+        }
+        Cut.HEART -> {
+            moveTo(b.centerX(),b.bottom)
+            cubicTo(b.left-b.width()*.47f,b.top+b.height()*.22f,b.left+b.width()*.18f,b.top-b.height()*.27f,b.centerX(),b.top+b.height()*.18f)
+            cubicTo(b.right-b.width()*.18f,b.top-b.height()*.27f,b.right+b.width()*.47f,b.top+b.height()*.22f,b.centerX(),b.bottom)
+            close()
+        }
         Cut.RECT -> addRect(b,Path.Direction.CW)
         Cut.ROUND -> addRoundRect(b,r,r,Path.Direction.CW)
         Cut.OVAL -> addOval(b,Path.Direction.CW)
@@ -17,10 +33,10 @@ fun outline(cut: Cut,b: RectF) = Path().apply {
             close()
         }
         else -> {
-            val count=when(cut) { Cut.HEX -> 6; Cut.TRIANGLE -> 3; Cut.STAR -> 10; else -> 4 }
+            val count=when(cut) { Cut.HEX -> 6; Cut.TRIANGLE -> 3; Cut.STAR -> 10; Cut.BURST -> 40; Cut.SPARK -> 8; else -> 4 }
             for(i in 0 until count) {
                 val a=2*PI*i/count-PI/2
-                val radius=if(cut==Cut.STAR && i%2==1) .45f else 1f
+                val radius=if(i%2==0) 1f else when(cut){Cut.STAR->.45f;Cut.BURST->.84f;Cut.SPARK->.25f;else->1f}
                 val x=b.centerX()+b.width()*.5f*radius*cos(a).toFloat()
                 val y=b.centerY()+b.height()*.5f*radius*sin(a).toFloat()
                 if(i==0) moveTo(x,y) else lineTo(x,y)
@@ -35,7 +51,7 @@ fun Canvas.graphicLayer(n:Node,b:RectF) {
     when(n.kind) {
         Kind.SHAPE -> drawPath(outline(n.cut,b),p)
         Kind.TEXT -> {
-            p.typeface=Lettering.entries.getOrNull(n.font)?.face ?: Typeface.DEFAULT_BOLD
+            p.typeface=ImportedFonts[n.typeKey] ?: Lettering.entries.getOrNull(n.font)?.face ?: Typeface.DEFAULT_BOLD
             p.textAlign=Paint.Align.CENTER
             val lines=n.text.lines()
             p.textSize=100f

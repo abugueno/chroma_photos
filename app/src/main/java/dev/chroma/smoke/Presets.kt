@@ -1,6 +1,10 @@
 package dev.chroma.smoke
 
 enum class Preset(val title:String,val pages:Int,val slots:Int,val paper:Int) {
+    ATLAS("Atlas de viaje",3,4,0xffefede4.toInt()),
+    NOIR("Nocturno",2,3,0xff171917.toInt()),
+    BLOOM("Herbario",3,5,0xffebe6d3.toInt()),
+    TIDE("Marea",4,5,0xffe6ebed.toInt()),
     COAST("Costa norte",3,5,0xfffcf4e3.toInt()),
     NIGHT("Última sesión",3,4,0xff14151b.toInt()),
     STUDIO("Estudio 01",2,3,0xffd5ec6b.toInt()),
@@ -13,14 +17,69 @@ enum class Preset(val title:String,val pages:Int,val slots:Int,val paper:Int) {
         val layers=mutableListOf<Node>()
         val r=format.height
         var next=0
+        val pool=photos.toMutableList()
         fun photo(x:Float,y:Float,w:Float,h:Float,frame:Frame=Frame.NONE,angle:Float=0f,cut:Cut=Cut.RECT) {
-            layers+=Node(photos[next++%photos.size],x,y*r,w,h*r,frame=frame,tilt=angle,cut=cut)
+            if(pool.isEmpty()) pool.addAll(photos)
+            val chosen=pool.minBy { kotlin.math.abs(kotlin.math.ln(it.aspect*h*r/w)) }
+            pool.remove(chosen)
+            next++
+            layers+=Node(chosen,x,y*r,w,h*r,frame=frame,tilt=angle,cut=cut)
         }
         fun label(text:String,x:Float,y:Float,w:Float,h:Float,font:Int,ink:Int) {
             layers+=Node(graphic,x,y*r,w,h*r,kind=Kind.TEXT,text=text,font=font,ink=ink)
         }
         val dark=0xff17191b.toInt()
+        fun rule(x:Float,y:Float,w:Float,ink:Int) {
+            layers+=Node(graphic,x,y*r,w,.002f*r,kind=Kind.SHAPE,ink=ink)
+        }
+        val red=0xffa93e25.toInt()
         when(this) {
+            ATLAS -> {
+                photo(.065f,.29f,1.58f,.635f)
+                photo(1.71f,.08f,.23f,.23f)
+                photo(1.71f,.33f,.23f,.23f)
+                photo(2f,0f,1f,1f)
+                label("Atlas",.054f,.034f,.50f,.216f,1,dark)
+                label("V O L .   0 1",.689f,.079f,.235f,.029f,2,red)
+                label("Diario de viaje",.634f,.179f,.296f,.051f,3,dark)
+                rule(.063f,.264f,.87f,dark)
+                label("01   /   03",.067f,.948f,.18f,.019f,2,dark)
+                label("Lejos",1.695f,.688f,.254f,.115f,8,red)
+                label("DE CASA",1.733f,.818f,.18f,.027f,2,dark)
+            }
+            NOIR -> {
+                photo(0f,0f,.88f,1f)
+                photo(.75f,.39f,.50f,.47f)
+                layers[layers.lastIndex]=layers.last().copy(finish=Finish(border=.25f,borderColor=0xff171917.toInt()))
+                photo(1.33f,.083f,.602f,.64f)
+                label("NOCTURNO",.951f,.083f,.31f,.059f,6,-1)
+                label("N° 07",.957f,.18f,.19f,.04f,2,0xffc7cf96.toInt())
+                label("después de la luz",1.357f,.788f,.55f,.101f,3,-1)
+                rule(1.343f,.934f,.57f,0xffc7cf96.toInt())
+            }
+            BLOOM -> {
+                val olive=0xff39452e.toInt()
+                photo(.09f,.084f,.81f,.654f,cut=Cut.ARCH)
+                photo(1f,0f,1.28f,1f)
+                photo(.821f,.53f,.41f,.39f,Frame.PRINT,6f)
+                photo(2.42f,.11f,.439f,.436f)
+                photo(2.55f,.591f,.309f,.284f)
+                label("Herbario",.085f,.765f,.674f,.136f,3,olive)
+                label("ESTUDIO   BOTÁNICO",.128f,.923f,.48f,.022f,2,olive)
+                label("II",2.32f,.657f,.18f,.121f,1,olive)
+                rule(2.421f,.917f,.435f,olive)
+            }
+            TIDE -> {
+                photo(0f,.178f,1.72f,.71f)
+                photo(1.762f,.178f,.439f,.343f)
+                photo(1.762f,.544f,.439f,.344f)
+                photo(2.245f,.178f,.696f,.71f)
+                photo(3f,0f,1f,1f)
+                label("M A R E A",.055f,.031f,.65f,.11f,4,0xff23394c.toInt())
+                label("01 — 04",.785f,.077f,.157f,.024f,2,dark)
+                label("Entre dos orillas",2.321f,.911f,.568f,.061f,3,dark)
+                rule(1.06f,.116f,1.877f,dark)
+            }
             COAST -> {
                 photo(0f,0f,1.56f,.76f)
                 photo(1.61f,.07f,.34f,.4f)

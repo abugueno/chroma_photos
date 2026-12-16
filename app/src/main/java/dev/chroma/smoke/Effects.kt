@@ -2,6 +2,7 @@ package dev.chroma.smoke
 
 import android.graphics.*
 import kotlin.math.min
+import kotlin.math.pow
 import kotlin.random.Random
 
 private val matrices = mapOf(
@@ -13,10 +14,17 @@ private val matrices = mapOf(
 )
 
 fun Node.colorTreatment(): ColorMatrixColorFilter? {
-    val target = matrices[look] ?: return null
-    if (strength == 0f) return null
-    val values = ColorMatrix().array
-    for (i in target.indices) values[i] += strength*(target[i]-values[i])
+    val target=matrices[look]
+    val adjust=finish
+    if((target==null || strength==0f) && adjust.exposure==0f && adjust.warmth==0f && adjust.contrast==0f) return null
+    val values=ColorMatrix().array
+    if(target!=null) for(i in target.indices) values[i]+=strength*(target[i]-values[i])
+    val slope=1f+adjust.contrast*.9f
+    val gain=2f.pow(adjust.exposure*1.5f)*slope
+    for(row in 0..2) {
+        for(i in 0..4) values[row*5+i]*=gain
+        values[row*5+4]+=128f*(1-slope)+(1-row)*adjust.warmth*42f
+    }
     return ColorMatrixColorFilter(values)
 }
 

@@ -19,6 +19,8 @@ enum class Frame { NONE, PRINT, FILM, CRT, VHS }
 enum class Look(val label: String) {
     ORIGINAL("Original"), WARM("Cálido"), COOL("Frío"), CINEMA("Cine"), FADED("Lavado"), MONO("B/N")
 }
+data class Finish(val exposure:Float=0f,val contrast:Float=0f,val warmth:Float=0f,
+    val shadow:Float=0f,val border:Float=0f,val radius:Float=0f,val borderColor:Int=-1)
 data class Node(val photo: Photo, val x: Float, val y: Float, val w: Float, val h: Float, val zoom: Float = 1f, val turns: Int = 0, val frame: Frame = Frame.NONE, val panX: Float = 0f, val panY: Float = 0f,
     val tilt: Float = 0f, val roll: Int = 0, val number: Int = 0,
     val look: Look = Look.ORIGINAL, val strength: Float = 1f, val grain: Float = 0f,
@@ -26,15 +28,17 @@ data class Node(val photo: Photo, val x: Float, val y: Float, val w: Float, val 
     val locked: Boolean = false, val manual: Focus? = null,
     val kind: Kind = Kind.PHOTO, val text: String = "", val ink: Int = 0xff19191b.toInt(),
     val cut: Cut = Cut.RECT, val opacity: Float = 1f, val hidden: Boolean = false,
-    val group: Int = 0, val font: Int = 0, val contour: List<Vertex> = emptyList()) {
+    val group: Int = 0, val font: Int = 0, val contour: List<Vertex> = emptyList(),
+    val finish:Finish=Finish(),val typeKey:String="",val clipMin:Float=-100f,val clipMax:Float=100f) {
     fun contains(px: Float, py: Float): Boolean {
-        if(hidden) return false
+        if(hidden || px<x+clipMin || px>x+clipMax) return false
         val a = tilt * PI / 180
         val dx = px-x-w/2
         val dy = py-y-h/2
-        return abs(dx*cos(a)+dy*sin(a)) <= w/2 && abs(dy*cos(a)-dx*sin(a)) <= h/2
+        return abs(dx*cos(a)+dy*sin(a)) <= w/2+1e-6f && abs(dy*cos(a)-dx*sin(a)) <= h/2+1e-6f
     }
     fun visible(page: Int): Boolean {
+        if(x+clipMin>=page+1 || x+clipMax<=page) return false
         val extra = abs(sin(tilt*PI/180))*h/2
         return x-extra < page+1 && x+w+extra > page
     }
@@ -234,14 +238,14 @@ fun Scene.keepTreatments(previous: Scene?): Scene {
     return copy(nodes = nodes.map { next ->
         val old = byId[next.photo.id] ?: return@map next
         next.copy(look = old.look, strength = old.strength, grain = old.grain,
-            vignette = old.vignette, leak = old.leak, manual = old.manual)
+            vignette = old.vignette, leak = old.leak, manual = old.manual,finish=old.finish)
     })
 }
 
 enum class Kind(val title: String) { PHOTO("Foto"), TEXT("Texto"), SHAPE("Forma"), PAPER("Textura") }
 enum class Cut(val title: String) {
     RECT("Rectángulo"), ROUND("Redondeado"), OVAL("Óvalo"), ARCH("Arco"),
-    TRIANGLE("Triángulo"), DIAMOND("Diamante"), HEX("Hexágono"), STAR("Estrella")
+    TRIANGLE("Triángulo"), DIAMOND("Diamante"), HEX("Hexágono"), STAR("Estrella"), TORN("Rasgado"), TAPE("Cinta"), BURST("Sello"), HEART("Corazón"), SPARK("Destello")
 }
 val graphic = Photo(-1,1f,0)
 
@@ -306,4 +310,34 @@ fun validContour(points: List<Vertex>): Boolean {
         (a.x*b.y-a.y*b.x).toDouble()
     }
     return kotlin.math.abs(area) > .001
+}
+
+// Keep consecutive runs intact. Only split a spanning layer where the adjacency changes.
+fun Scene.sequence(order:List<Int>):Scene {
+    require(order.size in 1..12 && order.all { it in 0 until pages })
+    if(order==(0 until pages).toList()) return this
+    val runs=mutableListOf<IntRange>()
+    var first=0
+    for(i in 1..order.size) if(i==order.size || order[i]!=order[i-1]+1) {
+        runs+=first until i
+        first=i
+    }
+    val maxGroup=nodes.maxOfOrNull { it.group } ?: 0
+    val maxRoll=nodes.maxOfOrNull { it.roll } ?: 0
+    val result=nodes.flatMap { n ->
+        val extra=abs(sin(n.tilt*PI/180)).toFloat()*n.h/2
+        runs.mapIndexedNotNull { k,run ->
+            val start=order[run.first]
+            val end=order[run.last]+1
+            if((start until end).none(n::visible)) return@mapIndexedNotNull null
+            val l=if(n.x-extra<start && run.first>0) max(n.clipMin,start-n.x) else n.clipMin
+            val r=if(n.x+n.w+extra>end && run.last<order.lastIndex) min(n.clipMax,end-n.x) else n.clipMax
+            n.copy(x=n.x+(run.first-start),clipMin=l,clipMax=r,
+                group=if(n.group==0) 0 else n.group+k*maxGroup,
+                roll=if(n.roll==0) 0 else n.roll+k*maxRoll)
+        }
+    }
+    return copy(free=true,pages=order.size,nodes=result,backgrounds=order.indices.mapNotNull { p ->
+        backgrounds[order[p]]?.let { p to it }
+    }.toMap())
 }

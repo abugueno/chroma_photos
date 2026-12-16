@@ -14,6 +14,8 @@ import androidx.compose.ui.unit.*
 import androidx.compose.ui.focus.*
 import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.font.FontFamily
+import kotlinx.coroutines.*
 
 val Lime=Color(0xffd5fa74)
 val Panel=Color(0xff202123)
@@ -70,39 +72,62 @@ fun Colors(initial:Int,title:String,close:()->Unit,accept:(Int)->Unit) {
 }
 
 @Composable
-fun TextInput(initial:Node?,close:()->Unit,accept:(String,Int,Float)->Unit) {
+fun TextInput(initial:Node?,close:()->Unit,accept:(String,Int,Float,String)->Unit) {
     var text by remember { mutableStateOf(initial?.text.orEmpty()) }
     var font by remember { mutableIntStateOf(initial?.font ?: 0) }
     var scale by remember { mutableFloatStateOf(1f) }
     val focus=remember { FocusRequester() }
+    val context=androidx.compose.ui.platform.LocalContext.current
+    val scope=rememberCoroutineScope()
+    var typeKey by remember { mutableStateOf(initial?.typeKey.orEmpty()) }
+    var keys by remember { mutableStateOf(ImportedFonts.keys) }
+    var invalid by remember { mutableStateOf(false) }
+    val picker=androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+        if(uri!=null) scope.launch {
+            try {
+                typeKey=withContext(Dispatchers.IO) {
+                    requireNotNull(context.contentResolver.openInputStream(uri)).use { ImportedFonts.install(it) }
+                }
+                keys=ImportedFonts.keys
+                invalid=false
+            } catch(e:Exception) { if(e is CancellationException) throw e;invalid=true }
+        }
+    }
     androidx.compose.ui.window.Dialog(close,androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth=false)) {
         Surface(Modifier.fillMaxSize(),color=CanvasBg) {
             Column(Modifier.safeDrawingPadding().imePadding().padding(horizontal=16.dp)) {
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                     TextButton(onClick=close){Text("Cancelar")}
                     Spacer(Modifier.weight(1f))
-                    Button(enabled=text.isNotBlank(),onClick={accept(text,font,scale)}){Text("Aplicar")}
+                    Button(enabled=text.isNotBlank(),onClick={accept(text,font,scale,typeKey)}){Text("Aplicar")}
                 }
                 OutlinedTextField(text,{text=it.take(500)},Modifier.fillMaxWidth().focusRequester(focus),
                     textStyle=MaterialTheme.typography.bodyLarge.copy(fontSize=(23*scale).sp,lineHeight=(28*scale).sp,
-                        fontFamily=Lettering.entries[font].compose),maxLines=3,placeholder={Text("Escribe tu título")})
+                        fontFamily=ImportedFonts[typeKey]?.let { FontFamily(it) } ?: Lettering.entries[font].compose),maxLines=3,placeholder={Text("Escribe tu título")})
                 LaunchedEffect(Unit) { if(initial==null) focus.requestFocus() }
                 Row(verticalAlignment=Alignment.CenterVertically) {
                     Text("Tamaño  ${(scale*100).toInt()} %",fontSize=13.sp)
                     Slider(scale,{scale=it},Modifier.weight(1f).padding(start=12.dp),valueRange=.5f..2f)
                 }
-                Text("Fuente  ·  ${Lettering.entries[font].title}",color=Lime,modifier=Modifier.padding(bottom=10.dp))
+                Row(verticalAlignment=Alignment.CenterVertically) {
+                    Text(if(typeKey.isEmpty()) Lettering.entries[font].title else "Importada",Modifier.weight(1f),color=Lime)
+                    TextButton(onClick={picker.launch(arrayOf("*/*"))}){Text("+ TTF / OTF")}
+                }
+                if(invalid) Text("Elige una fuente TTF u OTF válida de hasta 8 MB.")
                 val manager=androidx.compose.ui.platform.LocalFocusManager.current
                 LazyVerticalGrid(GridCells.Fixed(2),Modifier.weight(1f),horizontalArrangement=Arrangement.spacedBy(8.dp),
                     verticalArrangement=Arrangement.spacedBy(8.dp),contentPadding=PaddingValues(bottom=16.dp)) {
-                    items(Lettering.entries.size) { i ->
+                    items(Lettering.entries.size+keys.size) { pos ->
+                        val key=keys.getOrNull(pos).orEmpty()
+                        val i=(pos-keys.size).coerceAtLeast(0)
                         val face=Lettering.entries[i]
-                        Surface(onClick={font=i;manager.clearFocus()},color=if(font==i) Lime else Panel,
-                            contentColor=if(font==i) Color.Black else Color.White,shape=RoundedCornerShape(14.dp)) {
+                        val selected=typeKey==key && (key.isNotEmpty() || font==i)
+                        Surface(onClick={typeKey=key;font=i;manager.clearFocus()},color=if(selected) Lime else Panel,
+                            contentColor=if(selected) Color.Black else Color.White,shape=RoundedCornerShape(14.dp)) {
                             Column(Modifier.padding(12.dp)) {
-                                Text(text.trim().ifBlank { "Aa  Abc" },fontFamily=face.compose,fontSize=22.sp,
+                                Text(text.trim().ifBlank { "Aa  Abc" },fontFamily=ImportedFonts[key]?.let { FontFamily(it) } ?: face.compose,fontSize=22.sp,
                                     maxLines=1,overflow=TextOverflow.Ellipsis)
-                                Text(face.title,fontSize=12.sp)
+                                Text(if(key.isEmpty()) face.title else "Importada · ${pos+1}",fontSize=12.sp)
                             }
                         }
                     }

@@ -92,13 +92,14 @@ val renderer = RenderEngine { canvas, width, scene, page, image ->
     canvas.save()
     canvas.clipRect(0f,0f,width,width*scene.format.height)
     canvas.drawColor(scene.backgrounds[page] ?: scene.background)
-    for (n in scene.nodes.filter { !it.hidden && (it.visible(page) || (it.frame != Frame.NONE && it.x < page+1.08f && it.x+it.w > page-.08f)) }) {
+    for (n in scene.nodes.filter { !it.hidden && (it.visible(page) || ((it.frame != Frame.NONE || it.finish.shadow>0f) && it.x < page+1.08f && it.x+it.w > page-.08f)) }) {
         val x = (n.x-page)*width
         val y = n.y*width
         val w = n.w*width
         val h = n.h*width
         val edge = min(w,h)
         canvas.save()
+        if(n.clipMin> -100f || n.clipMax<100f) canvas.clipRect(x+n.clipMin*width,0f,x+n.clipMax*width,width*scene.format.height)
         canvas.rotate(n.tilt,x+w/2,y+h/2)
         if (n.opacity < 1f) canvas.saveLayerAlpha(x-edge*.06f,y-edge*.06f,x+w+edge*.06f,y+h+edge*.06f,(n.opacity*255).toInt())
         if (n.kind != Kind.PHOTO) {
@@ -108,6 +109,26 @@ val renderer = RenderEngine { canvas, width, scene, page, image ->
             continue
         }
         val bitmap = image(n.photo.id)
+        val outer=RectF(x,y,x+w,y+h)
+        val radius=edge*n.finish.radius*.5f
+        val borderPath=when {
+            n.contour.isNotEmpty() -> contourPath(n.contour,outer)
+            n.cut!=Cut.RECT -> outline(n.cut,outer)
+            else -> Path().apply { addRoundRect(outer,radius,radius,Path.Direction.CW) }
+        }
+        if(n.finish.shadow>0f) {
+            val shade=Paint(Paint.ANTI_ALIAS_FLAG)
+            repeat(10) { i ->
+                shade.color=Color.argb((n.finish.shadow*(16-i)).toInt(),0,0,0)
+                canvas.save()
+                canvas.translate(edge*.012f,edge*(.012f+i*.004f))
+                canvas.scale(1+i*.004f,1+i*.004f,outer.centerX(),outer.centerY())
+                canvas.drawPath(borderPath,shade)
+                canvas.restore()
+            }
+        }
+        canvas.save()
+        if(radius>0f && n.cut==Cut.RECT && n.contour.isEmpty()) canvas.clipPath(borderPath)
         if (n.frame != Frame.NONE) {
             // Successive translucent edges work on hardware and bitmap canvases.
             paint.color = 0x09000000
@@ -173,6 +194,15 @@ val renderer = RenderEngine { canvas, width, scene, page, image ->
         paint.colorFilter = null
         canvas.restore()
         canvas.finishPhoto(n,aperture)
+        canvas.restore()
+        if(n.finish.border>0f) {
+            canvas.clipPath(borderPath)
+            canvas.drawPath(borderPath,Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style=Paint.Style.STROKE
+                strokeWidth=edge*n.finish.border*.16f
+                color=n.finish.borderColor
+            })
+        }
         canvas.restore()
         if (n.opacity<1f) canvas.restore()
         canvas.restore()

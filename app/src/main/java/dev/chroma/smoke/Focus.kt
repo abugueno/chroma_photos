@@ -162,7 +162,7 @@ fun Scene.align(index: Int, raw: Node, page: Int, divisions: Int, tolerance: Flo
     return SnapResult(raw.copy(x=x-raw.w/2,y=y-raw.h/2),if(useX) null else v,if(useY) null else h,gaps)
 }
 
-fun Node.withImage(source: Node) = copy(photo=source.photo,look=source.look,strength=source.strength,
+fun Node.withImage(source: Node) = copy(photo=source.photo,finish=finish.copy(exposure=source.finish.exposure,contrast=source.finish.contrast,warmth=source.finish.warmth),look=source.look,strength=source.strength,
     grain=source.grain,vignette=source.vignette,leak=source.leak,manual=source.manual,
     turns=source.turns,zoom=source.zoom,panX=source.panX,panY=source.panY)
 

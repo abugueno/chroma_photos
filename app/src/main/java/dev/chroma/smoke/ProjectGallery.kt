@@ -15,7 +15,8 @@ import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.*
 import kotlinx.coroutines.*
 
-data class ProjectEntry(val id:Long,val post:Boolean,val pages:Int,val exported:Boolean) {
+data class ProjectEntry(val id:Long,val post:Boolean,val pages:Int,val exported:Boolean,val name:String="",val favorite:Boolean=false) {
+    val key get()=if(post) "post:$id" else id.toString()
     val date:String get()=android.text.format.DateFormat.format("dd MMM yyyy · HH:mm",id).toString()
 }
 
@@ -38,8 +39,10 @@ private fun Cover(store:Projects,entry:ProjectEntry,page:Int,large:Boolean,modif
 
 @Composable
 fun ProjectGallery(store:Projects,current:Long,close:()->Unit,choose:(ProjectEntry)->Unit,
-                   archive:()->Long,backup:()->Unit,restore:()->Unit,duplicate:()->Unit) {
+                   deletedCurrent:()->Unit,archive:()->Long,backup:()->Unit,restore:()->Unit,duplicate:()->Unit) {
     var posts by remember { mutableStateOf(false) }
+    var starred by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf<ProjectEntry?>(null) }
     var selected by remember { mutableStateOf<ProjectEntry?>(null) }
     var refresh by remember { mutableLongStateOf(0L) }
     var saving by remember { mutableStateOf(false) }
@@ -67,7 +70,8 @@ fun ProjectGallery(store:Projects,current:Long,close:()->Unit,choose:(ProjectEnt
                     Text("${pager.currentPage+1} / ${item.pages}",Modifier.align(Alignment.CenterHorizontally))
                     Button(onClick={choose(item)},modifier=Modifier.fillMaxWidth().padding(vertical=12.dp)){Text("Editar copia")}
                 } else {
-                    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        Tool("★",starred){starred=!starred}
                         Tool("Borradores",!posts){posts=false}
                         Tool("Mis posts",posts){posts=true}
                     }
@@ -92,9 +96,9 @@ fun ProjectGallery(store:Projects,current:Long,close:()->Unit,choose:(ProjectEnt
                             TextButton(onClick=duplicate){Text("Duplicar actual")}
                         }
                     }
-                    val list=entries
+                    val list=entries?.filter { !starred || it.favorite }
                     if(list==null) LinearProgressIndicator(Modifier.fillMaxWidth())
-                    else if(list.isEmpty()) Text("Todavía no hay posts guardados.",Modifier.padding(vertical=24.dp))
+                    else if(list.isEmpty()) Text("No hay elementos en esta vista.",Modifier.padding(vertical=24.dp))
                     else key(posts,refresh) {
                         LazyVerticalGrid(GridCells.Fixed(2),Modifier.weight(1f),
                             horizontalArrangement=Arrangement.spacedBy(10.dp),verticalArrangement=Arrangement.spacedBy(12.dp),
@@ -111,7 +115,12 @@ fun ProjectGallery(store:Projects,current:Long,close:()->Unit,choose:(ProjectEnt
                                                 entry.id==current -> "Actual"
                                                 else -> "Borrador"
                                             }
-                                            Text("$label · ${entry.pages} pág.",fontSize=13.sp,color=Lime)
+                                            Row(verticalAlignment=Alignment.CenterVertically) {
+                                                Text((if(entry.favorite) "★ " else "")+entry.name.ifBlank { label },
+                                                    Modifier.weight(1f),fontSize=13.sp,color=Lime,maxLines=2)
+                                                TextButton(onClick={editing=entry},contentPadding=PaddingValues(0.dp),modifier=Modifier.width(38.dp)){ Text("•••") }
+                                            }
+                                            Text("${entry.pages} pág. · $label",fontSize=11.sp)
                                             Text(entry.date,fontSize=11.sp)
                                         }
                                     }
@@ -121,6 +130,27 @@ fun ProjectGallery(store:Projects,current:Long,close:()->Unit,choose:(ProjectEnt
                     }
                 }
             }
+        }
+        editing?.let { entry ->
+            var name by remember(entry) { mutableStateOf(entry.name) }
+            var favorite by remember(entry) { mutableStateOf(entry.favorite) }
+            var deleting by remember(entry) { mutableStateOf(false) }
+            AlertDialog(onDismissRequest={editing=null},title={Text(if(deleting) "¿Eliminar este trabajo?" else "Organizar")},
+                text={
+                    if(deleting) Text("Se eliminará esta versión local. Tus originales de la galería y las demás versiones se conservan.")
+                    else Column {
+                        OutlinedTextField(name,{name=it.take(60)},singleLine=true,label={Text("Nombre")})
+                        TextButton(onClick={favorite=!favorite}) { Text(if(favorite) "★ Favorito" else "☆ Añadir a favoritos") }
+                        TextButton(onClick={deleting=true}) { Text("Eliminar") }
+                    }
+                },confirmButton={Button(onClick={
+                    if(deleting) {
+                        store.delete(entry)
+                        if(!entry.post && entry.id==current) deletedCurrent()
+                    } else store.describe(entry,name,favorite)
+                    editing=null;refresh++
+                }) {Text(if(deleting) "Sí, eliminar" else "Guardar")}},
+                dismissButton={TextButton(onClick={editing=null}){Text("Cancelar")}})
         }
     }
 }
