@@ -247,6 +247,8 @@ class Projects(private val context: Context) {
         }
     }
 
+    fun markOpened(id:Long) { prefs.edit().putLong("last",id).apply() }
+
     fun open(id: Long) = parse(JSONObject(requireNotNull(prefs.getString(id.toString(),null))))
 
     private fun parse(data:JSONObject,metadataOnly:Boolean=false): Triple<Album,Draft,Int> {

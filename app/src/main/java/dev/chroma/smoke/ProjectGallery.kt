@@ -58,17 +58,19 @@ fun ProjectGallery(store:Projects,current:Long,close:()->Unit,choose:(ProjectEnt
             Column(Modifier.safeDrawingPadding().padding(horizontal=16.dp)) {
                 val item=selected
                 Row(verticalAlignment=Alignment.CenterVertically) {
-                    Text(if(item==null) "Proyectos" else "Mis posts",Modifier.weight(1f),style=MaterialTheme.typography.headlineSmall)
+                    Text(if(item==null) "Proyectos" else if(item.post) "Mis posts" else "Borrador",Modifier.weight(1f),style=MaterialTheme.typography.headlineSmall)
                     TextButton(onClick=::back){Text(if(item==null) "Cerrar" else "Volver")}
                 }
                 if(item!=null) {
                     val pager=rememberPagerState(pageCount={item.pages})
-                    Text(item.date)
+                    Text(item.name.ifBlank { item.date },fontWeight=androidx.compose.ui.text.font.FontWeight.Bold)
+                    if(!item.post) Text(if(item.id==current) "Estás editando este proyecto" else
+                        "El proyecto actual queda guardado por separado.",fontSize=13.sp)
                     HorizontalPager(pager,Modifier.weight(1f).fillMaxWidth()) { page ->
                         Cover(store,item,page,true,Modifier.fillMaxSize())
                     }
                     Text("${pager.currentPage+1} / ${item.pages}",Modifier.align(Alignment.CenterHorizontally))
-                    Button(onClick={choose(item)},modifier=Modifier.fillMaxWidth().padding(vertical=12.dp)){Text("Editar copia")}
+                    Button(onClick={choose(item)},modifier=Modifier.fillMaxWidth().padding(vertical=12.dp)){Text(if(item.post) "Editar copia" else if(item.id==current) "Volver al editor" else "Abrir proyecto")}
                 } else {
                     Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                         Tool("★",starred){starred=!starred}
@@ -90,10 +92,11 @@ fun ProjectGallery(store:Projects,current:Long,close:()->Unit,choose:(ProjectEnt
                         }) { Text("Guardar versión actual") }
                         if(error) Text("No se pudo guardar. Revisa el espacio disponible.")
                     } else {
-                        Row(Modifier.horizontalScroll(rememberScrollState())) {
-                            TextButton(onClick=backup){Text("Respaldar actual")}
+                        Text("Proyecto actual",color=Lime,fontSize=12.sp,modifier=Modifier.padding(top=6.dp))
+                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
+                            TextButton(onClick=backup){Text("Respaldar")}
                             TextButton(onClick=restore){Text("Restaurar")}
-                            TextButton(onClick=duplicate){Text("Duplicar actual")}
+                            TextButton(onClick=duplicate){Text("Duplicar")}
                         }
                     }
                     val list=entries?.filter { !starred || it.favorite }
@@ -104,9 +107,10 @@ fun ProjectGallery(store:Projects,current:Long,close:()->Unit,choose:(ProjectEnt
                             horizontalArrangement=Arrangement.spacedBy(10.dp),verticalArrangement=Arrangement.spacedBy(12.dp),
                             contentPadding=PaddingValues(vertical=10.dp)) {
                             items(list,key={it.id}) { entry ->
-                                Surface(onClick={if(entry.post) selected=entry else choose(entry)},color=Panel,
+                                Surface(onClick={selected=entry},color=Panel,
                                     shape=RoundedCornerShape(14.dp)) {
-                                    Column {
+                                    Column(if(!entry.post && entry.id==current)
+                                        Modifier.border(2.dp,Lime,RoundedCornerShape(14.dp)) else Modifier) {
                                         Cover(store,entry,0,false,Modifier.fillMaxWidth().aspectRatio(1f))
                                         Column(Modifier.padding(10.dp)) {
                                             val label=when {

@@ -172,3 +172,11 @@ En ChromaTest se usaron cinco paisajes públicos de Unsplash solo como datos de 
 En Free Studio, pulsa **Vista previa** junto a **Fotos**. Desliza desde la portada y vuelve con **Editor** o Atrás. El tema, el corazón y el marcador son temporales. La simulación es local y no aplica la compresión de Instagram. Cada página usa el formato y el renderizador de exportación antes de la codificación JPEG. Si falla la lectura del original se indica la calidad reducida.
 
 Compilación verificada con `source ./android-env.sh && ./gradlew --offline :app:assembleDebug --console=plain`. El AVD habitual estaba ocupado, por lo que se usó un AVD temporal independiente con API 37.0. Se instaló el APK de depuración y se probó el carrusel de ejemplo de tres páginas, el cambio de tema, el doble toque y el regreso al editor en la página 2. Falta validar en el teléfono con fotografías reales.
+
+## 0.10 · Cambio de proyectos y herramientas contextuales
+
+En Proyectos, el borde verde identifica el borrador activo. Toca una portada, revisa las páginas y pulsa **Abrir proyecto**. En Mis posts, **Editar copia** conserva el post guardado. Al cambiar de borrador, el editor reinicia la selección, los paneles, el zoom y el historial de deshacer. Abrir un borrador existente solo actualiza el identificador activo hasta que se modifica su contenido o su página.
+
+Toca una foto desbloqueada para recortarla o aplicar efectos. **Cambiar** permite arrastrarla a otra foto disponible. Con una sola foto aparece **Girar**. **Más** despliega máscara, ajustes, duplicar, eliminar y otras acciones. Desliza el panel hacia arriba para ver el resto.
+
+Pruebas en el AVD temporal Preview API 37.0 con datos de muestra. Compilación con `source ./android-env.sh && ./gradlew --offline :app:assembleDebug --console=plain` e instalación con `adb -s emulator-5580 install -r app/build/outputs/apk/debug/app-debug.apk`. Duplicar el proyecto de tres páginas, añadir una cuarta a la copia, abrir el original, seleccionar una foto, abrir Más y regresar a la copia. Comprobar que se vuelve a 2/3 y 4/4 respectivamente. Al comparar projects-v1.xml, ambos JSON se conservaron completos y solo cambió last. La prueba `bash tests/check.sh` pasó con 8208 series y 4272 editoriales. Falta validar con proyectos reales de la 0.7 en el Samsung.

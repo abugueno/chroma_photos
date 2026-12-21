@@ -39,16 +39,6 @@ fun Tool(label:String,on:Boolean=false,enabled:Boolean=true,action:()->Unit) {
 }
 
 @Composable
-fun DockItem(symbol:String,title:String,active:Boolean=false,action:()->Unit) {
-    Column(Modifier.widthIn(min=68.dp).clickable(onClick=action).padding(6.dp),
-        horizontalAlignment=Alignment.CenterHorizontally) {
-        val color=if(active) Lime else Color.White
-        Text(symbol,color=color,fontSize=22.sp,fontWeight=FontWeight.Medium,lineHeight=27.sp)
-        Text(title,color=color,fontSize=11.sp,lineHeight=17.sp)
-    }
-}
-
-@Composable
 fun Colors(initial:Int,title:String,close:()->Unit,accept:(Int)->Unit) {
     var hex by remember { mutableStateOf("%06X".format(initial and 0xffffff)) }
     val color=hex.takeIf { it.length==6 }?.toIntOrNull(16)?.or(0xff000000.toInt())

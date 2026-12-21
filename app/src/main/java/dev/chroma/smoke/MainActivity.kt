@@ -45,6 +45,22 @@ data class Album(val images: List<Bitmap>, val uris: List<Uri>, val photos:List<
 }
 data class Draft(val scene: Scene, val style: Int, val round: Int)
 class Studio : ViewModel() {
+    // A loaded draft is already on disk. Opening it should never rewrite its layers.
+    private var persistedId = 0L
+    private var persisted: Triple<Album,Draft,Int>? = null
+    fun opened(snapshot: Triple<Album,Draft,Int>) {
+        persistedId = project
+        persisted = snapshot
+    }
+    fun persist(store: Projects) {
+        val resources = album ?: return
+        val design = draft ?: return
+        val previous = persisted
+        if (persistedId == project && previous != null && previous.first === resources &&
+            previous.second === design && previous.third == page) return
+        store.save(project,resources,design,page)
+        opened(Triple(resources,design,page))
+    }
     var project by mutableLongStateOf(0L)
     var selected by mutableIntStateOf(-1)
     var album by mutableStateOf<Album?>(null)
@@ -179,7 +195,13 @@ fun Workspace(vm: Studio) {
         vm.selected = -1
         vm.history.clear(); vm.redo.clear()
     }
-    suspend fun openProject(id:Long) = activate(id,withContext(Dispatchers.IO) { store.open(id) })
+    var opening by remember { mutableStateOf<String?>(null) }
+    suspend fun openProject(id:Long) {
+        val loaded = withContext(Dispatchers.IO) { store.open(id) }
+        activate(id,loaded)
+        vm.opened(loaded)
+        store.markOpened(id)
+    }
     val backup = rememberLauncherForActivityResult(CreateDocument("application/zip")) { uri ->
         if(uri!=null) work {
             val id=vm.project
@@ -209,20 +231,30 @@ fun Workspace(vm: Studio) {
     }
     var transforming by remember { mutableStateOf(false) }
     if(!transforming) LaunchedEffect(vm.project,vm.draft,vm.page,vm.album) {
-        val draft = vm.draft ?: return@LaunchedEffect
-        store.save(vm.project,vm.album!!,draft,vm.page)
+        vm.persist(store)
     }
     if(library) ProjectGallery(store,vm.project,
         close={library=false},
         choose={entry ->
             library=false
-            if(entry.post) work {
-                val loaded=withContext(Dispatchers.IO) { store.copyPost(entry) }
-                var id=System.currentTimeMillis()
-                while(id in store.ids()) id++
-                activate(id,loaded)
-                message("Copia editable creada")
-            } else if(vm.project!=entry.id) work { openProject(entry.id) }
+            if(entry.post || vm.project!=entry.id) work {
+                val title=entry.name.ifBlank { entry.date }
+                opening=title
+                try {
+                    vm.persist(store)
+                    if(entry.post) {
+                        val loaded=withContext(Dispatchers.IO) { store.copyPost(entry) }
+                        var id=System.currentTimeMillis()
+                        while(id in store.ids()) id++
+                        activate(id,loaded)
+                        vm.persist(store)
+                        message("Copia editable creada")
+                    } else {
+                        openProject(entry.id)
+                        message("Abierto · $title")
+                    }
+                } finally { opening=null }
+            }
         },
         deletedCurrent={
             library=false
@@ -245,6 +277,17 @@ fun Workspace(vm: Studio) {
         Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center) { CircularProgressIndicator() }
         return
     }
+    if(opening!=null) {
+        androidx.activity.compose.BackHandler { }
+        Column(Modifier.fillMaxSize().background(CanvasBg),horizontalAlignment=Alignment.CenterHorizontally,
+            verticalArrangement=Arrangement.Center) {
+            CircularProgressIndicator(color=Lime)
+            Text("Abriendo proyecto",Modifier.padding(16.dp),fontWeight=FontWeight.Bold)
+            Text(opening.orEmpty(),color=Lime)
+        }
+        return
+    }
+    key(vm.project) {
     val scene=draft.scene
     val fixed=scene.nodes.any { it.locked }
     val index=vm.selected
@@ -550,7 +593,7 @@ fun Workspace(vm: Studio) {
                 IconButton(modifier=Modifier.semantics { contentDescription="Rehacer" },enabled=vm.redo.isNotEmpty() && !busy,onClick={
                     travel(true)
                 }){Text("↷",fontSize=26.sp)}
-                TextButton(enabled=!busy,onClick={library=true}) { Text("Proyectos",color=Color.White) }
+                TextButton(enabled=!busy,onClick={vm.persist(store);library=true}) { Text("Proyectos",color=Color.White) }
                 Button(enabled=!busy,onClick={if(Build.VERSION.SDK_INT>=29) exportTo(null) else tree.launch(null)},
                     contentPadding=PaddingValues(horizontal=12.dp)) {Text("Exportar")}
             }
@@ -998,34 +1041,45 @@ fun Workspace(vm: Studio) {
                 } else if(node!=null) {
                     var effects by remember(vm.project,index){mutableStateOf(false)}
                     if(effects) EffectEditor(scene,index,vm.page,album,{effects=false}){change(it);effects=false}
-                    Tools {
-                        Tool(if(crop) "Hecho" else "Listo",true){if(crop) cropTarget=-1 else clear()}
+                    val singlePhoto=editable && ids.size==1 && node.kind==Kind.PHOTO
+                    val canSwap=singlePhoto && scene.nodes.count { it.kind==Kind.PHOTO && !it.hidden && !it.locked }>1
+                    Dock {
+                        DockItem(Glyph.Done,if(crop) "Hecho" else "Listo",true){if(crop) cropTarget=-1 else clear()}
                         if(crop) {
-                            Tool("Zoom +"){change(node.copy(zoom=(node.zoom+.25f).coerceAtMost(4f)));cropTarget=index}
-                            Tool("Zoom −"){change(node.copy(zoom=(node.zoom-.25f).coerceAtLeast(1f)));cropTarget=index}
-                            Tool("Centrar"){change(node.copy(panX=0f,panY=0f));cropTarget=index}
+                            DockItem(Glyph.Plus,"Acercar"){change(node.copy(zoom=(node.zoom+.25f).coerceAtMost(4f)));cropTarget=index}
+                            DockItem(Glyph.Minus,"Alejar"){change(node.copy(zoom=(node.zoom-.25f).coerceAtLeast(1f)));cropTarget=index}
+                            DockItem(Glyph.Center,"Centrar"){change(node.copy(panX=0f,panY=0f));cropTarget=index}
                         } else {
-                            Tool(if(panel=="more") "Menos" else "Más",panel=="more"){panel=if(panel=="more") "" else "more"}
-                            if(editable && ids.size==1) when(node.kind) {
-                                Kind.PHOTO -> {
-                                    Tool("Recortar"){cropTarget=index;panel=""}
-                                    if(scene.nodes.count { it.kind==Kind.PHOTO && !it.hidden && !it.locked }>1)
-                                        Tool("Cambiar"){panel="exchange"}
-                                    Tool("Efectos"){effects=true}
-                                    Tool("Máscara"){panel="mask"}
+                            if(singlePhoto) {
+                                DockItem(Glyph.Crop,"Recortar"){cropTarget=index;panel=""}
+                                DockItem(Glyph.Adjust,"Efectos"){effects=true}
+                                if(canSwap) DockItem(Glyph.Swap,"Cambiar"){panel="exchange"}
+                                else DockItem(Glyph.Rotate,"Girar"){change(node.copy(turns=(node.turns+1)%4))}
+                            } else if(editable) {
+                                if(ids.size==1) {
+                                    if(node.kind==Kind.TEXT) DockItem(Glyph.Type,"Editar"){dialog="edit"}
+                                    DockItem(Glyph.Color,"Color"){dialog="ink"}
                                 }
-                                Kind.TEXT -> {
-                                    Tool("Editar texto"){dialog="edit"}
-                                    Tool("Color"){dialog="ink"}
-                                }
-                                else -> Tool("Color"){dialog="ink"}
+                                DockItem(Glyph.Move,"Ajustes"){panel="size"}
+                            } else DockItem(Glyph.Unlock,"Desbloquear"){
+                                commit(scene.copy(nodes=scene.nodes.mapIndexed { i,n -> if(i in ids) n.copy(locked=false) else n }),index)
                             }
-                            if(editable) Tool("Transformar"){panel="size"}
-                            else Tool("Desbloquear"){commit(scene.copy(nodes=scene.nodes.mapIndexed { i,n -> if(i in ids) n.copy(locked=false) else n }),index)}
+                            DockItem(Glyph.More,if(panel=="more") "Menos" else "Más",panel=="more"){
+                                panel=if(panel=="more") "" else "more"
+                            }
                         }
                     }
                     if(panel=="more" && !crop) {
-                    Tools {
+                    if(editable) Dock {
+                        if(singlePhoto) {
+                            if(canSwap) DockItem(Glyph.Rotate,"Girar"){change(node.copy(turns=(node.turns+1)%4))}
+                            DockItem(Glyph.Mask,"Máscara"){panel="mask"}
+                            DockItem(Glyph.Move,"Ajustes"){panel="size"}
+                        }
+                        DockItem(Glyph.Copy,"Duplicar"){paste(scene.nodes.filterIndexed { i,_ -> i in ids },album,true)}
+                        DockItem(Glyph.Trash,"Eliminar"){commit(scene.copy(free=true,nodes=scene.nodes.filterIndexed { i,_ -> i !in ids }))}
+                    }
+                    FlowRow(Modifier.padding(horizontal=8.dp),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
                         Tool(if(multi) "Selección · ${ids.size}" else "Selección",multi){multi=!multi;extras=emptySet()}
                         if(ids.size>1 && editable) {
                             val grouped=node.group!=0 && ids.all { scene.nodes[it].group==node.group }
@@ -1041,16 +1095,13 @@ fun Workspace(vm: Studio) {
                         }
                         if(editable) {
                             Tool(if(node.hidden) "Mostrar" else "Ocultar"){edit { it.copy(hidden=!it.hidden) }}
-                            Tool("Duplicar"){paste(scene.nodes.filterIndexed { i,_ -> i in ids },album,true)}
                             Tool("Copiar"){vm.clipboard=scene.nodes.filterIndexed { i,_ -> i in ids } to album;message("Copiado en CHROMA")}
-                            Tool("Eliminar"){commit(scene.copy(free=true,nodes=scene.nodes.filterIndexed { i,_ -> i !in ids }))}
                         }
                     }
-                    if(editable) Tools {
+                    if(editable) FlowRow(Modifier.padding(horizontal=8.dp),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
                         if(ids.size==1 && node.kind==Kind.PHOTO) {
                             Tool("Punto focal"){dialog="focus"}
                             Tool("Intercambiar",enabled=scene.nodes.count { it.kind==Kind.PHOTO && !it.locked }>1){dialog="swap"}
-                            Tool("Girar 90°"){change(node.copy(turns=(node.turns+1)%4))}
                         } else if(ids.size==1) {
 
                             Tool("Color"){dialog="ink"}
@@ -1062,23 +1113,33 @@ fun Workspace(vm: Studio) {
                     }
                     }
                 } else {
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal=8.dp)) {
-                        DockItem("▤","Páginas",true){panel="pages"}
-                        DockItem("▧","Foto"){
+                    Dock {
+                        DockItem(Glyph.Photo,"Foto",true){
                             if(album.images.size>=24) message("Límite de 24 imágenes por proyecto")
                             else insert.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
                         }
-                        if(album.images.isNotEmpty()) DockItem("▥","Álbum"){panel="strip"}
-                        DockItem("◇","SVG"){
-                            if(album.images.size>=24) message("Límite de 24 imágenes por proyecto")
-                            else vectorPicker.launch(arrayOf("image/svg+xml","application/xml","text/xml"))
+                        if(album.images.isNotEmpty()) DockItem(Glyph.Album,"Álbum"){panel="strip"}
+                        DockItem(Glyph.Type,"Texto"){dialog="text"}
+                        DockItem(Glyph.Pages,"Páginas"){panel="pages"}
+                        DockItem(Glyph.More,if(panel=="more") "Menos" else "Más",panel=="more"){
+                            panel=if(panel=="more") "" else "more"
                         }
-                        DockItem("Tt","Texto"){dialog="text"}
-                        DockItem("✦","Stickers"){panel="decor"}
-                        DockItem("◯","Forma"){panel="shape"}
-                        DockItem("◩","Fondo"){panel="bg"}
-                        DockItem("░","Textura"){panel="texture"}
-                        vm.clipboard?.let { clip -> DockItem("▣","Pegar"){paste(clip.first,clip.second,false)} }
+                    }
+                    if(panel=="more") {
+                        Dock {
+                            DockItem(Glyph.Sticker,"Stickers"){panel="decor"}
+                            DockItem(Glyph.Shapes,"Forma"){panel="shape"}
+                            DockItem(Glyph.Color,"Fondo"){panel="bg"}
+                            DockItem(Glyph.Texture,"Textura"){panel="texture"}
+                            DockItem(Glyph.Vector,"SVG"){
+                                if(album.images.size>=24) message("Límite de 24 imágenes por proyecto")
+                                else vectorPicker.launch(arrayOf("image/svg+xml","application/xml","text/xml"))
+                            }
+                        }
+                        Tools {
+                            Tool("Diseño editorial"){panel="auto"}
+                            vm.clipboard?.let { clip -> Tool("Pegar"){paste(clip.first,clip.second,false)} }
+                        }
                     }
                 }
             }
@@ -1087,6 +1148,7 @@ fun Workspace(vm: Studio) {
         if(busy) Box(Modifier.fillMaxSize().clickable { },contentAlignment=Alignment.Center) {
             CircularProgressIndicator()
         }
+    }
     }
 }
 
