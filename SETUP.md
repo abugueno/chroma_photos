@@ -166,3 +166,9 @@ Los nuevos campos de capa son opcionales para leer proyectos previos. Los ZIP co
 La compilación inicial se corrigió indicando el formato de dos escenas nuevas. Las pruebas detectaron un error de precisión en la selección de capas sobre un borde después de mover páginas. Se añadió una tolerancia de una millonésima del ancho de página. Se comprobaron los límites con secuencias de duplicación, movimiento y eliminación, tres áreas de color y un marco superpuesto sintéticos, seis formatos y diez plantillas. Pasaron 8208 series y 4272 diseños editoriales.
 
 En ChromaTest se usaron cinco paisajes públicos de Unsplash solo como datos de prueba externos al repositorio. Se probaron la creación desde captura, el recorte, la duplicación y el arrastre de página, el guardado y la reutilización de una plantilla, la importación de Noto Serif TTF, el respaldo y la restauración en el mismo emulador con archivos de fotos independientes y datos de capas iguales. Se guardó el estilo Lino y se revisó la primera de cuatro páginas JPG exportadas con sombra, borde y esquinas. Queda probar una fuente OTF y el uso en el Samsung.
+
+## 0.9 · Vista previa del carrusel
+
+En Free Studio, pulsa **Vista previa** junto a **Fotos**. Desliza desde la portada y vuelve con **Editor** o Atrás. El tema, el corazón y el marcador son temporales. La simulación es local y no aplica la compresión de Instagram. Cada página usa el formato y el renderizador de exportación antes de la codificación JPEG. Si falla la lectura del original se indica la calidad reducida.
+
+Compilación verificada con `source ./android-env.sh && ./gradlew --offline :app:assembleDebug --console=plain`. El AVD habitual estaba ocupado, por lo que se usó un AVD temporal independiente con API 37.0. Se instaló el APK de depuración y se probó el carrusel de ejemplo de tres páginas, el cambio de tema, el doble toque y el regreso al editor en la página 2. Falta validar en el teléfono con fotografías reales.

@@ -259,3 +259,7 @@ fun Context.export(scene: Scene, folder: Uri?, image: (Int)->Bitmap) {
         throw e
     } finally { result.recycle() }
 }
+
+internal fun Context.originalPhoto(album: Album, id: Int): Bitmap =
+    if (album.uris.isEmpty() || album.uris[id].scheme == "sample") album.images[id]
+    else decode(album.uris[id], 3000)

@@ -157,7 +157,7 @@ fun Workspace(vm: Studio) {
         work {
             withContext(Dispatchers.IO) {
                 context.export(scene,folder) { id ->
-                    if (album.uris.isEmpty() || album.uris[id].scheme=="sample") album.images[id] else context.decode(album.uris[id],3000)
+                    context.originalPhoto(album,id)
                 }
             }
             try {
@@ -430,6 +430,7 @@ fun Workspace(vm: Studio) {
     }
     fun close() { dialog="" }
     when(dialog) {
+        "preview" -> PostPreview(scene,album,::close)
         "gestures" -> AlertDialog(onDismissRequest=::close,title={Text("Gestos del editor")},
             text={Text("Un dedo mueve la capa. Arrastra la esquina para girar y escalar.\n\nDos dedos recorren o amplían el lienzo. En Recortar ajustan la foto.\n\nToque breve con dos dedos para deshacer y con tres para rehacer.\n\nElige Cambiar y arrastra hasta otra foto para intercambiarlas.")},
             confirmButton={TextButton(onClick=::close){Text("Listo")}})
@@ -556,6 +557,7 @@ fun Workspace(vm: Studio) {
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal=8.dp),
                 verticalAlignment=Alignment.CenterVertically) {
                 TextButton(onClick={dialog="photos"}) { Text("Fotos · ${album.images.size}",color=Lime) }
+                TextButton(onClick={dialog="preview"}) { Text("Vista previa") }
                 TextButton(enabled=scene.pages<12,onClick={appendPage()}) { Text("+ Página") }
                 TextButton(onClick={dialog="templates"}) { Text("Plantillas") }
                 TextButton(onClick={chooseReference()}) { Text("Referencia") }
