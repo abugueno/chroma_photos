@@ -82,7 +82,7 @@ vector([(s, "#ffffff", {SKY: .35, SUN: 1, HILL: .6, LIME: 1}[c]) for s, c in fla
 
 STORE.mkdir(parents=True, exist_ok=True)
 unit = 512 / 72
-paint((512, 512), unit, -18 * unit, -18 * unit, icon).save(STORE / "icon.png")
+paint((512, 512), unit, -18 * unit, -18 * unit, icon).convert("RGBA").save(STORE / "icon.png")
 
 wide = [rounded(x, 8 + (0 if i % 2 else 5), x + 24, 58 - (0 if i % 2 else 5), 3) for i, x in enumerate((62, 88, 114, 140))]
 feature = paint((1024, 500), 1024 / 160, 0, 41, stacked(wide, 62, 8, 164, 58, (113, 25, 8.5), 1.9))
