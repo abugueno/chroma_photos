@@ -1,0 +1,133 @@
+package dev.chroma.smoke
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.*
+
+// Shows whichever dialog is open. Returns the action that starts a composition from a reference image.
+@Composable
+fun editorDialogs(editor:Editor):()->Unit = with(editor) {
+    val context=LocalContext.current.applicationContext
+    val addPhotos=rememberLauncherForActivityResult(PickMultipleVisualMedia(24)) { files ->
+        if(files.size+album.images.size>24) message("Puedes añadir hasta ${24-album.images.size} fotos.")
+        else if(files.isNotEmpty()) vm.work(true) {
+            val imported=withContext(Dispatchers.IO) { store.importAlbum(files) }
+            val photos=imported.photos.mapIndexed { i,photo -> photo.copy(id=album.photos.size+i) }
+            vm.save()
+            vm.album=Album(album.images+imported.images,album.sources()+imported.uris,album.photos+photos)
+            dialog="photos"
+        }
+    }
+    var pendingTemplate by rememberSaveable { mutableStateOf<String?>(null) }
+    fun createTemplate(preset:Preset,resources:Album) {
+        vm.create(resources,preset.build(resources.photos,scene.format))
+        message("Nuevo proyecto · ${preset.title}")
+    }
+    val templatePhotos=rememberLauncherForActivityResult(PickMultipleVisualMedia(24)) { files ->
+        val preset=pendingTemplate
+        pendingTemplate=null
+        if(files.isNotEmpty() && preset!=null) vm.work(true) {
+            val resources=withContext(Dispatchers.IO) { store.importAlbum(files.take(24)) }
+            if(preset.startsWith("custom:")) {
+                val design=store.layout(preset.removePrefix("custom:"),resources.photos)
+                vm.create(resources,design)
+            } else createTemplate(Preset.valueOf(preset),resources)
+        }
+    }
+    val referencePicker=rememberLauncherForActivityResult(PickVisualMedia()) { uri ->
+        if(uri!=null) vm.work(true) {
+            vm.reference=withContext(Dispatchers.IO) {
+                val bitmap=context.decode(uri,1200)
+                bitmap to bitmap.reference()
+            }
+        }
+    }
+    fun chooseReference() {
+        if(album.images.isEmpty()) { message("Añade primero tus fotos al proyecto.");dialog="photos" }
+        else referencePicker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
+    }
+    vm.reference?.let { (bitmap,analysis) ->
+        ReferencePicker(bitmap,analysis,album,scene.format,scene.pages,{vm.reference=null}) { design ->
+            vm.create(album,design)
+            message("Nuevo proyecto inspirado en la referencia")
+        }
+    }
+    // After a process restart the selection is gone but the open dialog is restored.
+    val active=if(node==null && dialog in setOf("edit","swap","draw","effects","focus","ink")) "" else dialog
+    when(active) {
+        "preview" -> PostPreview(scene,album,::close)
+        "gestures" -> AlertDialog(onDismissRequest=::close,title={Text("Gestos del editor")},
+            text={Text("Un dedo mueve la capa. Arrastra la esquina para girar y escalar.\n\nDos dedos recorren o amplían el lienzo. En Recortar ajustan la foto.\n\nToque breve con dos dedos para deshacer y con tres para rehacer.\n\nElige Cambiar y arrastra hasta otra foto para intercambiarlas.")},
+            confirmButton={TextButton(onClick=::close){Text("Listo")}})
+        "templates" -> TemplatePicker(album,draft,store,::close) { preset ->
+            close()
+            if(album.images.isEmpty()) {
+                pendingTemplate=preset
+                templatePhotos.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
+            } else if(preset.startsWith("custom:")) {
+                val design=store.layout(preset.removePrefix("custom:"),album.photos)
+                vm.create(album,design)
+            } else createTemplate(Preset.valueOf(preset),album)
+        }
+        "photos" -> ProjectPhotos(album,scene,vm.page,::close,{
+            close();addPhotos.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
+        },{placePhoto(it);close()}) { id ->
+            val (resources,updated)=album.without(setOf(id),scene)
+            vm.save()
+            vm.album=resources
+            vm.draft=draft.copy(scene=updated)
+            clear()
+        }
+        "draw" -> if(node!=null) MaskStudio(node,album.images[node.photo.id],::close) { path ->
+            change(node.copy(cut=Cut.RECT,contour=path))
+            close()
+        }
+        "layers","swap" -> LayerPicker(scene,album,if(dialog=="swap") index else null,::close) { i ->
+            if(dialog=="swap") commit(scene.swap(index,i),index)
+            else {
+                select(i)
+                if(!scene.nodes[i].visible(vm.page)) vm.page=(0 until scene.pages).firstOrNull { scene.nodes[i].visible(it) } ?: 0
+            }
+            close()
+        }
+        "effects" -> if(node!=null) EffectEditor(scene,index,vm.page,album,::close) { change(it); close() }
+        "focus" -> if(node!=null) FocusPicker(node,album,::close) { value ->
+            change(if(value.manual!=null) value else node.photo.foci.firstOrNull()?.let { value.focusAt(it).copy(manual=null) } ?: value)
+            close()
+        }
+        "text","edit" -> TextInput(if(dialog=="edit") node else null,::close) { text,font,scale,typeKey ->
+            val base=if(dialog=="edit" && node!=null) node else graphicNode(Kind.TEXT,text=text)
+            val updated=base.resized(base.w*scale,base.h*scale).copy(text=text,font=font,typeKey=typeKey,
+                x=base.x+base.w*(1-scale)/2,y=base.y+base.h*(1-scale)/2).move(0f,0f,scene.pages,scene.format)
+            if(dialog=="edit") change(updated) else add(updated)
+            close()
+        }
+        "bg","pageColor","ink" -> Colors(when(dialog) {
+                "bg" -> scene.background
+                "pageColor" -> scene.backgrounds[vm.page] ?: scene.background
+                else -> node?.ink ?: -1
+            },
+            if(dialog=="bg") "Fondo del carrusel" else if(dialog=="pageColor") "Fondo de página" else "Color",::close) {
+            when(dialog) {
+                "bg" -> commit(scene.copy(background=it,backgrounds=emptyMap()))
+                "pageColor" -> commit(scene.copy(backgrounds=scene.backgrounds+(vm.page to it)))
+                else -> edit { n -> n.copy(ink=it) }
+            }
+            close()
+        }
+        "direction" -> DirectionPicker(album,draft,::close) { chosen ->
+            vm.save(); clear(); vm.page=0; vm.draft=chosen; close()
+        }
+        "remove" -> AlertDialog(onDismissRequest=::close,title={Text("¿Eliminar página ${vm.page+1}?")},
+            text={Text("Se quitarán los elementos exclusivos de esta página. Puedes deshacerlo.")},
+            confirmButton={TextButton(onClick={commit(scene.sequence((0 until scene.pages).filterNot { it==vm.page }));close()}){Text("Eliminar")}},
+            dismissButton={TextButton(onClick=::close){Text("Cancelar")}})
+    }
+    ::chooseReference
+}

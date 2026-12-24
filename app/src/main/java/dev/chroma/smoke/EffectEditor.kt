@@ -4,6 +4,7 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.nativeCanvas
@@ -15,12 +16,12 @@ import kotlin.math.roundToInt
 @Composable
 fun EffectEditor(scene: Scene, index: Int, page: Int, album: Album, close: () -> Unit, apply: (Node) -> Unit) {
     val context=androidx.compose.ui.platform.LocalContext.current
-    val store=remember { Projects(context.applicationContext) }
+    val store=remember { Projects.get(context) }
     var names by remember { mutableStateOf(store.savedNames("style")) }
-    var save by remember { mutableStateOf(false) }
+    var save by rememberSaveable { mutableStateOf(false) }
     val original = scene.nodes[index]
-    var edit by remember(original) { mutableStateOf(original) }
-    var tab by remember { mutableIntStateOf(0) }
+    var edit by rememberSaveable(original) { mutableStateOf(original) }
+    var tab by rememberSaveable { mutableIntStateOf(0) }
     Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize(),color = MaterialTheme.colorScheme.background) {
             Column(Modifier.safeDrawingPadding().padding(horizontal = 16.dp),

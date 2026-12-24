@@ -6,6 +6,7 @@ import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
@@ -14,7 +15,7 @@ import kotlinx.coroutines.*
 
 @Composable
 fun NameDialog(title:String,existing:List<String>,close:()->Unit,save:(String)->Unit) {
-    var name by remember { mutableStateOf("") }
+    var name by rememberSaveable { mutableStateOf("") }
     AlertDialog(onDismissRequest=close,title={Text(title)},text={
         OutlinedTextField(name,{name=it.take(48)},singleLine=true,label={Text("Nombre")},isError=name.trim() in existing)
     },confirmButton={Button(enabled=name.isNotBlank() && name.trim() !in existing,onClick={save(name.trim());close()}){Text("Guardar")}},
@@ -27,8 +28,8 @@ fun TemplatePicker(album:Album,draft:Draft,store:Projects,close:()->Unit,choose:
     val format=draft.scene.format
     var names by remember { mutableStateOf(store.savedNames("layout")) }
     var stars by remember { mutableStateOf(Preset.entries.filter { store.favorite(it.name) }.toSet()) }
-    var tab by remember { mutableIntStateOf(0) }
-    var save by remember { mutableStateOf(false) }
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var save by rememberSaveable { mutableStateOf(false) }
     var remove by remember { mutableStateOf<String?>(null) }
     val previews by produceState<Pair<Album,List<Scene>>?>(null,album,format) {
         value=withContext(Dispatchers.Default) {

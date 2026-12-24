@@ -1,6 +1,10 @@
 package dev.chroma.smoke
 
-fun main() {
+import org.junit.Test
+
+class EngineCheck { @Test fun geometry() = verifyGeometry() }
+
+private fun verifyGeometry() {
     val neutral = List(6) { Photo(it,.8f,0xffeeeeee.toInt()) }
     check(direct(neutral).style == Editorial.GALLERY)
     check(direct(neutral.map { it.copy(light=.1) }).style == Editorial.CINEMA)
@@ -70,11 +74,6 @@ fun main() {
     val adjusted = single.copy(nodes=listOf(centered,blocked)).protectSubjects()
     check(adjusted.first.nodes.first().panX < 0f)
     val guide = Node(face,.608f,.012f,.4f,.3f)
-    val snapped = guide.snapped(2,1f,.02f)
-    check(kotlin.math.abs(snapped.x-.6f)<.00001f && snapped.y==0f)
-    check(guide.snapped(2,1f,.005f)==guide)
-    check(kotlin.math.abs(guide.copy(x=1.61f,y=.69f).snapped(2,1f,.02f).y-.7f)<.00001f)
-    check(kotlin.math.abs(guide.copy(x=-.01f).snapped(2,1f,.02f).x)<.00001f)
     check(magneticAngle(43f)==45f && magneticAngle(-92f)==-90f && magneticAngle(4f)==4f)
     val blocks=listOf(.08f,.357f,.64f).map { guide.copy(x=it,y=.23f,w=.12f,h=.21f) }
     val spaced=single.copy(nodes=blocks).align(1,blocks[1],0,0,.01f)
@@ -109,8 +108,8 @@ fun main() {
     val star = Node(graphic,1.3f,.25f,.2f,.2f,kind=Kind.SHAPE,cut=Cut.STAR)
     val paper = Node(graphic,2f,0f,1f,1f,kind=Kind.PAPER,opacity=.4f)
     val canvas = Scene(3,-1,listOf(title,star,paper),0,Format.SQUARE,free=true,backgrounds=mapOf(2 to 44))
-    val shorter=canvas.removePage(1)
-    check(shorter.pages==2 && shorter.nodes==listOf(title,paper.copy(x=1f)) && shorter.backgrounds[1]==44)
+    val shorter=canvas.sequence(listOf(0,2))
+    check(shorter.pages==2 && shorter.nodes.map { it.kind to it.x }==listOf(Kind.TEXT to .2f,Kind.PAPER to 1f) && shorter.backgrounds[1]==44)
     check(!star.copy(hidden=true).contains(1.4f,.35f))
     check(canvas.reframe(Format.STORY).nodes.first().text=="Lisboa")
     val pair=canvas.transformSelection(setOf(0,1),0,title.copy(x=.3f))
@@ -126,6 +125,18 @@ fun main() {
     check(!validContour(contour+Vertex(Float.NaN,.2f)))
     val masked=single.copy(nodes=listOf(hero.copy(contour=contour)))
     check(masked.reframe(Format.WIDE).nodes.single().contour==contour)
+    // A photo split by reordering pages keeps showing the same part when it is resized.
+    val halves=Scene(3,0,listOf(Node(neutral[0],.5f,0f,2f,1f)),0,Format.SQUARE).sequence(listOf(1,0,2))
+    val part=halves.nodes.first { it.clipMax<100f }
+    val doubled=halves.copy(nodes=listOf(part)).transformSelection(setOf(0),0,part.copy(w=part.w*2,h=part.h*2)).nodes.single()
+    check(kotlin.math.abs(doubled.clipMax/doubled.w-part.clipMax/part.w)<1e-5 && doubled.clipMin==-100f)
+    check(part.resized(part.w).clipMax==part.clipMax)
+    // Orientation belongs to the photo, and its subject turns with it.
+    val turned=hero.copy(turns=1)
+    check(single.keepTreatments(single.copy(nodes=listOf(turned))).nodes.single().turns==1)
+    check(turned.imageAspect==.5f && Focus(.9f,.5f).turned(1)==Focus(.5f,.9f))
+    check(single.copy(nodes=listOf(turned)).protectSubjects().first.nodes.single().panY < -.5f)
+    check(readableInk(0xffffbe45.toInt())!=-1 && readableInk(-1)!=-1 && readableInk(0xff151619.toInt())==-1)
     var total = 0
     val cases = (1..12).flatMap { n -> (1..6).map { n to it } } + listOf(6 to 8,15 to 8,30 to 10,50 to 12)
     for (format in Format.entries) for ((n,p) in cases) for (style in 0..2) for (seed in 0..5) {

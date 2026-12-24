@@ -2,24 +2,16 @@ package dev.chroma.smoke
 
 import kotlin.math.*
 
-data class Focus(val x: Float,val y: Float,val rx: Float=.045f,val ry: Float=.045f,val face: Boolean=false)
-
-fun Node.snapped(pages: Int,height: Float,tolerance: Float): Node {
-    val a = tilt*PI/180
-    val halfW = ((abs(cos(a))*w+abs(sin(a))*h)/2).toFloat()
-    val halfH = ((abs(sin(a))*w+abs(cos(a))*h)/2).toFloat()
-    fun nearest(left: Float,right: Float,targets: List<Float>): Float {
-        var best = Float.POSITIVE_INFINITY
-        for (edge in targets) for (d in listOf(edge-left,edge-right)) if (abs(d)<abs(best)) best=d
-        return if (abs(best)<=tolerance) best else 0f
+data class Focus(val x: Float,val y: Float,val rx: Float=.045f,val ry: Float=.045f,val face: Boolean=false) : java.io.Serializable {
+    fun turned(turns: Int) = when(turns.mod(4)) {
+        1 -> copy(x=1-y,y=x,rx=ry,ry=rx)
+        2 -> copy(x=1-x,y=1-y)
+        3 -> copy(x=y,y=1-x,rx=ry,ry=rx)
+        else -> this
     }
-    val extraX = halfW-w/2
-    val extraY = halfH-h/2
-    return copy(x=x+nearest(x-extraX,x+w+extraX,(0..pages).map { it.toFloat() }),
-        y=y+nearest(y-extraY,y+h+extraY,listOf(0f,height)))
 }
 
-// Evaluate the same aperture and cover scale as the renderer for generated (unrotated) images.
+// Evaluate the same aperture and cover scale as the renderer for generated images.
 data class Window(val left: Float,val top: Float,val width: Float,val height: Float)
 fun aperture(frame: Frame,w: Float,h: Float): Window {
     val e = min(w,h)
@@ -38,11 +30,11 @@ fun Scene.protectSubjects(): Pair<Scene,Double> {
     var loss = 0.0
     val adjusted = nodes.mapIndexed { index,n ->
         if (n.locked) return@mapIndexed n
-        val points = n.manual?.let { listOf(it) } ?: n.photo.foci
+        val points = (n.manual?.let { listOf(it) } ?: n.photo.foci).map { it.turned(n.turns) }
         if (points.isEmpty()) return@mapIndexed n
         val box = aperture(n.frame,n.w,n.h)
-        val ih = max(box.height,box.width/n.photo.aspect)
-        val iw = ih*n.photo.aspect
+        val ih = max(box.height,box.width/n.imageAspect)
+        val iw = ih*n.imageAspect
         val ex = (iw-box.width)/2
         val ey = (ih-box.height)/2
         val angle = n.tilt*PI/180
@@ -168,16 +160,10 @@ fun Node.withImage(source: Node) = copy(photo=source.photo,finish=finish.copy(ex
 
 fun Node.focusAt(point: Focus): Node {
     val box = aperture(frame,w,h)
-    val odd = turns%2!=0
-    val ratio = if (odd) 1/photo.aspect else photo.aspect
+    val ratio = imageAspect
     val height = max(box.height,box.width/ratio)*zoom
     val width = height*ratio
-    val (u,v) = when(turns%4) {
-        1 -> 1-point.y to point.x
-        2 -> 1-point.x to 1-point.y
-        3 -> point.y to 1-point.x
-        else -> point.x to point.y
-    }
+    val (u,v) = point.turned(turns)
     fun pan(value: Float,total: Float,window: Float) =
         if (total-window<.00001f) 0f else ((1-2*value)*total/(total-window)).coerceIn(-1f,1f)
     return copy(manual=point,panX=pan(u,width,box.width),panY=pan(v,height,box.height))
@@ -200,7 +186,7 @@ fun Scene.varyUnlocked(round: Int): Scene {
     return (1 until free.size).map { step ->
         val changed = nodes.toMutableList()
         free.forEachIndexed { k,i ->
-            changed[i]=nodes[i].withImage(source[(k+step)%free.size]).copy(zoom=1f,turns=0,panX=0f,panY=0f)
+            changed[i]=nodes[i].withImage(source[(k+step)%free.size]).copy(zoom=1f,panX=0f,panY=0f)
         }
         copy(nodes=changed,seed=round).protectSubjects()
     }.minBy { (s,cost) -> ranker.cost(s)+cost }.first

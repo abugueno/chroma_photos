@@ -8,6 +8,7 @@ import androidx.compose.foundation.pager.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -15,7 +16,7 @@ import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.*
 import kotlinx.coroutines.*
 
-data class ProjectEntry(val id:Long,val post:Boolean,val pages:Int,val exported:Boolean,val name:String="",val favorite:Boolean=false) {
+data class ProjectEntry(val id:Long,val post:Boolean,val pages:Int,val exported:Boolean,val name:String="",val favorite:Boolean=false) : java.io.Serializable {
     val key get()=if(post) "post:$id" else id.toString()
     val date:String get()=android.text.format.DateFormat.format("dd MMM yyyy · HH:mm",id).toString()
 }
@@ -39,11 +40,11 @@ private fun Cover(store:Projects,entry:ProjectEntry,page:Int,large:Boolean,modif
 
 @Composable
 fun ProjectGallery(store:Projects,current:Long,close:()->Unit,choose:(ProjectEntry)->Unit,
-                   deletedCurrent:()->Unit,archive:()->Long,backup:()->Unit,restore:()->Unit,duplicate:()->Unit) {
-    var posts by remember { mutableStateOf(false) }
-    var starred by remember { mutableStateOf(false) }
-    var editing by remember { mutableStateOf<ProjectEntry?>(null) }
-    var selected by remember { mutableStateOf<ProjectEntry?>(null) }
+                   delete:(ProjectEntry,()->Unit)->Unit,archive:()->Long,backup:()->Unit,restore:()->Unit,duplicate:()->Unit) {
+    var posts by rememberSaveable { mutableStateOf(false) }
+    var starred by rememberSaveable { mutableStateOf(false) }
+    var editing by rememberSaveable { mutableStateOf<ProjectEntry?>(null) }
+    var selected by rememberSaveable { mutableStateOf<ProjectEntry?>(null) }
     var refresh by remember { mutableLongStateOf(0L) }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf(false) }
@@ -136,23 +137,21 @@ fun ProjectGallery(store:Projects,current:Long,close:()->Unit,choose:(ProjectEnt
             }
         }
         editing?.let { entry ->
-            var name by remember(entry) { mutableStateOf(entry.name) }
-            var favorite by remember(entry) { mutableStateOf(entry.favorite) }
-            var deleting by remember(entry) { mutableStateOf(false) }
+            var name by rememberSaveable(entry) { mutableStateOf(entry.name) }
+            var favorite by rememberSaveable(entry) { mutableStateOf(entry.favorite) }
+            var deleting by rememberSaveable(entry) { mutableStateOf(false) }
             AlertDialog(onDismissRequest={editing=null},title={Text(if(deleting) "¿Eliminar este trabajo?" else "Organizar")},
                 text={
-                    if(deleting) Text("Se eliminará esta versión local. Tus originales de la galería y las demás versiones se conservan.")
+                    if(deleting) Text("Se eliminará esta versión local. También se borran sus copias privadas de las fotos si ningún otro trabajo las usa. Tus originales de la galería y las demás versiones se conservan.")
                     else Column {
                         OutlinedTextField(name,{name=it.take(60)},singleLine=true,label={Text("Nombre")})
                         TextButton(onClick={favorite=!favorite}) { Text(if(favorite) "★ Favorito" else "☆ Añadir a favoritos") }
                         TextButton(onClick={deleting=true}) { Text("Eliminar") }
                     }
                 },confirmButton={Button(onClick={
-                    if(deleting) {
-                        store.delete(entry)
-                        if(!entry.post && entry.id==current) deletedCurrent()
-                    } else store.describe(entry,name,favorite)
-                    editing=null;refresh++
+                    editing=null
+                    if(deleting) delete(entry) { refresh++ }
+                    else { store.describe(entry,name,favorite);refresh++ }
                 }) {Text(if(deleting) "Sí, eliminar" else "Guardar")}},
                 dismissButton={TextButton(onClick={editing=null}){Text("Cancelar")}})
         }

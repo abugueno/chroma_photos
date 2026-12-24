@@ -35,7 +35,7 @@ private fun Slide(scene: Scene, album: Album, page: Int) {
             renderLock.withLock {
                 val format = scene.format
                 val output = Bitmap.createBitmap(format.widthPx,format.heightPx,Bitmap.Config.ARGB_8888)
-                renderer.draw(android.graphics.Canvas(output),output.width.toFloat(),scene,page) { id ->
+                renderer.draw(android.graphics.Canvas(output),output.width.toFloat(),scene,page,reusing { id ->
                     ensureActive()
                     try {
                         context.originalPhoto(album,id)
@@ -44,7 +44,7 @@ private fun Slide(scene: Scene, album: Album, page: Int) {
                         reduced = true
                         album.images[id]
                     }
-                }
+                })
                 output.asImageBitmap()
             }
         }

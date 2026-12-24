@@ -7,6 +7,7 @@ import androidx.compose.foundation.gestures.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
@@ -18,7 +19,7 @@ import androidx.compose.ui.window.DialogProperties
 
 @Composable
 fun MaskStudio(node: Node, bitmap: Bitmap, close: ()->Unit, apply: (List<Vertex>)->Unit) {
-    var path by remember { mutableStateOf(node.contour) }
+    var path by rememberSaveable { mutableStateOf(node.contour) }
     var prior by remember { mutableStateOf<List<Vertex>?>(null) }
     var preview by remember { mutableStateOf(false) }
     var drawing by remember { mutableStateOf(false) }
@@ -27,7 +28,7 @@ fun MaskStudio(node: Node, bitmap: Bitmap, close: ()->Unit, apply: (List<Vertex>
     val ratio = box.width/box.height
     val scaled = minOf(1f,ratio)
     val sample = node.copy(frame=Frame.NONE,x=0f,y=0f,w=scaled,h=scaled/ratio,
-        tilt=0f,opacity=1f,contour=emptyList(),cut=Cut.RECT)
+        tilt=0f,opacity=1f,contour=emptyList(),cut=Cut.RECT,clipMin=-100f,clipMax=100f)
     val scene = Scene(1,0xff252528.toInt(),listOf(sample),0,Format.SQUARE)
     Dialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)) {
         Surface(Modifier.fillMaxSize(),color=CanvasBg) {

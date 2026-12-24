@@ -1,6 +1,6 @@
 # CHROMA Photos
 
-Editor local de carruseles fotográficos para Android. Prototipo 0.2 con Kotlin y Jetpack Compose.
+Editor local de carruseles fotográficos para Android. Prototipo 0.11 con Kotlin y Jetpack Compose.
 
 ## Free Studio
 
@@ -28,7 +28,7 @@ Cada importación guarda copias privadas en el dispositivo. Al abrir la app se r
 
 Toca una foto. Usa Zoom − y Zoom + para cambiar la ampliación entre 100 y 400 %, gira en pasos de 90° o desliza la barra lateralmente para cambiar el orden de las capas. Regenerar el diseño sustituye los ajustes manuales. Deshacer solo conserva el historial de la sesión actual.
 
-Los proyectos ocupan espacio local y se pierden al desinstalar o borrar datos. Todavía no hay eliminación individual ni copia de seguridad de proyectos editables. La aplicación no solicita permiso de Internet. Las fotos y los archivos generados permanecen fuera del repositorio.
+Los proyectos ocupan espacio local y se pierden al desinstalar o borrar datos. En **Proyectos**, usa **Respaldar** para guardar el proyecto actual con sus imágenes en un ZIP y **Restaurar** para recuperarlo como proyecto nuevo. El menú **•••** permite nombrar, marcar o eliminar un trabajo. Al eliminarlo se borran también sus copias privadas de las fotos, salvo las que use otro proyecto o post. La aplicación no solicita permiso de Internet. Las fotos y los archivos generados permanecen fuera del repositorio.
 
 | Formato | Píxeles por página |
 |---|---|
@@ -51,7 +51,7 @@ source ./android-env.sh
 bash tests/check.sh
 ```
 
-La prueba de geometría usa el compilador Kotlin incluido en la distribución de Gradle del proyecto. Se probaron 8208 combinaciones de formatos, cantidades, estilos y semillas. En un emulador ARM64 API 37 se comprobó el arranque y la exportación de 18 JPG (tres por formato), sus dimensiones y la restauración de 4:3 mediante Deshacer desde 16:9. Se reimportó un JPG y se exportó en dos páginas tras inicializar el factor de muestreo en 1 para evitar una división por cero. Pendientes la validación con fotografías reales y las pruebas de rendimiento en teléfono físico.
+El script funciona en macOS y Linux. Respeta JAVA_HOME y ANDROID_HOME si ya están definidos y no necesita emulador. Las pruebas están en `app/src/test` y cubren la geometría del motor, los proyectos y su migración, los respaldos, el dibujo, la resolución de exportación y el estado del editor. GitHub Actions las ejecuta y compila la app en cada cambio. El motor se prueba con 8208 combinaciones de formatos, cantidades, estilos y semillas. En un emulador ARM64 API 37 se comprobó el arranque y la exportación de 18 JPG (tres por formato), sus dimensiones y la restauración de 4:3 mediante Deshacer desde 16:9. Se reimportó un JPG y se exportó en dos páginas tras inicializar el factor de muestreo en 1 para evitar una división por cero. Pendientes la validación con fotografías reales y las pruebas de rendimiento en teléfono físico.
 
 ## Tira de película
 
@@ -65,7 +65,7 @@ Toca una foto y abre **Efectos**. El panel muestra la página actual. **Aplicar*
 - **Texturas** permite combinar grano, viñeta y fuga de luz con intensidad independiente. El grano se genera con semilla fija.
 - **Marcos** incluye TV CRT con carcasa, pantalla redondeada, reflejo y líneas de barrido, y VHS con indicador de reproducción, contador decorativo y ruido de seguimiento. Los fotogramas de una tira conservan su marco compartido.
 
-Al regenerar, cada foto mantiene filtro y texturas. Los marcos y el recorte siguen el diseño nuevo. El análisis cromático usa el original. Los efectos se guardan como parámetros y se dibujan en la vista previa y la exportación sin alterar los archivos de origen.
+Al regenerar, cada foto mantiene filtro, texturas y giro. Los marcos y el recorte siguen el diseño nuevo. El análisis cromático usa el original. Los efectos se guardan como parámetros y se dibujan en la vista previa y la exportación sin alterar los archivos de origen.
 
 ## Dirección artística
 
