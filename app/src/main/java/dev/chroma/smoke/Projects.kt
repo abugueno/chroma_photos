@@ -9,13 +9,48 @@ import java.util.zip.*
 import org.json.JSONArray
 import org.json.JSONObject
 
-class Projects(private val context: Context) {
+class Projects internal constructor(private val context: Context) {
+    companion object {
+        @Volatile private var shared: Projects? = null
+        fun get(context: Context): Projects = shared ?: synchronized(this) {
+            shared ?: Projects(context.applicationContext).also { shared=it }
+        }
+    }
     private val prefs = context.getSharedPreferences("projects-v1", Context.MODE_PRIVATE)
+    private val drafts = Documents(File(context.filesDir,"projects"))
+    private val posts = Documents(File(context.filesDir,"posts"))
+    private val photoRoot = File(context.filesDir,"photos")
+    private var migrated = false
+    private var issued = 0L
     val last get() = prefs.getLong("last",0)
-    fun ids() = prefs.all.keys.mapNotNull { it.toLongOrNull() }.sortedDescending()
+    fun ids(): List<Long> { migrate(); return drafts.ids() }
+
+    // Until 0.10 every project lived in one preferences file. Remove an entry only once all copies are on disk.
+    @Synchronized private fun migrate() {
+        if (migrated) return
+        val legacy = prefs.all.filter { (key,value) -> value is String && key.removePrefix("post:").toLongOrNull()!=null }
+        for ((key,value) in legacy) {
+            val target = if (key.startsWith("post:")) posts else drafts
+            val id = key.removePrefix("post:").toLong()
+            if (id !in target) target.write(id,value as String)
+        }
+        if (legacy.isNotEmpty()) {
+            val edit = prefs.edit()
+            legacy.keys.forEach(edit::remove)
+            check(edit.commit())
+        }
+        migrated = true
+    }
+
+    @Synchronized fun newId(): Long {
+        var id = maxOf(System.currentTimeMillis(),issued+1)
+        while (id in drafts || id in posts) id++
+        issued = id
+        return id
+    }
 
     fun importAlbum(files: List<Uri>, vector: Boolean = false): Album {
-        val dir = File(context.filesDir, "photos/${java.util.UUID.randomUUID()}")
+        val dir = File(photoRoot,java.util.UUID.randomUUID().toString())
         check(dir.mkdirs())
         try {
             val copies = files.mapIndexed { i, uri ->
@@ -73,15 +108,17 @@ class Projects(private val context: Context) {
     }
 
     fun save(id:Long,album:Album,draft:Draft,page:Int) {
-        prefs.edit().putString(id.toString(),encode(album,draft,page)).putLong("last",id).apply()
+        migrate()
+        drafts.write(id,encode(album,draft,page))
+        if (last!=id) markOpened(id)
     }
 
     // Snapshot the layer data. Imported originals are immutable and may be shared by projects.
     fun archive(album:Album,draft:Draft,exported:Boolean):Long {
-        var id=System.currentTimeMillis()
-        while(prefs.contains("post:$id")) id++
+        migrate()
+        val id=newId()
         val data=JSONObject(encode(album,draft,0)).put("exported",exported)
-        check(prefs.edit().putString("post:$id",data.toString()).commit())
+        posts.write(id,data.toString())
         return id
     }
 
@@ -90,11 +127,23 @@ class Projects(private val context: Context) {
         library.edit().putString("name:${entry.key}",title.trim()).putBoolean("star:${entry.key}",favorite).apply()
     }
     fun delete(entry:ProjectEntry) {
-        val edit=prefs.edit().remove(entry.key)
-        if(!entry.post && entry.id==last) edit.remove("last")
-        edit.apply()
+        migrate()
+        (if(entry.post) posts else drafts).delete(entry.id)
+        if(!entry.post && entry.id==last) prefs.edit().remove("last").apply()
         library.edit().remove("name:${entry.key}").remove("star:${entry.key}").apply()
     }
+    // Private copies can be shared by several projects and posts. If any document cannot be read, delete nothing.
+    fun sweep(live: Collection<Uri>): Int {
+        migrate()
+        val keep = live.mapNotNullTo(mutableSetOf(),::photoKey)
+        for (store in listOf(drafts,posts)) for (id in store.ids()) {
+            val files = JSONObject(store.read(id)).getJSONArray("files")
+            for (i in 0 until files.length()) photoKey(Uri.parse(files.getString(i)))?.let(keep::add)
+        }
+        return sweepPhotos(photoRoot,keep)
+    }
+    private fun photoKey(uri: Uri): String? = if (uri.scheme!="file") null else
+        uri.pathSegments.takeLast(2).joinToString("/")
     fun savedNames(kind:String)=library.all.keys.filter { it.startsWith("$kind/") }.map { it.substringAfter('/') }.sorted()
     fun removeSaved(kind:String,name:String) { library.edit().remove("$kind/$name").apply() }
     fun favorite(name:String)=library.getBoolean("preset:$name",false)
@@ -107,7 +156,7 @@ class Projects(private val context: Context) {
         val mapping=mutableMapOf<Int,Photo>()
         return scene.copy(free=true,nodes=scene.nodes.map { n ->
             if(n.kind!=Kind.PHOTO) n else n.copy(photo=mapping.getOrPut(n.photo.id) { photos[mapping.size%photos.size] },
-                manual=null,panX=0f,panY=0f)
+                manual=null,panX=0f,panY=0f,zoom=1f,turns=0)
         }).protectSubjects().first
     }
     fun saveStyle(name:String,node:Node) {
@@ -120,16 +169,22 @@ class Projects(private val context: Context) {
             frame=if(node.roll==0) n.frame else node.frame)
     }
 
-    fun entries(posts:Boolean):List<ProjectEntry> = prefs.all.mapNotNull { (key,value) ->
-        if(key.startsWith("post:")!=posts) return@mapNotNull null
-        val id=key.removePrefix("post:").toLongOrNull() ?: return@mapNotNull null
-        val data=runCatching { JSONObject(value as String) }.getOrNull() ?: return@mapNotNull null
-        ProjectEntry(id,posts,data.optInt("pages",1),data.optBoolean("exported"),
-            library.getString("name:$key","").orEmpty(),library.getBoolean("star:$key",false))
-    }.sortedByDescending { it.id }
+    fun entries(posts:Boolean):List<ProjectEntry> {
+        migrate()
+        val store=if(posts) this.posts else drafts
+        return store.ids().mapNotNull { id ->
+            val data=runCatching { JSONObject(store.read(id)) }.getOrNull() ?: return@mapNotNull null
+            val key=if(posts) "post:$id" else id.toString()
+            ProjectEntry(id,posts,data.optInt("pages",1),data.optBoolean("exported"),
+                library.getString("name:$key","").orEmpty(),library.getBoolean("star:$key",false))
+        }
+    }
 
-    private fun read(entry:ProjectEntry)=JSONObject(requireNotNull(prefs.getString(
-        if(entry.post) "post:${entry.id}" else entry.id.toString(),null)))
+    private fun load(id:Long,post:Boolean=false):JSONObject {
+        migrate()
+        return JSONObject((if(post) posts else drafts).read(id))
+    }
+    private fun read(entry:ProjectEntry)=load(entry.id,entry.post)
     fun copyPost(entry:ProjectEntry)=parse(read(entry))
 
     fun thumbnail(entry:ProjectEntry,page:Int,width:Int):Bitmap {
@@ -157,10 +212,10 @@ class Projects(private val context: Context) {
     }
 
     fun backup(id: Long, destination: Uri) {
-        val data = JSONObject(requireNotNull(prefs.getString(id.toString(),null)))
+        val data = load(id)
         val files = data.getJSONArray("files")
         val sources = List(files.length()) { Uri.parse(files.getString(it)) }
-        val root = File(context.filesDir,"photos").canonicalPath + "/"
+        val root = photoRoot.canonicalPath + "/"
         sources.forEachIndexed { i, uri ->
             if (uri.scheme != "sample") {
                 require(uri.scheme=="file" && File(requireNotNull(uri.path)).canonicalPath.startsWith(root))
@@ -170,6 +225,9 @@ class Projects(private val context: Context) {
         val manifest = data.toString().toByteArray()
         require(manifest.size<=4*1024*1024 && sources.size<=24)
         require(sources.sumOf { if(it.scheme=="file") File(it.path!!).length() else 0L } <= 1024L*1024*1024)
+        val fonts = fontKeys(data)
+        // Check every source before touching the destination.
+        require(sources.all { it.scheme!="file" || File(it.path!!).isFile } && fonts.all { ImportedFonts.file(it).isFile })
         ZipOutputStream(requireNotNull(context.contentResolver.openOutputStream(destination,"wt")).buffered()).use { zip ->
             zip.putNextEntry(ZipEntry("project.json"))
             zip.write(manifest)
@@ -179,7 +237,7 @@ class Projects(private val context: Context) {
                     File(uri.path!!).inputStream().use { it.copyTo(zip) }
                 }
             }
-            fontKeys(data).forEach { key ->
+            fonts.forEach { key ->
                 zip.putNextEntry(ZipEntry("fonts/$key"))
                 ImportedFonts.file(key).inputStream().use { it.copyTo(zip) }
             }
@@ -189,7 +247,7 @@ class Projects(private val context: Context) {
 
     // Only extract numbered assets into a fresh private directory. Never use an archive path on disk.
     fun restore(source: Uri): Triple<Album,Draft,Int> {
-        val dir = File(context.filesDir,"photos/${java.util.UUID.randomUUID()}")
+        val dir = File(photoRoot,java.util.UUID.randomUUID().toString())
         check(dir.mkdirs())
         try {
             val data = ZipInputStream(requireNotNull(context.contentResolver.openInputStream(source)).buffered()).use { zip ->
@@ -249,7 +307,7 @@ class Projects(private val context: Context) {
 
     fun markOpened(id:Long) { prefs.edit().putLong("last",id).apply() }
 
-    fun open(id: Long) = parse(JSONObject(requireNotNull(prefs.getString(id.toString(),null))))
+    fun open(id: Long) = parse(load(id))
 
     private fun parse(data:JSONObject,metadataOnly:Boolean=false): Triple<Album,Draft,Int> {
         require(data.getInt("version")==1)

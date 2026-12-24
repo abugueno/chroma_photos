@@ -87,7 +87,7 @@ adb devices -l
 adb -s SERIAL install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-Sustituir SERIAL por el identificador del teléfono. Si falla la firma, detenerse y recuperar la clave original. No desinstalar ni borrar datos. La app tiene allowBackup desactivado. Antes de migrar formatos, respaldar juntos shared_prefs/projects-v1.xml y files/photos en almacenamiento privado y comprobar la restauración en un dispositivo de prueba. Un JPEG exportado no conserva las capas.
+Sustituir SERIAL por el identificador del teléfono. Si falla la firma, detenerse y recuperar la clave original. No desinstalar ni borrar datos. La app tiene allowBackup desactivado. Antes de migrar formatos, respaldar juntos files/projects, files/posts, files/photos, files/fonts y shared_prefs en almacenamiento privado y comprobar la restauración en un dispositivo de prueba. Un JPEG exportado no conserva las capas.
 
 Prueba automatizada en ChromaTest, de 0.2 (2) a 0.3 (3). Coincidieron los cinco SHA-256 del archivo de proyectos y los cuatro archivos de imágenes. Se reabrió el último de seis proyectos. Al seleccionar un SVG con máscara, Transformar quedaba fuera de pantalla. Se movió junto a Listo y se quitó Añadir, que también cerraba la selección. Al arrastrar el nuevo control de esquina, el ancho pasó de 0,77 a 0,571 del lienzo y el ángulo a −34,69°. Deshacer recuperó en un paso la geometría inicial.
 

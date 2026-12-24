@@ -63,7 +63,7 @@ private fun editorialCost(scene: Scene): Double {
     val cover = scene.nodes.filter { it.visible(0) }.maxBy { min(it.w,1f)*it.h }
     val colorJumps = reading.zipWithNext().sumOf { (a,b) -> distance(a.photo.color,b.photo.color) }
     val crop = scene.nodes.sumOf {
-        val ratio = it.w/it.h/it.photo.aspect
+        val ratio = it.w/it.h/it.imageAspect
         (1.0-min(ratio,1/ratio)) * (1+sqrt((it.w*it.h).toDouble()))
     }
     return crop + colorJumps/1550.0 - cover.photo.contrast*1.6 -

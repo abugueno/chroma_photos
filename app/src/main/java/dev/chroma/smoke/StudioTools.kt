@@ -6,6 +6,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.*
@@ -40,7 +41,7 @@ fun Tool(label:String,on:Boolean=false,enabled:Boolean=true,action:()->Unit) {
 
 @Composable
 fun Colors(initial:Int,title:String,close:()->Unit,accept:(Int)->Unit) {
-    var hex by remember { mutableStateOf("%06X".format(initial and 0xffffff)) }
+    var hex by rememberSaveable { mutableStateOf("%06X".format(initial and 0xffffff)) }
     val color=hex.takeIf { it.length==6 }?.toIntOrNull(16)?.or(0xff000000.toInt())
     AlertDialog(onDismissRequest=close,title={Text(title)},text={
         Column {
@@ -63,13 +64,13 @@ fun Colors(initial:Int,title:String,close:()->Unit,accept:(Int)->Unit) {
 
 @Composable
 fun TextInput(initial:Node?,close:()->Unit,accept:(String,Int,Float,String)->Unit) {
-    var text by remember { mutableStateOf(initial?.text.orEmpty()) }
-    var font by remember { mutableIntStateOf(initial?.font ?: 0) }
-    var scale by remember { mutableFloatStateOf(1f) }
+    var text by rememberSaveable { mutableStateOf(initial?.text.orEmpty()) }
+    var font by rememberSaveable { mutableIntStateOf(initial?.font ?: 0) }
+    var scale by rememberSaveable { mutableFloatStateOf(1f) }
     val focus=remember { FocusRequester() }
     val context=androidx.compose.ui.platform.LocalContext.current
     val scope=rememberCoroutineScope()
-    var typeKey by remember { mutableStateOf(initial?.typeKey.orEmpty()) }
+    var typeKey by rememberSaveable { mutableStateOf(initial?.typeKey.orEmpty()) }
     var keys by remember { mutableStateOf(ImportedFonts.keys) }
     var invalid by remember { mutableStateOf(false) }
     val picker=androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
@@ -129,8 +130,8 @@ fun TextInput(initial:Node?,close:()->Unit,accept:(String,Int,Float,String)->Uni
 
 @Composable
 fun NewStudio(close:()->Unit,create:(Format,Int)->Unit) {
-    var format by remember { mutableStateOf(Format.PORTRAIT) }
-    var pages by remember { mutableIntStateOf(1) }
+    var format by rememberSaveable { mutableStateOf(Format.PORTRAIT) }
+    var pages by rememberSaveable { mutableIntStateOf(1) }
     AlertDialog(onDismissRequest=close,title={Text("Nuevo Free Studio")},text={
         Column(Modifier.verticalScroll(rememberScrollState())) {
             Text("Formato del lienzo")

@@ -1,5 +1,6 @@
 package dev.chroma.smoke
 
+import java.io.Serializable
 import kotlin.math.*
 import kotlin.random.Random
 
@@ -13,14 +14,14 @@ enum class Format(val label: String, val widthPx: Int, val heightPx: Int) {
 
     val height get() = heightPx.toFloat() / widthPx
 }
-data class Photo(val id: Int, val aspect: Float, val color: Int, val light: Double = .5, val contrast: Double = .2, val saturation: Double = .3, val foci: List<Focus> = emptyList())
+data class Photo(val id: Int, val aspect: Float, val color: Int, val light: Double = .5, val contrast: Double = .2, val saturation: Double = .3, val foci: List<Focus> = emptyList()) : Serializable
 data class Direction(val background: Int, val margin: Float, val gap: Float)
 enum class Frame { NONE, PRINT, FILM, CRT, VHS }
 enum class Look(val label: String) {
     ORIGINAL("Original"), WARM("Cálido"), COOL("Frío"), CINEMA("Cine"), FADED("Lavado"), MONO("B/N")
 }
 data class Finish(val exposure:Float=0f,val contrast:Float=0f,val warmth:Float=0f,
-    val shadow:Float=0f,val border:Float=0f,val radius:Float=0f,val borderColor:Int=-1)
+    val shadow:Float=0f,val border:Float=0f,val radius:Float=0f,val borderColor:Int=-1) : Serializable
 data class Node(val photo: Photo, val x: Float, val y: Float, val w: Float, val h: Float, val zoom: Float = 1f, val turns: Int = 0, val frame: Frame = Frame.NONE, val panX: Float = 0f, val panY: Float = 0f,
     val tilt: Float = 0f, val roll: Int = 0, val number: Int = 0,
     val look: Look = Look.ORIGINAL, val strength: Float = 1f, val grain: Float = 0f,
@@ -29,7 +30,15 @@ data class Node(val photo: Photo, val x: Float, val y: Float, val w: Float, val 
     val kind: Kind = Kind.PHOTO, val text: String = "", val ink: Int = 0xff19191b.toInt(),
     val cut: Cut = Cut.RECT, val opacity: Float = 1f, val hidden: Boolean = false,
     val group: Int = 0, val font: Int = 0, val contour: List<Vertex> = emptyList(),
-    val finish:Finish=Finish(),val typeKey:String="",val clipMin:Float=-100f,val clipMax:Float=100f) {
+    val finish:Finish=Finish(),val typeKey:String="",val clipMin:Float=-100f,val clipMax:Float=100f) : Serializable {
+    // Proportion of the picture as displayed, after quarter turns.
+    val imageAspect get() = if (turns%2 != 0) 1/photo.aspect else photo.aspect
+    // Clip limits are measured from x, so they have to follow the width. ±100 means unclipped.
+    fun resized(width: Float, height: Float = h): Node {
+        val scale = width/w
+        return copy(w=width,h=height,clipMin=if(clipMin>-100f) clipMin*scale else clipMin,
+            clipMax=if(clipMax<100f) clipMax*scale else clipMax)
+    }
     fun contains(px: Float, py: Float): Boolean {
         if(hidden || px<x+clipMin || px>x+clipMax) return false
         val a = tilt * PI / 180
@@ -128,7 +137,7 @@ val layout = LayoutIntelligence { photos, pages, art, seed, format ->
 }
 
 val ranker = CreativeRanking { scene ->
-    val crop = scene.nodes.sumOf { abs(ln((it.w / it.h / it.photo.aspect).toDouble())) }
+    val crop = scene.nodes.sumOf { abs(ln((it.w / it.h / it.imageAspect).toDouble())) }
     val jumps = scene.nodes.zipWithNext().sumOf { (a,b) ->
         listOf(0,8,16).sumOf { abs((a.photo.color shr it and 255) - (b.photo.color shr it and 255)) }
     }
@@ -228,17 +237,17 @@ fun List<Node>.transformRoll(id: Int, target: Node, pages: Int, height: Float): 
     val x = target.x.coerceIn(minX,maxX)
     val y = target.y.coerceIn(0f,height-target.h)
     return map { if (it.roll != anchor.roll) it else
-        it.copy(x=x+(it.x-anchor.x)*scale,y=y,w=target.w,h=target.h) }
+        it.resized(target.w,target.h).copy(x=x+(it.x-anchor.x)*scale,y=y) }
 }
 
-// Treatments belong to the photo. The new layout supplies frames and geometry.
+// Treatments and orientation belong to the photo. The new layout supplies frames and geometry.
 fun Scene.keepTreatments(previous: Scene?): Scene {
     if (previous == null) return this
     val byId = previous.nodes.associateBy { it.photo.id }
     return copy(nodes = nodes.map { next ->
         val old = byId[next.photo.id] ?: return@map next
         next.copy(look = old.look, strength = old.strength, grain = old.grain,
-            vignette = old.vignette, leak = old.leak, manual = old.manual,finish=old.finish)
+            vignette = old.vignette, leak = old.leak, manual = old.manual,turns = old.turns,finish=old.finish)
     })
 }
 
@@ -249,18 +258,14 @@ enum class Cut(val title: String) {
 }
 val graphic = Photo(-1,1f,0)
 
-fun Scene.removePage(page: Int): Scene {
-    require(pages>1 && page in 0 until pages)
-    val colors=backgrounds.filterKeys { it!=page }.mapKeys { (i,_) -> if(i>page) i-1 else i }
-    return copy(pages=pages-1,backgrounds=colors,nodes=nodes.mapNotNull { n ->
-        when {
-            n.x >= page+1 -> n.copy(x=n.x-1)
-            n.x+n.w <= page -> n
-            n.x >= page && n.x+n.w <= page+1 -> null
-            n.x >= page -> n.copy(x=page.toFloat())
-            else -> n
-        }
-    })
+// Pick the ink with the higher contrast ratio against the background.
+fun readableInk(background: Int): Int {
+    fun linear(shift: Int): Double {
+        val c = (background shr shift and 255)/255.0
+        return if (c <= .04045) c/12.92 else ((c+.055)/1.055).pow(2.4)
+    }
+    val luminance = .2126*linear(16)+.7152*linear(8)+.0722*linear(0)
+    return if (luminance < .2) -1 else 0xff18191b.toInt()
 }
 
 fun Scene.transformSelection(ids: Set<Int>, anchor: Int, target: Node): Scene {
@@ -269,7 +274,7 @@ fun Scene.transformSelection(ids: Set<Int>, anchor: Int, target: Node): Scene {
     val sx=target.w/origin.w
     val sy=target.h/origin.h
     val changed = nodes.mapIndexed { i,n ->
-        if (i !in ids) n else n.copy(x=target.x+(n.x-origin.x)*sx,y=target.y+(n.y-origin.y)*sy,w=n.w*sx,h=n.h*sy)
+        if (i !in ids) n else n.resized(n.w*sx,n.h*sy).copy(x=target.x+(n.x-origin.x)*sx,y=target.y+(n.y-origin.y)*sy)
     }
     if (ids.any { val n=changed[it]; n.x>=pages || n.x+n.w<=0 || n.y>=format.height || n.y+n.h<=0 }) return this
     return copy(nodes=changed)
@@ -301,7 +306,7 @@ fun Scene.arrange(ids:Set<Int>, mode:String,page:Int):Scene {
 }
 
 // Freehand coordinates are normalized to the inner aperture, never device pixels.
-data class Vertex(val x: Float,val y: Float)
+data class Vertex(val x: Float,val y: Float) : Serializable
 fun validContour(points: List<Vertex>): Boolean {
     if (points.size !in 3..1024 || points.any { it.x !in 0f..1f || it.y !in 0f..1f }) return false
     val area = points.indices.sumOf { i ->

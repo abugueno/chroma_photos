@@ -252,7 +252,8 @@ fun Context.export(scene: Scene, folder: Uri?, image: (Int)->Bitmap) {
         if (Build.VERSION.SDK_INT >= 29) created.forEach {
             check(resolver.update(it,ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING,0) },null,null)==1)
         }
-    } catch (e: Exception) {
+    } catch (e: Throwable) {
+        // Also covers running out of memory: never leave pending entries in the gallery.
         created.forEach { runCatching {
             if (folder == null) resolver.delete(it,null,null) else DocumentsContract.deleteDocument(resolver,it)
         } }
@@ -260,6 +261,18 @@ fun Context.export(scene: Scene, folder: Uri?, image: (Int)->Bitmap) {
     } finally { result.recycle() }
 }
 
-internal fun Context.originalPhoto(album: Album, id: Int): Bitmap =
-    if (album.uris.isEmpty() || album.uris[id].scheme == "sample") album.images[id]
-    else decode(album.uris[id], 3000)
+private const val ORIGINAL_LIMIT = 3000
+
+internal fun Context.originalPhoto(album: Album, id: Int): Bitmap {
+    if (album.uris.isEmpty() || album.uris[id].scheme == "sample") return album.images[id]
+    return try { decode(album.uris[id],ORIGINAL_LIMIT,true) }
+    catch (_: OutOfMemoryError) { decode(album.uris[id],ORIGINAL_LIMIT) }
+}
+
+// Reuse decoded photos between layers and pages. Evicted bitmaps may still be drawing, so never recycle them.
+fun reusing(budget: Int = 96 shl 20, load: (Int)->Bitmap): (Int)->Bitmap {
+    val cache = object : android.util.LruCache<Int,Bitmap>(budget) {
+        override fun sizeOf(key: Int, value: Bitmap) = value.allocationByteCount
+    }
+    return { id -> cache.get(id) ?: load(id).also { cache.put(id,it) } }
+}
