@@ -16,4 +16,4 @@ jobs:
           distribution: temurin
           java-version: 25
           cache: gradle
-      - run: bash tests/check.sh :app:assembleDebug
+      - run: bash tests/check.sh :app:assembleDebug :app:assembleRelease

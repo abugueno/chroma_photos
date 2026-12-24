@@ -24,7 +24,7 @@ fun analyzeAlbum(images: List<Bitmap>): List<Photo> {
                         b.width()*.55f/image.width,b.height()*.55f/image.height,true)
                 }
             }.getOrElse {
-                android.util.Log.w("CHROMA","Detector no disponible, se usará el detalle local")
+                android.util.Log.w("CHROMA","Detector no disponible, se usará el detalle local",it)
                 emptyList()
             }
             analyzer.analyze(id,image).copy(foci=faces.ifEmpty { listOf(detailPoint(image)) })

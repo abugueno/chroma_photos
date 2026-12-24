@@ -1,0 +1,7 @@
+Primera versión con identidad propia.
+
+• Nuevo icono y pantalla de inicio oscura
+• Política de privacidad y licencias en el menú CHROMA
+• Descarga más ligera
+
+Se instala como una app nueva. Para traer proyectos de una versión de prueba, usa Respaldar en ella y Restaurar en esta.

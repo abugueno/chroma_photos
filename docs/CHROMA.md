@@ -7,7 +7,7 @@ La [especificación V2 íntegra](CHROMA-V2.txt) forma parte de este documento. N
 - Una sola escena por proyecto. Smart Create propone escenas, Creative Assistant propone cambios parciales y Free Studio edita directamente. Los tres comparten el historial, los recursos y la salida. Se unifican así las operaciones repetidas de las secciones 2, 13, 14 y 16.
 - Fotos, páginas y alternativas son cantidades independientes. Las restricciones explícitas prevalecen sobre el estilo y la puntuación. Si una petición no cabe, se explica el límite y se ofrecen otros valores. Nunca se descarta una foto obligatoria. Los bloqueos futuros impedirán regenerar la zona afectada.
 - La selección cromática describe originales. Dirección artística interpreta esos datos. Los filtros futuros añadirán una segunda descripción sin alterar el original. Preferencias locales solo con control para desactivar y borrar.
-- Offline, Kotlin, Compose y Canvas Android. Un módulo de aplicación inicial con contratos Kotlin independientes de la interfaz. Mantener el identificador de prueba durante el prototipo para actualizar la instalación existente. Separar identidad de producción antes de distribuir.
+- Offline, Kotlin, Compose y Canvas Android. Un módulo de aplicación inicial con contratos Kotlin independientes de la interfaz. La identidad de producción es dev.chroma.photos desde 0.12. El desarrollo usa dev.chroma.photos.debug y los prototipos hasta 0.11, dev.chroma.smoke, que sigue siendo el paquete del código.
 
 ## Contratos
 
