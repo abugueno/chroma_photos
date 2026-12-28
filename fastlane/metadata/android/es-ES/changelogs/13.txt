@@ -1,0 +1,3 @@
+• Selecciona varios borradores o posts con una pulsación larga o con Seleccionar.
+• Organiza favoritos en grupo y mueve trabajos a la papelera. El borrador abierto se protege en la selección múltiple.
+• Recupera tus trabajos durante 30 días desde Proyectos → Papelera. Puedes restaurar varios a la vez con sus fotos, capas, nombres y favoritos.

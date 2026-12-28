@@ -29,7 +29,33 @@ class Documents(private val dir: File) {
         } finally { temp.delete() }
     }
 
-    @Synchronized fun delete(id: Long) { Files.deleteIfExists(file(id).toPath()) }
+    // Encode the deadline in the filename so a single rename moves both content and expiry.
+    private fun removed(id:Long, until:Long) = File(dir,"$id.$until.trash")
+
+    fun removedIds(): Map<Long,Long> {
+        if (!dir.exists()) return emptyMap()
+        return checkNotNull(dir.list()).filter { it.endsWith(".trash") }.associate {
+            val parts = it.split('.')
+            check(parts.size==3)
+            parts[0].toLong() to parts[1].toLong()
+        }
+    }
+
+    fun readRemoved(id:Long, until:Long) = removed(id,until).readText()
+
+    @Synchronized fun trash(id:Long, until:Long) {
+        check(id !in removedIds())
+        Files.move(file(id).toPath(),removed(id,until).toPath(),ATOMIC_MOVE)
+    }
+
+    @Synchronized fun recover(id:Long, until:Long) {
+        check(id !in this)
+        Files.move(removed(id,until).toPath(),file(id).toPath(),ATOMIC_MOVE)
+    }
+
+    @Synchronized fun purge(id:Long, until:Long) {
+        Files.delete(removed(id,until).toPath())
+    }
 }
 
 // Photos are stored as root/import/file. Keys in keep use the same two segments.

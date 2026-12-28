@@ -162,6 +162,34 @@ class Studio(app: Application) : AndroidViewModel(app) {
         } finally { opening = null }
     }
 
+    var batchRevision by mutableIntStateOf(0)
+        private set
+    var batchNotice by mutableStateOf("")
+        private set
+
+    fun manage(entries: List<ProjectEntry>, action: GalleryAction) = work(true) {
+        try {
+            val count = saving.withLock {
+                withContext(Dispatchers.IO) { store.manage(entries, project, action) }
+            }
+            if (action == GalleryAction.PURGE) cleanup()
+            batchNotice = when(action) {
+                GalleryAction.DELETE -> "En la papelera · $count"
+                GalleryAction.RECOVER -> "Restaurados · $count"
+                GalleryAction.PURGE -> "Eliminados definitivamente · $count"
+                GalleryAction.STAR -> "Añadidos a favoritos · $count"
+                GalleryAction.UNSTAR -> "Quitados de favoritos · $count"
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e("CHROMA","Gestión de proyectos",e)
+            batchNotice = "No se completó la operación. Revisa la lista actualizada."
+        } finally {
+            batchRevision++
+        }
+    }
+
     fun delete(entry: ProjectEntry, done: () -> Unit) = work(true) {
         // Leave the project first, then wait for queued saves. Otherwise a late one would bring it back.
         if (!entry.post && entry.id==project)

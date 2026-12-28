@@ -182,3 +182,17 @@ En Proyectos, el borde verde identifica el borrador activo. Toca una portada, re
 Toca una foto desbloqueada para recortarla o aplicar efectos. **Cambiar** permite arrastrarla a otra foto disponible. Con una sola foto aparece **Girar**. **Más** despliega máscara, ajustes, duplicar, eliminar y otras acciones. Desliza el panel hacia arriba para ver el resto.
 
 Pruebas en el AVD temporal Preview API 37.0 con datos de muestra. Compilación con `source ./android-env.sh && ./gradlew --offline :app:assembleDebug --console=plain` e instalación con `adb -s emulator-5580 install -r app/build/outputs/apk/debug/app-debug.apk`. Duplicar el proyecto de tres páginas, añadir una cuarta a la copia, abrir el original, seleccionar una foto, abrir Más y regresar a la copia. Comprobar que se vuelve a 2/3 y 4/4 respectivamente. Al comparar projects-v1.xml, ambos JSON se conservaron completos y solo cambió last. La prueba `bash tests/check.sh` pasó con 8208 series y 4272 editoriales. Falta validar con proyectos reales de la 0.7 en el Samsung.
+
+## 0.13 · Gestión múltiple de proyectos
+
+En Proyectos, toca Seleccionar o mantén pulsada una portada distinta del borrador abierto. Seleccionar todos aplica el filtro de favoritos y la pestaña actual. El traslado a Papelera es recuperable durante 30 días. Solo el borrado desde Papelera es definitivo. Para borrar el borrador activo, abre antes otro o usa la acción individual existente.
+
+Pruebas con datos sintéticos en Android API 37. En el primer prototipo se seleccionaron dos borradores, se marcaron favoritos y se borraron desde el filtro tras probar Cancelar. Se conservaron el borrador activo, los otros dos borradores y los cuatro posts. Al eliminar los cuatro posts, los tres borradores siguieron disponibles. Las pruebas de almacenamiento cubren fotos compartidas, nombres, favoritos, identificadores coincidentes entre post y borrador y rechazo de selecciones inválidas.
+
+Compilación y pruebas con `bash tests/check.sh :app:assembleDebug :app:assembleRelease :app:bundleRelease`. Para instalar solo en el perfil personal usar `adb -s SERIAL install --user 0 -r ARCHIVO.apk` después de comprobar el usuario activo y la firma. Comprobar los paquetes del perfil personal y el laboral por separado. [Revisión de la interfaz](docs/AUDITORIA-UX-0.13.md).
+
+### Papelera local de 30 días
+
+El traslado renombra el JSON dentro del directorio de origen de forma atómica por elemento. Conserva el identificador, nombre, favoritos, capas y fotos. Cada plazo equivale a 30 × 24 horas desde el traslado y depende del reloj del dispositivo. No se programa trabajo en segundo plano. Los trabajos vencidos ya no se pueden restaurar y sus archivos se purgan en la siguiente limpieza local, por ejemplo al iniciar. Desinstalar o borrar datos también elimina la papelera.
+
+Prueba en API 37 con dos borradores y dos posts de muestra con identificadores coincidentes entre secciones. Se movieron por lotes, se detuvo el proceso y, tras reabrir, se restauraron los cuatro juntos. Se verificaron las rutas, identificadores y sumas SHA-256 de los cuatro JSON contra la muestra inicial. Las pruebas automatizadas simulan el reloj justo antes del límite y al vencer, además de referencias compartidas, nombres, favoritos y selecciones caducadas.
