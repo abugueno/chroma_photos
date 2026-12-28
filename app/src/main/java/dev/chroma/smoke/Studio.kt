@@ -172,9 +172,11 @@ class Studio(app: Application) : AndroidViewModel(app) {
             val count = saving.withLock {
                 withContext(Dispatchers.IO) { store.manage(entries, project, action) }
             }
-            if (action == GalleryAction.DELETE) cleanup()
+            if (action == GalleryAction.PURGE) cleanup()
             batchNotice = when(action) {
-                GalleryAction.DELETE -> "Eliminados · $count"
+                GalleryAction.DELETE -> "En la papelera · $count"
+                GalleryAction.RECOVER -> "Restaurados · $count"
+                GalleryAction.PURGE -> "Eliminados definitivamente · $count"
                 GalleryAction.STAR -> "Añadidos a favoritos · $count"
                 GalleryAction.UNSTAR -> "Quitados de favoritos · $count"
             }

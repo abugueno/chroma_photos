@@ -33,7 +33,7 @@ fun AboutDialog(close:()->Unit) {
                 Text("Política de privacidad",color=Lime)
                 Text("CHROMA trabaja en tu dispositivo. No tiene acceso a Internet, cuentas, anuncios ni analítica.")
                 Text("Las fotos que eliges se copian al almacenamiento privado de la app. La detección de caras se hace en el teléfono, no identifica a nadie y no guarda su posición.")
-                Text("Al eliminar un proyecto se borran sus copias, salvo las que use otro trabajo. Al desinstalar la app se borra todo, menos lo que hayas exportado o respaldado.")
+                Text("La papelera permite recuperar trabajos durante 30 días. Al vencer el plazo, la siguiente limpieza borra los trabajos y las fotos privadas sin uso. Puedes eliminarlos definitivamente antes. Al desinstalar la app se borra todo, menos lo que hayas exportado o respaldado.")
                 TextButton(onClick={failed=runCatching { links.openUri(PRIVACY_URL) }.isFailure}) { Text("Leer la política completa") }
                 if(failed) Text(PRIVACY_URL,fontSize=12.sp)
                 TextButton(onClick={licenses=true}) { Text("Licencias de terceros") }

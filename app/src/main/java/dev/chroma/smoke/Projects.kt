@@ -9,10 +9,11 @@ import java.util.zip.*
 import org.json.JSONArray
 import org.json.JSONObject
 
-enum class GalleryAction { STAR, UNSTAR, DELETE }
+enum class GalleryAction { STAR, UNSTAR, DELETE, RECOVER, PURGE }
 
-class Projects internal constructor(private val context: Context) {
+class Projects internal constructor(private val context: Context, private val now: () -> Long = System::currentTimeMillis) {
     companion object {
+        const val RETENTION = 30L * 24 * 60 * 60 * 1000
         @Volatile private var shared: Projects? = null
         fun get(context: Context): Projects = shared ?: synchronized(this) {
             shared ?: Projects(context.applicationContext).also { shared=it }
@@ -46,7 +47,8 @@ class Projects internal constructor(private val context: Context) {
 
     @Synchronized fun newId(): Long {
         var id = maxOf(System.currentTimeMillis(),issued+1)
-        while (id in drafts || id in posts) id++
+        val reserved = drafts.removedIds().keys + posts.removedIds().keys
+        while (id in drafts || id in posts || id in reserved) id++
         issued = id
         return id
     }
@@ -128,9 +130,21 @@ class Projects internal constructor(private val context: Context) {
     fun describe(entry:ProjectEntry,title:String,favorite:Boolean) {
         library.edit().putString("name:${entry.key}",title.trim()).putBoolean("star:${entry.key}",favorite).apply()
     }
-    fun manage(entries: List<ProjectEntry>, current: Long, action: GalleryAction): Int {
+    @Synchronized fun manage(entries: List<ProjectEntry>, current: Long, action: GalleryAction): Int {
         require(entries.isNotEmpty())
         val items = entries.distinctBy { it.key }
+        if (action==GalleryAction.RECOVER || action==GalleryAction.PURGE) {
+            val time=now()
+            val removed=trashEntries().associateBy { it.key }
+            require(items.all { it.until>time && removed[it.key]?.until==it.until &&
+                it.id !in documents(it.post) })
+            for (item in items) {
+                if(action==GalleryAction.RECOVER) documents(item.post).recover(item.id,item.until)
+                else purge(item)
+            }
+            return items.size
+        }
+        require(items.all { it.until==0L })
         val post = items.first().post
         require(items.all { it.post == post && (post || it.id != current) })
         migrate()
@@ -146,19 +160,49 @@ class Projects internal constructor(private val context: Context) {
         return items.size
     }
 
-    fun delete(entry:ProjectEntry) {
+    private fun documents(post:Boolean) = if(post) posts else drafts
+
+    @Synchronized fun delete(entry:ProjectEntry) {
         migrate()
-        (if(entry.post) posts else drafts).delete(entry.id)
+        require(entry.until==0L)
+        documents(entry.post).trash(entry.id,now()+RETENTION)
         if(!entry.post && entry.id==last) prefs.edit().remove("last").apply()
+    }
+
+    private fun purge(entry:ProjectEntry) {
+        documents(entry.post).purge(entry.id,entry.until)
         library.edit().remove("name:${entry.key}").remove("star:${entry.key}").apply()
     }
-    // Private copies can be shared by several projects and posts. If any document cannot be read, delete nothing.
-    fun sweep(live: Collection<Uri>): Int {
+
+    @Synchronized fun trashEntries(): List<ProjectEntry> {
+        migrate()
+        val time=now()
+        return listOf(false,true).flatMap { post ->
+            val store=documents(post)
+            store.removedIds().mapNotNull { (id,until) ->
+                if(until<=time) return@mapNotNull null
+                val data=runCatching { JSONObject(store.readRemoved(id,until)) }.getOrNull()
+                entry(id,post,data,until)
+            }
+        }.sortedByDescending { it.until }
+    }
+
+    // Include recoverable originals. An unreadable manifest aborts photo cleanup.
+    @Synchronized fun sweep(live: Collection<Uri>): Int {
         migrate()
         val keep = live.mapNotNullTo(mutableSetOf(),::photoKey)
-        for (store in listOf(drafts,posts)) for (id in store.ids()) {
-            val files = JSONObject(store.read(id)).getJSONArray("files")
+        fun retain(text:String) {
+            val files = JSONObject(text).getJSONArray("files")
             for (i in 0 until files.length()) photoKey(Uri.parse(files.getString(i)))?.let(keep::add)
+        }
+        val time=now()
+        for (post in listOf(false,true)) {
+            val store=documents(post)
+            for ((id,until) in store.removedIds()) {
+                if(until<=time) purge(ProjectEntry(id,post,0,false,until=until))
+                else retain(store.readRemoved(id,until))
+            }
+            for (id in store.ids()) retain(store.read(id))
         }
         return sweepPhotos(photoRoot,keep)
     }
@@ -194,17 +238,22 @@ class Projects internal constructor(private val context: Context) {
         val store=if(posts) this.posts else drafts
         return store.ids().mapNotNull { id ->
             val data=runCatching { JSONObject(store.read(id)) }.getOrNull() ?: return@mapNotNull null
-            val key=if(posts) "post:$id" else id.toString()
-            ProjectEntry(id,posts,data.optInt("pages",1),data.optBoolean("exported"),
-                library.getString("name:$key","").orEmpty(),library.getBoolean("star:$key",false))
+            entry(id,posts,data,0)
         }
+    }
+
+    private fun entry(id:Long,post:Boolean,data:JSONObject?,until:Long):ProjectEntry {
+        val key=if(post) "post:$id" else id.toString()
+        return ProjectEntry(id,post,data?.optInt("pages",1) ?: 0,data?.optBoolean("exported")==true,
+            library.getString("name:$key","").orEmpty(),library.getBoolean("star:$key",false),until)
     }
 
     private fun load(id:Long,post:Boolean=false):JSONObject {
         migrate()
         return JSONObject((if(post) posts else drafts).read(id))
     }
-    private fun read(entry:ProjectEntry)=load(entry.id,entry.post)
+    private fun read(entry:ProjectEntry)=if(entry.until==0L) load(entry.id,entry.post)
+        else JSONObject(documents(entry.post).readRemoved(entry.id,entry.until))
     fun copyPost(entry:ProjectEntry)=parse(read(entry))
 
     fun thumbnail(entry:ProjectEntry,page:Int,width:Int):Bitmap {

@@ -103,6 +103,71 @@ class StorageTest {
         store.open(ids.first())
     }
 
+    @Test fun recoverAcrossRestartOneMillisecondBeforeExpiry() {
+        var clock=1000L
+        store=Projects(context) { clock }
+        val album=store.importAlbum(listOf(picture("old")))
+        store.save(42,album,design(album),1)
+        val post=store.archive(album,design(album),true)
+        store.describe(entry(42),"Viaje",true)
+        store.delete(entry(42))
+        store.delete(entry(post,true))
+        clock+=Projects.RETENTION-1
+        store=Projects(context) { clock }
+        assertEquals(0,store.sweep(emptyList()))
+        val removed=store.trashEntries()
+        assertEquals(2,removed.size)
+        assertTrue(store.ids().isEmpty())
+        assertEquals(2,store.manage(removed,0,GalleryAction.RECOVER))
+        assertTrue(store.trashEntries().isEmpty())
+        assertEquals("Viaje",entry(42).name)
+        assertTrue(entry(42).favorite)
+        assertTrue(entry(post,true).exported)
+        val (resources,draft,page)=store.open(42)
+        assertEquals(1,page)
+        assertEquals(album.uris,resources.uris)
+        assertEquals("ñ 0",draft.scene.nodes.single().text)
+        assertEquals(1,store.copyPost(entry(post,true)).first.images.size)
+    }
+
+    @Test fun expiryIsPerItemAndNeverDeletesSharedOriginals() {
+        var clock=1000L
+        store=Projects(context) { clock }
+        val album=store.importAlbum(listOf(picture("one")))
+        store.save(12,album,design(album),0)
+        val post=store.archive(album,design(album),true)
+        store.delete(entry(12))
+        val stale=store.trashEntries()
+        clock+=100
+        store.delete(entry(post,true))
+        clock=1000+Projects.RETENTION
+        assertThrows(IllegalArgumentException::class.java) {
+            store.manage(stale,0,GalleryAction.RECOVER)
+        }
+        assertEquals(0,store.sweep(emptyList()))
+        assertEquals(post,store.trashEntries().single().id)
+        clock+=100
+        assertEquals(1,store.sweep(emptyList()))
+        assertTrue(store.trashEntries().isEmpty())
+        assertEquals(0,files())
+    }
+
+    @Test fun oldSelectionCannotPurgeNewTrashEntry() {
+        var clock=1000L
+        store=Projects(context) { clock }
+        val album=store.importAlbum(listOf(picture("one")))
+        store.save(12,album,design(album),0)
+        store.delete(entry(12))
+        val stale=store.trashEntries()
+        store.manage(stale,0,GalleryAction.RECOVER)
+        clock++
+        store.delete(entry(12))
+        assertThrows(IllegalArgumentException::class.java) {
+            store.manage(stale,0,GalleryAction.PURGE)
+        }
+        assertEquals(1,store.trashEntries().size)
+    }
+
     @Test fun deletingRemovesOnlyPhotosNobodyUses() {
         val shared = store.importAlbum(listOf(picture("a")))
         val own = store.importAlbum(listOf(picture("b"),picture("c")))
@@ -112,10 +177,13 @@ class StorageTest {
         store.save(2,own,design(own),0)
         assertEquals(4,files())
         store.delete(entry(1)); store.delete(entry(2))
+        assertEquals(0,store.sweep(open.uris))
+        store.manage(store.trashEntries(),0,GalleryAction.PURGE)
         assertEquals(2,store.sweep(open.uris))
         assertEquals(2,files())
         store.copyPost(entry(post,true))
         store.delete(entry(post,true))
+        store.manage(store.trashEntries(),0,GalleryAction.PURGE)
         assertEquals(2,store.sweep(emptyList()))
         assertEquals(0,File(context.filesDir,"photos").list()!!.size)
     }

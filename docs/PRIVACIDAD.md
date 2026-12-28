@@ -1,6 +1,6 @@
 # Política de privacidad de CHROMA
 
-Última actualización: 24 de diciembre de 2026
+Última actualización: 28 de diciembre de 2026
 
 Esta política se aplica a la app para Android CHROMA (`dev.chroma.photos`), publicada por el responsable del repositorio [abugueno/chroma_photos](https://github.com/abugueno/chroma_photos).
 
@@ -25,7 +25,7 @@ El enlace a esta política se abre en tu navegador, que sí usa Internet. Los se
 ## Seguridad, conservación y eliminación
 
 - El almacenamiento privado está protegido por Android frente a otras apps. La copia de seguridad en la nube de Android está desactivada para CHROMA. Algunos teléfonos pueden incluir los datos de la app al transferirlos directamente a un teléfono nuevo.
-- Los datos se conservan hasta que los eliminas. Al eliminar un proyecto o un post se borran las copias de las fotos que no use otro trabajo.
+- Los borradores y posts enviados a la papelera se pueden recuperar durante 30 días según el reloj del dispositivo. Puedes eliminarlos definitivamente antes. Transcurrido el plazo dejan de estar disponibles y la app borra los archivos vencidos en la próxima limpieza local, por ejemplo al iniciar CHROMA. Las copias privadas de fotos se conservan mientras otro trabajo, la papelera o la sesión de edición las necesiten.
 - Al desinstalar CHROMA o borrar sus datos desde los ajustes de Android, se elimina todo lo que guarda en privado.
 - Las imágenes exportadas y los respaldos son archivos tuyos. Debes borrarlos por separado.
 

@@ -20,13 +20,13 @@ import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.*
 import kotlinx.coroutines.*
 
-data class ProjectEntry(val id:Long,val post:Boolean,val pages:Int,val exported:Boolean,val name:String="",val favorite:Boolean=false) : java.io.Serializable {
+data class ProjectEntry(val id:Long,val post:Boolean,val pages:Int,val exported:Boolean,val name:String="",val favorite:Boolean=false,val until:Long=0L) : java.io.Serializable {
     val key get()=if(post) "post:$id" else id.toString()
     val date:String get()=android.text.format.DateFormat.format("dd MMM yyyy · HH:mm",id).toString()
 }
 
 @Composable
-private fun Cover(store:Projects,entry:ProjectEntry,page:Int,large:Boolean,modifier:Modifier) {
+internal fun Cover(store:Projects,entry:ProjectEntry,page:Int,large:Boolean,modifier:Modifier) {
     var failed by remember(entry,page) { mutableStateOf(false) }
     val image by produceState<Bitmap?>(null,entry,page,large) {
         try {
@@ -47,6 +47,7 @@ fun ProjectGallery(store:Projects,current:Long,close:()->Unit,choose:(ProjectEnt
                    busy:Boolean,revision:Int,notice:String,manage:(List<ProjectEntry>,GalleryAction)->Unit,
                    delete:(ProjectEntry,()->Unit)->Unit,archive:()->Long,backup:()->Unit,restore:()->Unit,duplicate:()->Unit) {
     var posts by rememberSaveable { mutableStateOf(false) }
+    var trash by rememberSaveable { mutableStateOf(false) }
     var starred by rememberSaveable { mutableStateOf(false) }
     var editing by rememberSaveable { mutableStateOf<ProjectEntry?>(null) }
     var selected by rememberSaveable { mutableStateOf<ProjectEntry?>(null) }
@@ -77,6 +78,10 @@ fun ProjectGallery(store:Projects,current:Long,close:()->Unit,choose:(ProjectEnt
     fun back() {
         if(busy) return
         if(selecting) finishSelection() else if(selected!=null) selected=null else close()
+    }
+    if(trash) {
+        TrashGallery(store,busy,revision,notice,manage) { trash=false;seen=revision;refresh++ }
+        return
     }
     Dialog(::back,DialogProperties(usePlatformDefaultWidth=false)) {
         Surface(Modifier.fillMaxSize(),color=CanvasBg) {
@@ -111,9 +116,10 @@ fun ProjectGallery(store:Projects,current:Long,close:()->Unit,choose:(ProjectEnt
                         if(!posts) Text("El borrador abierto queda fuera de la selección.",fontSize=12.sp)
                     } else {
                         Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                            Tool("★ Favoritos",starred){starred=!starred}
+                            Tool("★",starred){starred=!starred}
                             Tool("Borradores",!posts){posts=false}
                             Tool("Mis posts",posts){posts=true}
+                            Tool("Papelera",enabled=!busy && !saving){trash=true}
                         }
                         if(posts) {
                             Text("Aquí se guarda cada exportación. También puedes guardar una versión sin exportar.",fontSize=14.sp)
@@ -140,7 +146,7 @@ fun ProjectGallery(store:Projects,current:Long,close:()->Unit,choose:(ProjectEnt
                     }
                     if(list==null) LinearProgressIndicator(Modifier.fillMaxWidth())
                     else if(list.isEmpty()) Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center) {
-                        Text(if(starred) "No hay favoritos. Toca ★ Favoritos para ver todos."
+                        Text(if(starred) "No hay favoritos. Toca ★ para ver todos."
                             else if(posts) "Aquí aparecerán tus publicaciones guardadas."
                             else "Aún no hay borradores.",fontSize=14.sp)
                     }
@@ -206,7 +212,7 @@ fun ProjectGallery(store:Projects,current:Long,close:()->Unit,choose:(ProjectEnt
                             }) { Text(if(removeStar) "Quitar de favoritos" else "★ Favoritos") }
                             Button(enabled=chosen.isNotEmpty() && !busy,onClick={confirm=true},
                                 colors=ButtonDefaults.buttonColors(containerColor=Color(0xffac243b),contentColor=Color.White)) {
-                                Text("Eliminar (${chosen.size})")
+                                Text("Papelera (${chosen.size})")
                             }
                         }
                     }
@@ -217,13 +223,13 @@ fun ProjectGallery(store:Projects,current:Long,close:()->Unit,choose:(ProjectEnt
             val count=chosen.size
             val stars=chosen.count { it.favorite }
             val noun=if(posts) (if(count==1) "post" else "posts") else (if(count==1) "borrador" else "borradores")
-            AlertDialog(onDismissRequest={confirm=false},title={Text("¿Eliminar $count $noun?")},
+            AlertDialog(onDismissRequest={confirm=false},title={Text("¿Mover $count $noun a la papelera?")},
                 text={Column {
                     if(stars>0) Text("Favoritos incluidos · $stars",color=Lime)
-                    Text("No podrás deshacerlo. Se eliminarán las copias privadas que ya no se usen. Las fotos de tu galería y los demás trabajos se conservan.")
+                    Text("Podrás recuperarlos durante 30 días. Tus originales de la galería se conservan.")
                 }},
                 confirmButton={TextButton(enabled=!busy,onClick={confirm=false;manage(chosen,GalleryAction.DELETE)}) {
-                    Text("Eliminar $count",color=Color(0xffff929d))
+                    Text("Mover $count",color=Color(0xffff929d))
                 }},
                 dismissButton={TextButton(onClick={confirm=false}){Text("Cancelar")}})
         }
@@ -231,19 +237,19 @@ fun ProjectGallery(store:Projects,current:Long,close:()->Unit,choose:(ProjectEnt
             var name by rememberSaveable(entry) { mutableStateOf(entry.name) }
             var favorite by rememberSaveable(entry) { mutableStateOf(entry.favorite) }
             var deleting by rememberSaveable(entry) { mutableStateOf(false) }
-            AlertDialog(onDismissRequest={editing=null},title={Text(if(deleting) "¿Eliminar este trabajo?" else "Organizar")},
+            AlertDialog(onDismissRequest={editing=null},title={Text(if(deleting) "¿Mover a la papelera?" else "Organizar")},
                 text={
-                    if(deleting) Text("Se eliminará esta versión local. También se borran sus copias privadas de las fotos si ningún otro trabajo las usa. Tus originales de la galería y las demás versiones se conservan.")
+                    if(deleting) Text("Puedes recuperarlo en Proyectos → Papelera durante 30 días.")
                     else Column {
                         OutlinedTextField(name,{name=it.take(60)},singleLine=true,label={Text("Nombre")})
                         TextButton(onClick={favorite=!favorite}) { Text(if(favorite) "★ Favorito" else "☆ Añadir a favoritos") }
-                        TextButton(onClick={deleting=true}) { Text("Eliminar") }
+                        TextButton(onClick={deleting=true}) { Text("Mover a la papelera") }
                     }
                 },confirmButton={Button(onClick={
                     editing=null
                     if(deleting) delete(entry) { refresh++ }
                     else { store.describe(entry,name,favorite);refresh++ }
-                }) {Text(if(deleting) "Sí, eliminar" else "Guardar")}},
+                }) {Text(if(deleting) "Mover" else "Guardar")}},
                 dismissButton={TextButton(onClick={editing=null}){Text("Cancelar")}})
         }
     }
