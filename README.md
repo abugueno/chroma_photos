@@ -28,7 +28,7 @@ Cada importación guarda copias privadas en el dispositivo. Al abrir la app se r
 
 Toca una foto. Usa Zoom − y Zoom + para cambiar la ampliación entre 100 y 400 %, gira en pasos de 90° o desliza la barra lateralmente para cambiar el orden de las capas. Regenerar el diseño sustituye los ajustes manuales. Deshacer solo conserva el historial de la sesión actual.
 
-En **Proyectos**, mantén pulsada una portada o toca **Seleccionar**. Puedes marcar favoritos o mover varios trabajos a **Papelera**. El borrador activo queda fuera de la selección múltiple. En la papelera, toca las miniaturas y elige **Restaurar** para devolver cada una a su sección. El plazo es de 30 días desde el traslado. **Eliminar para siempre** no se puede deshacer.
+En **Proyectos**, mantén pulsada una portada o toca **Seleccionar**. Puedes marcar favoritos o mover varios trabajos a **Papelera**. Desde la 0.14 puedes incluir el borrador activo. Si lo seleccionas, se avisa antes de moverlo. Al quitar el último borrador no se genera uno vacío. En la papelera, toca las miniaturas y elige **Restaurar** para devolver cada una a su sección. El plazo es de 30 días desde el traslado. **Eliminar para siempre** no se puede deshacer.
 
 Los proyectos ocupan espacio local y se pierden al desinstalar o borrar datos. En **Proyectos**, usa **Respaldar** para guardar el proyecto actual con sus imágenes en un ZIP y **Restaurar** para recuperarlo como proyecto nuevo. El menú **•••** permite nombrar, marcar o enviar un trabajo a la papelera. Las fotos privadas siguen disponibles durante el plazo de recuperación. La aplicación no solicita permiso de Internet. Las fotos y los archivos generados permanecen fuera del repositorio.
 

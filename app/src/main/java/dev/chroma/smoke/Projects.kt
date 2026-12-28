@@ -15,8 +15,9 @@ class Projects internal constructor(private val context: Context, private val no
     companion object {
         const val RETENTION = 30L * 24 * 60 * 60 * 1000
         @Volatile private var shared: Projects? = null
-        fun get(context: Context): Projects = shared ?: synchronized(this) {
-            shared ?: Projects(context.applicationContext).also { shared=it }
+        @Synchronized fun get(context: Context): Projects {
+            val app = context.applicationContext
+            return shared?.takeIf { it.context === app } ?: Projects(app).also { shared=it }
         }
     }
     private val prefs = context.getSharedPreferences("projects-v1", Context.MODE_PRIVATE)
@@ -25,6 +26,7 @@ class Projects internal constructor(private val context: Context, private val no
     private val photoRoot = File(context.filesDir,"photos")
     private var migrated = false
     private var issued = 0L
+    val initialized get() = prefs.contains("last")
     val last get() = prefs.getLong("last",0)
     fun ids(): List<Long> { migrate(); return drafts.ids() }
 
@@ -146,7 +148,7 @@ class Projects internal constructor(private val context: Context, private val no
         }
         require(items.all { it.until==0L })
         val post = items.first().post
-        require(items.all { it.post == post && (post || it.id != current) })
+        require(items.all { it.post == post && (action!=GalleryAction.DELETE || post || it.id != current) })
         migrate()
         val documents = if(post) posts else drafts
         require(items.all { it.id in documents })
@@ -166,7 +168,7 @@ class Projects internal constructor(private val context: Context, private val no
         migrate()
         require(entry.until==0L)
         documents(entry.post).trash(entry.id,now()+RETENTION)
-        if(!entry.post && entry.id==last) prefs.edit().remove("last").apply()
+        if(!entry.post && entry.id==last) markOpened(0L)
     }
 
     private fun purge(entry:ProjectEntry) {
@@ -231,6 +233,10 @@ class Projects internal constructor(private val context: Context, private val no
         val n=parse(JSONObject(requireNotNull(library.getString("style/$name",null))),true).second.scene.nodes.first()
         return node.copy(finish=n.finish,look=n.look,strength=n.strength,grain=n.grain,vignette=n.vignette,leak=n.leak,
             frame=if(node.roll==0) n.frame else node.frame)
+    }
+
+    fun nextDesign(): Long? = ids().firstOrNull { id ->
+        runCatching { load(id).getJSONArray("layers").length()>0 }.getOrDefault(false)
     }
 
     fun entries(posts:Boolean):List<ProjectEntry> {

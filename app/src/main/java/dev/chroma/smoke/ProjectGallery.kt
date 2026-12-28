@@ -65,7 +65,7 @@ fun ProjectGallery(store:Projects,current:Long,close:()->Unit,choose:(ProjectEnt
         value=withContext(Dispatchers.IO) { store.entries(tab) }
     }
     val list=entries?.filter { it.post==posts && (!starred || it.favorite) }
-    val eligible=list.orEmpty().filter { it.post || it.id!=current }
+    val eligible=list.orEmpty()
     val ids=checked.toSet()
     val chosen=eligible.filter { it.id in ids }
     val all=eligible.isNotEmpty() && chosen.size==eligible.size
@@ -113,7 +113,7 @@ fun ProjectGallery(store:Projects,current:Long,close:()->Unit,choose:(ProjectEnt
                                 checked=if(all) longArrayOf() else eligible.map { it.id }.toLongArray()
                             }) { Text(if(all) "Desmarcar todos" else "Seleccionar todos") }
                         }
-                        if(!posts) Text("El borrador abierto queda fuera de la selección.",fontSize=12.sp)
+                        if(chosen.any { !it.post && it.id==current }) Text("Incluye el borrador abierto",color=Lime,fontSize=12.sp)
                     } else {
                         Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                             Tool("★",starred){starred=!starred}
@@ -123,7 +123,7 @@ fun ProjectGallery(store:Projects,current:Long,close:()->Unit,choose:(ProjectEnt
                         }
                         if(posts) {
                             Text("Aquí se guarda cada exportación. También puedes guardar una versión sin exportar.",fontSize=14.sp)
-                            Button(modifier=Modifier.fillMaxWidth().padding(vertical=8.dp),enabled=!saving,onClick={
+                            if(current!=0L) Button(modifier=Modifier.fillMaxWidth().padding(vertical=8.dp),enabled=!saving,onClick={
                                 saving=true
                                 scope.launch {
                                     try {
@@ -136,11 +136,11 @@ fun ProjectGallery(store:Projects,current:Long,close:()->Unit,choose:(ProjectEnt
                             }) { Text("Guardar versión actual") }
                             if(error) Text("No se pudo guardar. Revisa el espacio disponible.")
                         } else {
-                            Text("Proyecto actual",color=Lime,fontSize=12.sp,modifier=Modifier.padding(top=6.dp))
+                            if(current!=0L) Text("Proyecto actual",color=Lime,fontSize=12.sp,modifier=Modifier.padding(top=6.dp))
                             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
-                                TextButton(onClick=backup){Text("Respaldar")}
+                                if(current!=0L) TextButton(onClick=backup){Text("Respaldar")}
                                 TextButton(onClick=restore){Text("Restaurar")}
-                                TextButton(onClick=duplicate){Text("Duplicar")}
+                                if(current!=0L) TextButton(onClick=duplicate){Text("Duplicar")}
                             }
                         }
                     }
@@ -156,14 +156,14 @@ fun ProjectGallery(store:Projects,current:Long,close:()->Unit,choose:(ProjectEnt
                             contentPadding=PaddingValues(vertical=10.dp)) {
                             items(list,key={it.id}) { entry ->
                                 val active=!entry.post && entry.id==current
-                                val marked=selecting && entry.id in ids && !active
+                                val marked=selecting && entry.id in ids
                                 val shape=RoundedCornerShape(14.dp)
                                 Surface(color=Panel,shape=shape,modifier=Modifier
                                     .then(if(marked || (active && !selecting)) Modifier.border(2.dp,Lime,shape) else Modifier)
                                     .semantics { if(selecting) this.selected=marked }
-                                    .combinedClickable(enabled=!busy && !saving && (!selecting || !active),
-                                        onLongClickLabel=if(active) null else "Seleccionar",
-                                        onLongClick=if(active) null else ({ toggle(entry) }),
+                                    .combinedClickable(enabled=!busy && !saving,
+                                        onLongClickLabel="Seleccionar",
+                                        onLongClick={ toggle(entry) },
                                         onClick={if(selecting) toggle(entry) else selected=entry})) {
                                     Column {
                                         Box {
@@ -172,7 +172,7 @@ fun ProjectGallery(store:Projects,current:Long,close:()->Unit,choose:(ProjectEnt
                                                 if(active || marked) Box(Modifier.matchParentSize().background(
                                                     if(active) Color.Black.copy(.65f) else Lime.copy(.18f)))
                                                 if(active) Text("En edición",Modifier.align(Alignment.Center),color=Lime)
-                                                else Checkbox(checked=marked,onCheckedChange=null,modifier=Modifier
+                                                Checkbox(checked=marked,onCheckedChange=null,modifier=Modifier
                                                     .align(Alignment.TopEnd).padding(10.dp)
                                                     .background(CanvasBg,RoundedCornerShape(5.dp)))
                                             }
@@ -225,6 +225,7 @@ fun ProjectGallery(store:Projects,current:Long,close:()->Unit,choose:(ProjectEnt
             val noun=if(posts) (if(count==1) "post" else "posts") else (if(count==1) "borrador" else "borradores")
             AlertDialog(onDismissRequest={confirm=false},title={Text("¿Mover $count $noun a la papelera?")},
                 text={Column {
+                    if(chosen.any { !it.post && it.id==current }) Text("Se cerrará el borrador abierto.",color=Lime)
                     if(stars>0) Text("Favoritos incluidos · $stars",color=Lime)
                     Text("Podrás recuperarlos durante 30 días. Tus originales de la galería se conservan.")
                 }},

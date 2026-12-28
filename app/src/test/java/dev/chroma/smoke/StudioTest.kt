@@ -38,8 +38,56 @@ class StudioTest {
         settle()
         assertTrue(done)
         assertFalse(old in studio.store.ids())
-        assertTrue(studio.project in studio.store.ids())
-        assertTrue(studio.draft!!.scene.nodes.isEmpty())
+        assertEquals(0L,studio.project)
+        assertNull(studio.draft)
+        assertTrue(studio.store.ids().isEmpty())
+        assertEquals(old,studio.store.trashEntries().single().id)
+        studio=Studio(RuntimeEnvironment.getApplication())
+        studio.start()
+        settle()
+        assertTrue(studio.ready)
+        assertTrue(studio.store.ids().isEmpty())
+        assertNull(studio.draft)
+        studio.manage(studio.store.trashEntries(),GalleryAction.RECOVER)
+        settle()
+        assertEquals(old,studio.project)
+        assertEquals(9,studio.draft!!.round)
+    }
+
+    @Test fun deletingActiveBatchReturnsToSurvivingDesign() {
+        val original=studio.project
+        val album=studio.album!!
+        val scene=studio.draft!!.scene
+        repeat(2) {
+            studio.create(album,scene)
+            studio.work { studio.persist() }
+            settle()
+        }
+        studio.manage(studio.store.entries(false).filterNot { it.id==original },GalleryAction.DELETE)
+        settle()
+        assertEquals(original,studio.project)
+        assertEquals(listOf(original),studio.store.ids())
+        assertEquals(2,studio.store.trashEntries().size)
+        assertTrue(studio.draft!!.scene.nodes.isNotEmpty())
+    }
+
+    @Test fun clearAllKeepsPostsAndDoesNotSaveABlankPage() {
+        val album=studio.album!!
+        val scene=studio.draft!!.scene
+        val post=studio.store.archive(album,studio.draft!!,false)
+        studio.create(album,scene)
+        studio.work { studio.persist() }
+        settle()
+        studio.manage(studio.store.entries(false),GalleryAction.DELETE)
+        settle()
+        assertNull(studio.draft)
+        assertTrue(studio.store.ids().isEmpty())
+        assertEquals(2,studio.store.trashEntries().size)
+        assertEquals(post,studio.store.entries(true).single().id)
+        studio.choose(studio.store.entries(true).single())
+        settle()
+        assertEquals(1,studio.store.ids().size)
+        assertTrue(studio.draft!!.scene.nodes.isNotEmpty())
     }
 
     @Test fun choosingAnotherProjectSavesTheCurrentOne() {
