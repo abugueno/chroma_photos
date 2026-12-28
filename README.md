@@ -96,3 +96,7 @@ Al arrastrar, el marco se alinea a menos de 7 dp de los bordes y divisiones. Sig
 **SVG** abre el selector de archivos. Usa dibujos estáticos UTF-8 de hasta 2 MiB con viewBox o dimensiones. Convierte texto y símbolos complejos a trazados. No se admiten scripts, entidades, imágenes incrustadas, patrones ni referencias use. El proyecto conserva una copia privada y utiliza [AndroidSVG 1.4](https://bigbadaboom.github.io/androidsvg/) para renderizarla con transparencia, hasta 900 px en la previsualización y 3000 px en la exportación. Se edita como una capa completa.
 
 Selecciona una foto o SVG y pulsa **Máscara → Dibujar**. Traza un contorno cerrado alrededor de lo que quieres conservar. Se une el último punto con el primero. Puedes reemplazar el trazo, deshacer el último intento, borrar y ver el recorte antes de aplicar. **Quitar máscara** restaura el marco sin recorte libre. Solo se conserva un contorno de hasta 1024 puntos por capa. La máscara se aplica dentro del marco y no modifica el original.
+
+## Licencia
+
+CHROMA se distribuye con la [licencia MIT](LICENSE). Las bibliotecas de terceros, incluido ML Kit de Google, conservan sus propias condiciones.
