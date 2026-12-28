@@ -1,0 +1,1 @@
+Ahora puedes incluir el borrador abierto en una selección múltiple. Al moverlo a la papelera, CHROMA abre otro trabajo disponible. Si ya no quedan composiciones, puedes crear o recuperar un proyecto sin que se guarde una página en blanco.

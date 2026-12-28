@@ -73,10 +73,6 @@ fun Workspace(vm: Studio) {
     val restore = rememberLauncherForActivityResult(OpenDocument()) { if (it != null) vm.restore(it) }
     val draft = vm.draft
     val album = vm.album
-    if (draft==null || album==null) {
-        Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center) { CircularProgressIndicator() }
-        return
-    }
     if(library) ProjectGallery(vm.store,vm.project,
         busy=vm.busy,revision=vm.batchRevision,notice=vm.batchNotice,manage=vm::manage,
         close={library=false},
@@ -84,16 +80,13 @@ fun Workspace(vm: Studio) {
             library=false
             if(entry.post || vm.project!=entry.id) vm.choose(entry)
         },
-        delete={entry,done ->
-            if(!entry.post && entry.id==vm.project) library=false
-            vm.delete(entry,done)
-        },
+        delete=vm::delete,
         archive={vm.store.archive(requireNotNull(vm.album),requireNotNull(vm.draft),false)},
         backup={library=false;backup.launch("CHROMA-${vm.project}.zip")},
         restore={library=false;restore.launch(arrayOf("application/zip","application/x-zip-compressed"))},
         duplicate={
             library=false
-            vm.activate(vm.store.newId(),Triple(album,draft,vm.page))
+            vm.activate(vm.store.newId(),Triple(requireNotNull(album),requireNotNull(draft),vm.page))
             vm.message("Copia creada")
         })
     vm.opening?.let { title ->
@@ -109,6 +102,23 @@ fun Workspace(vm: Studio) {
     if(create) NewStudio({create=false}) { format,pages ->
         create=false
         vm.create(Album(emptyList(),emptyList()),Scene(pages,0xfffffcf4.toInt(),emptyList(),0,format,free=true))
+    }
+    if(draft==null || album==null) {
+        Scaffold(snackbarHost={SnackbarHost(snackbar)},containerColor=CanvasBg) { padding ->
+            Column(Modifier.fillMaxSize().padding(padding).padding(20.dp),
+                horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
+                if(vm.busy || !vm.ready) CircularProgressIndicator(color=Lime)
+                else {
+                    Text("CHROMA",fontWeight=FontWeight.Black,color=Lime,letterSpacing=2.sp)
+                    Text("¿Qué quieres crear?",style=MaterialTheme.typography.headlineSmall,
+                        modifier=Modifier.padding(vertical=20.dp))
+                    Button(onClick={picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))}) { Text("Elegir fotos") }
+                    OutlinedButton(onClick={create=true}) { Text("Nuevo Free Studio") }
+                    TextButton(onClick={library=true}) { Text("Proyectos y papelera") }
+                }
+            }
+        }
+        return
     }
     key(vm.project) {
         val panel=rememberSaveable { mutableStateOf("") }

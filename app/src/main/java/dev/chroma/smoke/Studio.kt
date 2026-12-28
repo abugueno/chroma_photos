@@ -79,6 +79,7 @@ class Studio(app: Application) : AndroidViewModel(app) {
         val id = project
         val at = page
         withContext(NonCancellable) { saving.withLock {
+            if (project!=id && project==0L) return@withLock
             val previous = persisted
             if (persistedId==id && previous!=null && previous.first===resources &&
                 previous.second===design && previous.third==at) return@withLock
@@ -113,19 +114,25 @@ class Studio(app: Application) : AndroidViewModel(app) {
     }
     fun create(resources: Album, scene: Scene) = activate(store.newId(),Triple(resources,Draft(scene,0,0),0))
 
+    var ready by mutableStateOf(false)
+        private set
     private var started = false
     fun start() {
         if (started) return
         started = true
         work {
-            val last = store.last
+            val last = withContext(Dispatchers.IO) {
+                val ids = store.ids()
+                store.last.takeIf { it in ids } ?: store.nextDesign() ?: 0L
+            }
             if (last != 0L) try { open(last) }
             catch (e: CancellationException) { throw e }
             catch (e: Exception) {
                 Log.e("CHROMA","Proyecto ilegible",e)
                 message("No se pudo recuperar el proyecto. Sigue en Proyectos.")
             }
-            if (album == null) load(withContext(Dispatchers.Default) { Album(List(6,::sample),emptyList()) })
+            if (album == null && !store.initialized && last==0L) load(withContext(Dispatchers.Default) { Album(List(6,::sample),emptyList()) })
+            ready=true
             persist()
             cleanup()
         }
@@ -169,9 +176,7 @@ class Studio(app: Application) : AndroidViewModel(app) {
 
     fun manage(entries: List<ProjectEntry>, action: GalleryAction) = work(true) {
         try {
-            val count = saving.withLock {
-                withContext(Dispatchers.IO) { store.manage(entries, project, action) }
-            }
+            val count = changeLibrary(entries,action)
             if (action == GalleryAction.PURGE) cleanup()
             batchNotice = when(action) {
                 GalleryAction.DELETE -> "En la papelera · $count"
@@ -190,15 +195,36 @@ class Studio(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private suspend fun changeLibrary(entries:List<ProjectEntry>, action:GalleryAction):Int {
+        val leaving = action==GalleryAction.DELETE && entries.any { !it.post && it.id==project }
+        if(leaving) {
+            // Finish the last edit before detaching the editor. Never persist a placeholder.
+            persist()
+            project=0L
+            draft=null
+            album=null
+            page=0
+            selected=-1
+            persisted=null
+            persistedId=0L
+            history.clear()
+            redo.clear()
+        }
+        try {
+            return saving.withLock {
+                withContext(Dispatchers.IO) { store.manage(entries,project,action) }
+            }
+        } finally {
+            if(leaving || (project==0L && action==GalleryAction.RECOVER)) {
+                val next=withContext(Dispatchers.IO) { store.nextDesign() }
+                if(next!=null) open(next)
+            }
+        }
+    }
+
     fun delete(entry: ProjectEntry, done: () -> Unit) = work(true) {
-        // Leave the project first, then wait for queued saves. Otherwise a late one would bring it back.
-        if (!entry.post && entry.id==project)
-            create(Album(emptyList(),emptyList(),emptyList()),Scene(1,0xfffffcf4.toInt(),emptyList(),0,Format.PORTRAIT,free=true))
-        saving.withLock { withContext(Dispatchers.IO) { store.delete(entry) } }
+        changeLibrary(listOf(entry), GalleryAction.DELETE)
         done()
-        // Deleting has to work with a full disk, so save the empty project once there is room.
-        cleanup()
-        autosave()
     }
 
     // Only runs inside work, so no import is in progress. Undo history and clipboard still need their photos.
