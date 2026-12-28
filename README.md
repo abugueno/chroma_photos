@@ -1,6 +1,6 @@
 # CHROMA Photos
 
-Editor local de carruseles fotográficos para Android. Prototipo 0.11 con Kotlin y Jetpack Compose.
+Editor local de carruseles fotográficos para Android. Versión 0.12 con Kotlin y Jetpack Compose. Consulta la [política de privacidad](docs/PRIVACIDAD.md).
 
 ## Free Studio
 
@@ -41,7 +41,7 @@ Los proyectos ocupan espacio local y se pierden al desinstalar o borrar datos. E
 
 ## Desarrollo
 
-Consulta la [configuración inicial](SETUP.md), el [documento maestro](docs/CHROMA.md) y la [especificación V2](docs/CHROMA-V2.txt). La versión 0.1 de SETUP.md documenta la prueba de entorno, sustituida por el editor.
+Consulta la [guía de publicación](docs/PUBLICAR.md), la [configuración inicial](SETUP.md), el [documento maestro](docs/CHROMA.md) y la [especificación V2](docs/CHROMA-V2.txt). La versión 0.1 de SETUP.md documenta la prueba de entorno, sustituida por el editor.
 
 En macOS con Android Studio instalado en la ruta habitual, ejecuta desde la raíz:
 

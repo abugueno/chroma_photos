@@ -65,6 +65,7 @@ fun editorDialogs(editor:Editor):()->Unit = with(editor) {
         "gestures" -> AlertDialog(onDismissRequest=::close,title={Text("Gestos del editor")},
             text={Text("Un dedo mueve la capa. Arrastra la esquina para girar y escalar.\n\nDos dedos recorren o amplían el lienzo. En Recortar ajustan la foto.\n\nToque breve con dos dedos para deshacer y con tres para rehacer.\n\nElige Cambiar y arrastra hasta otra foto para intercambiarlas.")},
             confirmButton={TextButton(onClick=::close){Text("Listo")}})
+        "about" -> AboutDialog(::close)
         "templates" -> TemplatePicker(album,draft,store,::close) { preset ->
             close()
             if(album.images.isEmpty()) {

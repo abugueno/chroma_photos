@@ -1,3 +1,6 @@
+import groovy.json.JsonSlurper
+import java.util.zip.ZipFile
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
@@ -7,18 +10,79 @@ android {
     namespace = "dev.chroma.smoke"
     compileSdk = 37
     defaultConfig {
-        applicationId = "dev.chroma.smoke"
+        applicationId = "dev.chroma.photos"
         minSdk = 26
         targetSdk = 37
-        versionCode = 11
-        versionName = "0.11"
+        versionCode = 12
+        versionName = "0.12"
     }
-    buildFeatures { compose = true }
+    buildTypes {
+        // Se instala junto a la versión publicada.
+        debug {
+            applicationIdSuffix = ".debug"
+            resValue("string", "app_name", "CHROMA debug")
+        }
+        // Sin firma: la añade tools/sign.sh con una clave que Gradle nunca ve.
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
+            resValue("string", "app_name", "CHROMA")
+        }
+    }
+    buildFeatures {
+        compose = true
+        resValues = true
+    }
     testOptions { unitTests.isIncludeAndroidResources = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+}
+
+// Reúne los avisos de licencia que cada biblioteca incluye en su AAR en un único recurso.
+abstract class LicenseNotices : DefaultTask() {
+    @get:InputFiles @get:PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract val libraries: ConfigurableFileCollection
+    @get:InputFile @get:PathSensitive(PathSensitivity.NONE)
+    abstract val notice: RegularFileProperty
+    @get:OutputDirectory
+    abstract val output: DirectoryProperty
+
+    @TaskAction
+    fun collect() {
+        val texts = sortedMapOf<String, String>()
+        for (file in libraries.files.sortedBy { it.name }) ZipFile(file).use { zip ->
+            val index = zip.getEntry("third_party_licenses.json") ?: return@use
+            val bytes = zip.getInputStream(zip.getEntry("third_party_licenses.txt")).readBytes()
+            @Suppress("UNCHECKED_CAST")
+            val entries = JsonSlurper().parse(zip.getInputStream(index)) as Map<String, Map<String, Int>>
+            for ((name, range) in entries) {
+                texts.putIfAbsent(name, String(bytes, range.getValue("start"), range.getValue("length")).trim())
+            }
+        }
+        check(texts.isNotEmpty()) { "No se encontraron avisos de licencia" }
+        output.file("licencias.txt").get().asFile.writeText(buildString {
+            append(notice.get().asFile.readText().trim())
+            // Muchos componentes comparten el mismo texto.
+            for ((text, names) in texts.entries.groupBy({ it.value }, { it.key })) {
+                append("\n\n\n== ").append(names.joinToString(", ")).append(" ==\n\n").append(text)
+            }
+            append("\n")
+        })
+    }
+}
+
+androidComponents.onVariants { variant ->
+    val task = tasks.register<LicenseNotices>("${variant.name}LicenseNotices") {
+        libraries.from(variant.runtimeConfiguration.incoming.artifactView {
+            attributes.attribute(Attribute.of("artifactType", String::class.java), "aar")
+        }.files)
+        notice = layout.projectDirectory.file("licencias.txt")
+    }
+    variant.sources.assets?.addGeneratedSourceDirectory(task, LicenseNotices::output)
 }
 
 dependencies {

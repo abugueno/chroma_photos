@@ -175,6 +175,7 @@ private fun EditorScreen(editor:Editor,snackbar:SnackbarHostState,automatic:()->
                                 menu=false; automatic()
                             })
                             if(!scene.free) DropdownMenuItem(text={Text("Editar en Free Studio")},onClick={menu=false;commit(scene.copy(free=true))})
+                            DropdownMenuItem(text={Text("Privacidad y licencias")},onClick={menu=false;dialog="about"})
                         }
                     }
 

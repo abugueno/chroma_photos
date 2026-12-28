@@ -1,5 +1,7 @@
 # CHROMA · Preparación de Android (prueba inicial 0.1)
 
+> Registro histórico. Desde 0.12 la compilación de depuración se instala como `dev.chroma.photos.debug`. Para abrirla usa `adb shell am start -W -n dev.chroma.photos.debug/dev.chroma.smoke.MainActivity`. Los comandos con `dev.chroma.smoke` corresponden a las versiones anteriores.
+
 Auditoría local del 15 de diciembre de 2026. El módulo `app` solo muestra «Prueba de Jetpack Compose». El identificador provisional `dev.chroma.smoke` permite distinguir la prueba de la futura aplicación. No solicita permisos ni incorpora funciones del producto.
 
 ## Inventario del Mac
