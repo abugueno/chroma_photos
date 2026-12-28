@@ -1,0 +1,1 @@
+Selecciona varios borradores o posts con una pulsación larga o con Seleccionar. Puedes añadirlos a favoritos, quitar la estrella o eliminarlos juntos. El borrador abierto se protege durante la selección múltiple.

@@ -9,6 +9,8 @@ import java.util.zip.*
 import org.json.JSONArray
 import org.json.JSONObject
 
+enum class GalleryAction { STAR, UNSTAR, DELETE }
+
 class Projects internal constructor(private val context: Context) {
     companion object {
         @Volatile private var shared: Projects? = null
@@ -126,6 +128,24 @@ class Projects internal constructor(private val context: Context) {
     fun describe(entry:ProjectEntry,title:String,favorite:Boolean) {
         library.edit().putString("name:${entry.key}",title.trim()).putBoolean("star:${entry.key}",favorite).apply()
     }
+    fun manage(entries: List<ProjectEntry>, current: Long, action: GalleryAction): Int {
+        require(entries.isNotEmpty())
+        val items = entries.distinctBy { it.key }
+        val post = items.first().post
+        require(items.all { it.post == post && (post || it.id != current) })
+        migrate()
+        val documents = if(post) posts else drafts
+        require(items.all { it.id in documents })
+        if(action == GalleryAction.DELETE) {
+            items.forEach(::delete)
+        } else {
+            val edit = library.edit()
+            items.forEach { edit.putBoolean("star:${it.key}", action == GalleryAction.STAR) }
+            check(edit.commit())
+        }
+        return items.size
+    }
+
     fun delete(entry:ProjectEntry) {
         migrate()
         (if(entry.post) posts else drafts).delete(entry.id)

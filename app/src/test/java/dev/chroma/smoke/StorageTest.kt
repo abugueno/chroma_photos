@@ -67,6 +67,42 @@ class StorageTest {
         assertEquals(listOf(1L),documents.ids())
     }
 
+    @Test fun batchSelectionRejectsOpenMixedAndStaleEntriesBeforeDeletion() {
+        val album = store.importAlbum(listOf(picture("shared")))
+        for(id in 1L..3L) store.save(id,album,design(album),0)
+        val saved = store.archive(album,design(album),false)
+        val first = entry(1)
+        for(other in listOf(entry(3),entry(saved,true),first.copy(id=9876))) {
+            assertThrows(IllegalArgumentException::class.java) {
+                store.manage(listOf(first,other),3,GalleryAction.DELETE)
+            }
+            assertEquals(listOf(3L,2L,1L),store.ids())
+        }
+        assertEquals(2,store.manage(listOf(first,first,entry(2)),3,GalleryAction.DELETE))
+        assertEquals(listOf(3L),store.ids())
+        assertEquals(0,store.sweep(emptyList()))
+        store.open(3)
+        store.copyPost(entry(saved,true))
+    }
+
+    @Test fun batchFavoritesKeepNamesAndSeparatePostsFromDrafts() {
+        val album = store.importAlbum(listOf(picture("shared")))
+        val ids = List(2) { store.archive(album,design(album),false) }
+        val posts = ids.map { entry(it,true) }
+        store.save(ids.first(),album,design(album),0)
+        store.describe(posts.first(),"Viaje",false)
+        store.manage(posts,ids.first(),GalleryAction.STAR)
+        assertTrue(store.entries(true).all { it.favorite })
+        assertFalse(entry(ids.first()).favorite)
+        store.manage(posts,ids.first(),GalleryAction.UNSTAR)
+        assertTrue(store.entries(true).none { it.favorite })
+        assertEquals("Viaje",entry(ids.first(),true).name)
+        store.manage(posts,ids.first(),GalleryAction.DELETE)
+        assertTrue(store.entries(true).isEmpty())
+        assertEquals(0,store.sweep(emptyList()))
+        store.open(ids.first())
+    }
+
     @Test fun deletingRemovesOnlyPhotosNobodyUses() {
         val shared = store.importAlbum(listOf(picture("a")))
         val own = store.importAlbum(listOf(picture("b"),picture("c")))

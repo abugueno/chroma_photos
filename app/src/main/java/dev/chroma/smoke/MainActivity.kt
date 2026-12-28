@@ -78,6 +78,7 @@ fun Workspace(vm: Studio) {
         return
     }
     if(library) ProjectGallery(vm.store,vm.project,
+        busy=vm.busy,revision=vm.batchRevision,notice=vm.batchNotice,manage=vm::manage,
         close={library=false},
         choose={entry ->
             library=false
