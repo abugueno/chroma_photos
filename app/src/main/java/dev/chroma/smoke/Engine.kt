@@ -59,7 +59,7 @@ data class Node(val photo: Photo, val x: Float, val y: Float, val w: Float, val 
 enum class ProjectMode { CAROUSEL, STORY }
 
 data class Scene(val pages: Int, val background: Int, val nodes: List<Node>, val seed: Int, val format: Format, val collage: Boolean = false, val strip: Boolean = false, val free: Boolean = false,
-    val backgrounds: Map<Int,Int> = emptyMap(), val mode:ProjectMode=ProjectMode.CAROUSEL) {
+    val backgrounds: Map<Int,Int> = emptyMap(), val mode:ProjectMode=ProjectMode.CAROUSEL, val videos:Map<Int,VideoClip> = emptyMap()) {
     // Preserve horizontal seams, ordering and manual offsets. Rendering crops to fit.
     fun reframe(target: Format): Scene {
         if(mode==ProjectMode.STORY && target!=Format.STORY) return this
@@ -361,7 +361,8 @@ fun Scene.sequence(order:List<Int>):Scene {
                 roll=if(n.roll==0) 0 else n.roll+k*maxRoll)
         }
     }
-    return copy(free=true,pages=order.size,nodes=result,backgrounds=order.indices.mapNotNull { p ->
+    return copy(free=true,pages=order.size,nodes=result,
+        videos=order.indices.mapNotNull { p -> videos[order[p]]?.let { p to it } }.toMap(),backgrounds=order.indices.mapNotNull { p ->
         backgrounds[order[p]]?.let { p to it }
     }.toMap())
 }

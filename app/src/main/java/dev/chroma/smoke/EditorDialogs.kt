@@ -45,6 +45,22 @@ fun editorDialogs(editor:Editor):()->Unit = with(editor) {
             }
         }
     }
+    var pendingClip by remember(vm.project) { mutableStateOf<VideoClip?>(null) }
+    var videoPage by rememberSaveable { mutableIntStateOf(-1) }
+    var videoProject by rememberSaveable { mutableLongStateOf(-1L) }
+    val videoPicker=rememberLauncherForActivityResult(PickVisualMedia()) { uri ->
+        if(uri!=null && videoProject==vm.project && videoPage in 0 until scene.pages) vm.work(true) {
+            val clip=withContext(Dispatchers.IO) { store.importVideo(uri) }
+            val previous=scene.videos[videoPage]
+            pendingClip=if(previous==null) clip else clip.copy(layer=previous.layer,muted=previous.muted)
+            dialog="videoTrim"
+        }
+    }
+    fun pickVideo() {
+        videoPage=vm.page
+        videoProject=vm.project
+        videoPicker.launch(PickVisualMediaRequest(PickVisualMedia.VideoOnly))
+    }
     var pendingTemplate by rememberSaveable { mutableStateOf<String?>(null) }
     fun createTemplate(preset:Preset,resources:Album) {
         vm.create(resources,preset.build(resources.photos,scene.format))
@@ -82,8 +98,28 @@ fun editorDialogs(editor:Editor):()->Unit = with(editor) {
     // After a process restart the selection is gone but the open dialog is restored.
     val active=if(node==null && dialog in setOf("edit","swap","draw","effects","focus","ink","slot")) "" else dialog
     when(active) {
+        "video","videoTrim" -> {
+            val page=if(active=="videoTrim") videoPage else vm.page
+            val existing=scene.videos[page]
+            val incoming=if(active=="videoTrim") pendingClip else null
+            val clip=incoming ?: existing
+            val stops=listOf(0)+scene.nodes.indices.filter { scene.nodes[it].visible(page) }.map { it+1 }
+            if(clip!=null && page in 0 until scene.pages) ClipEditor(clip,stops,incoming==null,
+                {pendingClip=null;close()},::pickVideo,{
+                    commit(scene.copy(videos=scene.videos-page))
+                    close()
+                }) {
+                    commit(scene.copy(videos=scene.videos+(page to it),free=true))
+                    pendingClip=null
+                    close()
+                }
+            else AlertDialog(onDismissRequest=::close,title={Text("Añadir video")},
+                text={Text("Puedes elegir un clip y recortar hasta 30 segundos para esta página. Tamaño máximo del archivo: 256 MB.")},
+                confirmButton={Button(onClick=::pickVideo) { Text("Elegir video") }},
+                dismissButton={TextButton(onClick=::close) { Text("Cancelar") }})
+        }
         "preview" -> if(scene.mode==ProjectMode.STORY) StoryPreview(scene,album,vm.page,::close)
-            else PostPreview(scene,album,::close)
+            else PostPreview(scene,album,::close,vm.page)
         "gestures" -> AlertDialog(onDismissRequest=::close,title={Text("Gestos del editor")},
             text={Text("Un dedo mueve la capa. Arrastra la esquina para girar y escalar.\n\nDos dedos recorren o amplían el lienzo. En Recortar ajustan la foto.\n\nToque breve con dos dedos para deshacer y con tres para rehacer.\n\nElige Cambiar y arrastra hasta otra foto para intercambiarlas.")},
             confirmButton={TextButton(onClick=::close){Text("Listo")}})

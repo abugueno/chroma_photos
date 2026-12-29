@@ -26,6 +26,7 @@ import kotlin.math.*
 @Composable
 fun BoxScope.CarouselCanvas(editor:Editor,preview:(Int)->Bitmap,modifier:Modifier=Modifier) {
     with(editor) {
+        val videoPosters=rememberVideoPosters(scene)
         val cropMode by rememberUpdatedState(crop)
         val swapping=panel=="exchange" && node!=null
         var swapTarget by remember(swapping) { mutableIntStateOf(-1) }
@@ -250,7 +251,7 @@ fun BoxScope.CarouselCanvas(editor:Editor,preview:(Int)->Bitmap,modifier:Modifie
             repeat(count) { offset ->
                 canvas.save()
                 canvas.translate(offset*unit,0f)
-                renderer.draw(canvas,unit,scene,start+offset,preview)
+                drawVideoPage(canvas,unit,scene,start+offset,videoPosters[start+offset],preview)
                 canvas.restore()
             }
             fun vertical(x: Float,color: Color,stroke: Float) = drawLine(color,Offset(x,0f),Offset(x,height),stroke)

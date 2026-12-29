@@ -95,10 +95,9 @@ dependencies {
     testImplementation("org.robolectric:robolectric:4.18.1")
 }
 
-// Stage E runs only in the debug APK. Production has no video entry point or Media3 dependency.
 dependencies {
-    val videoPrototypeMedia3 = "1.11.2"
+    val media3Version = "1.11.2"
     for (module in listOf("exoplayer", "effect", "transformer", "ui")) {
-        debugImplementation("androidx.media3:media3-$module:$videoPrototypeMedia3")
+        implementation("androidx.media3:media3-$module:$media3Version")
     }
 }

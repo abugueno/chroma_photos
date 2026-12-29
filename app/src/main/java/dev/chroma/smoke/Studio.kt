@@ -231,7 +231,9 @@ class Studio(app: Application) : AndroidViewModel(app) {
     private suspend fun cleanup() {
         if (sessions.get()>1) return
         val live = (listOfNotNull(album,clipboard?.second)+history.map { it.second }+redo.map { it.second })
-            .distinctBy { System.identityHashCode(it) }.flatMap { it.uris }
+            .distinctBy { System.identityHashCode(it) }.flatMap { it.uris } +
+            (listOfNotNull(draft)+history.map { it.first }+redo.map { it.first })
+                .flatMap { it.scene.videos.values }.map { Uri.parse(it.source) }
         withContext(Dispatchers.IO) {
             try { store.sweep(live) }
             catch (e: Exception) { Log.w("CHROMA","No se pudieron revisar las copias sin uso",e) }
@@ -242,7 +244,7 @@ class Studio(app: Application) : AndroidViewModel(app) {
         persist()
         val id = project
         withContext(Dispatchers.IO) { store.backup(id,destination) }
-        message("Respaldo guardado con sus imágenes")
+        message("Respaldo guardado con sus archivos")
     }
     fun restore(source: Uri) = work(true) {
         persist()
@@ -250,24 +252,34 @@ class Studio(app: Application) : AndroidViewModel(app) {
         message("Restaurado como proyecto nuevo")
     }
 
+    private var exportJob by mutableStateOf<Job?>(null)
+    val exporting get() = exportJob!=null
+    fun cancelExport() {
+        exportJob?.cancel()
+        message("Exportación cancelada")
+    }
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     fun export(folder: Uri?,pageIndex:Int?=null) = work(true) {
         val resources = album ?: return@work
         val design = draft ?: return@work
         val context = getApplication<Application>()
-        withContext(Dispatchers.IO) {
-            context.export(design.scene,folder,pageIndex,reusing { context.originalPhoto(resources,it) })
-        }
+        exportJob=currentCoroutineContext()[Job]
+        try {
+            withContext(Dispatchers.IO) {
+                context.export(design.scene,folder,pageIndex,reusing { context.originalPhoto(resources,it) })
+            }
+        } finally { exportJob=null }
         if(pageIndex!=null) {
-            message("Historia ${pageIndex+1} exportada")
+            message("Página ${pageIndex+1} exportada")
             return@work
         }
         try {
             withContext(Dispatchers.IO) { store.archive(resources,design,true) }
-            message("${design.scene.pages} JPG exportados · Guardado en Mis posts")
+            message("${design.scene.pages} archivos exportados · Guardado en Mis posts")
         } catch (e: CancellationException) { throw e }
         catch (e: Exception) {
             Log.e("CHROMA","Archivo fallido",e)
-            message("JPG exportados. No se pudo guardar la copia en Mis posts.")
+            message("Archivos exportados. No se pudo guardar la copia en Mis posts.")
         }
     }
 
@@ -284,7 +296,7 @@ class Studio(app: Application) : AndroidViewModel(app) {
         }
         selected=-1
         save()
-        draft = Draft(scene.copy(mode=prior?.mode ?: ProjectMode.CAROUSEL),style,round)
+        draft = Draft(scene.copy(mode=prior?.mode ?: ProjectMode.CAROUSEL, videos=prior?.videos.orEmpty().filterKeys { it<scene.pages }),style,round)
         page = page.coerceAtMost(pages-1)
     }
 }

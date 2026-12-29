@@ -75,6 +75,30 @@ class StorageTest {
         assertEquals(1,page)
     }
 
+    @Test fun videosAreKeptByDraftsAndTrashAndIncludedInBackups() {
+        val dir=File(context.filesDir,"photos/video-test").apply { mkdirs() }
+        val file=File(dir,"clip").apply { writeBytes(byteArrayOf(8,3,7)) }
+        val clip=VideoClip(Uri.fromFile(file).toString(),31_000,4f/3,true,500,30_500,true,1)
+        val scene=Scene(2,7,emptyList(),0,Format.STORY,mode=ProjectMode.STORY,
+            videos=mapOf(0 to clip)).sequence(listOf(1,0))
+        val album=Album(emptyList(),emptyList(),emptyList())
+        store.save(42,album,Draft(scene,0,0),1)
+        assertEquals(42L,store.nextDesign())
+        assertEquals(mapOf(1 to clip),store.open(42).second.scene.videos)
+        assertEquals(0,store.sweep(emptyList()))
+        val zip=File(context.cacheDir,"video.zip")
+        store.backup(42,Uri.fromFile(zip))
+        java.util.zip.ZipFile(zip).use { archive ->
+            val json=org.json.JSONObject(archive.getInputStream(archive.getEntry("project.json")).reader().readText())
+            assertEquals(2,json.getInt("version"))
+            assertEquals("video/1",decodeVideos(json).getValue(1).source)
+            assertArrayEquals(file.readBytes(),archive.getInputStream(archive.getEntry("video/1")).readBytes())
+        }
+        store.manage(listOf(entry(42)),0,GalleryAction.DELETE)
+        assertEquals(0,store.sweep(emptyList()))
+        assertTrue(file.exists())
+    }
+
     @Test fun legacyPreferencesMoveToFiles() {
         val album = store.importAlbum(listOf(picture("a")))
         store.save(20,album,design(album),0)

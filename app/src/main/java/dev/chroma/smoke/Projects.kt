@@ -85,10 +85,13 @@ class Projects internal constructor(private val context: Context, private val no
         }
     }
 
+    fun importVideo(uri:Uri):VideoClip = context.copyVideo(photoRoot,uri)
+
     private fun encode(album: Album, draft: Draft, page: Int):String {
         val s = draft.scene
         val data = JSONObject().apply {
-            put("version",1)
+            put("version",if(s.videos.isEmpty()) 1 else 2)
+            if(s.videos.isNotEmpty()) put("videos",encodeVideos(s.videos))
             put("free",s.free)
             put("backgrounds",JSONObject(s.backgrounds.mapKeys { it.key.toString() }))
             put("empty",album.images.isEmpty())
@@ -195,7 +198,9 @@ class Projects internal constructor(private val context: Context, private val no
         migrate()
         val keep = live.mapNotNullTo(mutableSetOf(),::photoKey)
         fun retain(text:String) {
-            val files = JSONObject(text).getJSONArray("files")
+            val manifest=JSONObject(text)
+            val files = manifest.getJSONArray("files")
+            decodeVideos(manifest).values.forEach { photoKey(Uri.parse(it.source))?.let(keep::add) }
             for (i in 0 until files.length()) photoKey(Uri.parse(files.getString(i)))?.let(keep::add)
         }
         val time=now()
@@ -216,7 +221,7 @@ class Projects internal constructor(private val context: Context, private val no
     fun favorite(name:String)=library.getBoolean("preset:$name",false)
     fun favorite(name:String,value:Boolean) { library.edit().putBoolean("preset:$name",value).apply() }
     fun saveLayout(name:String,album:Album,draft:Draft) {
-        library.edit().putString("layout/$name",encode(album,draft,0)).apply()
+        library.edit().putString("layout/$name",encode(album,draft.copy(scene=draft.scene.copy(videos=emptyMap())),0)).apply()
     }
     fun layout(name:String,photos:List<Photo>):Scene {
         val scene=parse(JSONObject(requireNotNull(library.getString("layout/$name",null))),true).second.scene
@@ -237,7 +242,7 @@ class Projects internal constructor(private val context: Context, private val no
     }
 
     fun nextDesign(): Long? = ids().firstOrNull { id ->
-        runCatching { load(id).getJSONArray("layers").length()>0 }.getOrDefault(false)
+        runCatching { val data=load(id);data.getJSONArray("layers").length()>0 || decodeVideos(data).isNotEmpty() }.getOrDefault(false)
     }
 
     fun entries(posts:Boolean):List<ProjectEntry> {
@@ -268,7 +273,7 @@ class Projects internal constructor(private val context: Context, private val no
         val scene=draft.scene
         val output=Bitmap.createBitmap(width,(width*scene.format.height).toInt(),Bitmap.Config.ARGB_8888)
         val images=mutableMapOf<Int,Bitmap>()
-        renderer.draw(Canvas(output),width.toFloat(),scene,page) { i ->
+        drawVideoPage(Canvas(output),width.toFloat(),scene,page,scene.videos[page]?.let { context.videoPoster(it) }) { i ->
             images.getOrPut(i) {
                 val uri=album.uris.getOrNull(i)
                 when {
@@ -284,7 +289,7 @@ class Projects internal constructor(private val context: Context, private val no
     private fun fontKeys(data:JSONObject):List<String> {
         val layers=data.getJSONArray("layers")
         return (0 until layers.length()).map { layers.getJSONArray(it).optString(31,"") }
-            .filter { it.isNotEmpty() }.distinct().also { require(it.size<=64) }
+            .filter { it.isNotEmpty() && it!="chroma.photo-slot" }.distinct().also { require(it.size<=64) }
     }
 
     fun backup(id: Long, destination: Uri) {
@@ -298,9 +303,17 @@ class Projects internal constructor(private val context: Context, private val no
                 files.put(i,"media/$i"+if(uri.path!!.endsWith(".svg")) ".svg" else "")
             }
         }
+        val clips=decodeVideos(data)
+        val videoFiles=clips.mapValues { (_,clip) ->
+            val uri=Uri.parse(clip.source)
+            val file=File(requireNotNull(uri.path)).canonicalFile
+            require(uri.scheme=="file" && file.path.startsWith(root) && file.isFile && file.length() in 1..MAX_VIDEO_BYTES)
+            file
+        }
+        if(clips.isNotEmpty()) data.put("videos",encodeVideos(clips.mapValues { (page,clip) -> clip.copy(source="video/$page") }))
         val manifest = data.toString().toByteArray()
         require(manifest.size<=4*1024*1024 && sources.size<=24)
-        require(sources.sumOf { if(it.scheme=="file") File(it.path!!).length() else 0L } <= 1024L*1024*1024)
+        require(sources.sumOf { if(it.scheme=="file") File(it.path!!).length() else 0L } + videoFiles.values.sumOf { it.length() } <= 1024L*1024*1024)
         val fonts = fontKeys(data)
         // Check every source before touching the destination.
         require(sources.all { it.scheme!="file" || File(it.path!!).isFile } && fonts.all { ImportedFonts.file(it).isFile })
@@ -312,6 +325,10 @@ class Projects internal constructor(private val context: Context, private val no
                     zip.putNextEntry(ZipEntry(files.getString(i)))
                     File(uri.path!!).inputStream().use { it.copyTo(zip) }
                 }
+            }
+            videoFiles.toSortedMap().forEach { (page,file) ->
+                zip.putNextEntry(ZipEntry("video/$page"))
+                file.inputStream().use { it.copyTo(zip) }
             }
             fonts.forEach { key ->
                 zip.putNextEntry(ZipEntry("fonts/$key"))
@@ -343,7 +360,7 @@ class Projects internal constructor(private val context: Context, private val no
                 extract(bytes,4194304L)
                 val json=JSONObject(bytes.toString("UTF-8"))
                 val files=json.getJSONArray("files")
-                require(json.getInt("version")==1 && files.length()<=24 && json.getInt("pages") in 1..12)
+                require(json.getInt("version") in 1..2 && files.length()<=24 && json.getInt("pages") in 1..12)
                 require(json.getInt("page") in 0 until json.getInt("pages"))
                 require(json.getJSONArray("layers").length()<=2048)
                 var remaining=1024L*1024*1024
@@ -357,6 +374,15 @@ class Projects internal constructor(private val context: Context, private val no
                     remaining-=file.outputStream().use { extract(it,if(svg) minOf(remaining,MAX_SVG_BYTES.toLong()) else remaining) }
                     files.put(i,Uri.fromFile(file).toString())
                 }
+                val videos=decodeVideos(json).toSortedMap().mapValues { (page,clip) ->
+                    require(clip.source=="video/$page" && zip.nextEntry?.name==clip.source)
+                    val file=File(dir,"clip-$page")
+                    remaining-=file.outputStream().use { extract(it,minOf(remaining,MAX_VIDEO_BYTES)) }
+                    val actual=context.inspectVideo(Uri.fromFile(file))
+                    require(clip.endMs<=actual.durationMs)
+                    actual.copy(startMs=clip.startMs,endMs=clip.endMs,muted=clip.muted,layer=clip.layer)
+                }
+                if(videos.isNotEmpty()) json.put("videos",encodeVideos(videos))
                 fontKeys(json).forEach { key ->
                     require(zip.nextEntry?.name=="fonts/$key")
                     val font=File(dir,"font.tmp")
@@ -386,7 +412,7 @@ class Projects internal constructor(private val context: Context, private val no
     fun open(id: Long) = parse(load(id))
 
     private fun parse(data:JSONObject,metadataOnly:Boolean=false): Triple<Album,Draft,Int> {
-        require(data.getInt("version")==1)
+        require(data.getInt("version") in 1..2)
         val files = data.getJSONArray("files")
         val uris = List(files.length()) { Uri.parse(files.getString(it)) }
         val album = if(metadataOnly) Album(emptyList(),uris,List(if(uris.isEmpty()) 6 else uris.size) {
@@ -423,7 +449,7 @@ class Projects internal constructor(private val context: Context, private val no
                 colors.keys().asSequence().associate { it.toInt() to colors.getInt(it) }
             } ?: emptyMap(),
             if(data.optString("mode")==ProjectMode.STORY.name && data.getString("format")==Format.STORY.name)
-                ProjectMode.STORY else ProjectMode.CAROUSEL)
+                ProjectMode.STORY else ProjectMode.CAROUSEL,decodeVideos(data))
         return Triple(album,Draft(scene,data.getInt("style"),data.getInt("round")),data.getInt("page"))
     }
 }

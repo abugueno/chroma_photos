@@ -45,6 +45,12 @@ Los proyectos ocupan espacio local y se pierden al desinstalar o borrar datos. E
 
 Elige **Historia** en **Nuevo Free Studio** para abrir una página de 1080 × 1920. Añade o reordena páginas en el editor. Activa **Mostrar guías** para dejar espacio en los bordes superior e inferior. Las guías solo aparecen en el editor. En **Vista previa**, toca a la izquierda o derecha para pasar de una historia a otra. **Exportar** guarda un JPG por historia y permite elegir solo la página activa.
 
+### Video
+
+Pulsa **+ Video** en la página activa para elegir un clip del teléfono. Ajusta el inicio y el fin para dejar un máximo de 30 segundos. Puedes silenciar el audio y decidir cuántas capas quedan debajo del video. El encuadre del clip se centra y conserva su proporción. Abre **Vista previa** y pulsa reproducir para ver la composición. **Editar video** permite cambiar o quitar el clip.
+
+Cada página con video se exporta como MP4 en Movies/CHROMA en Android 10 y posteriores. Las demás páginas se guardan como JPG. Los respaldos ZIP incluyen las fuentes de video para restaurar el proyecto aunque hayas borrado el original del teléfono.
+
 ## Desarrollo
 
 Consulta la [guía de publicación](docs/PUBLICAR.md), la [configuración inicial](SETUP.md), el [documento maestro](docs/CHROMA.md) y la [especificación V2](docs/CHROMA-V2.txt). La versión 0.1 de SETUP.md documenta la prueba de entorno, sustituida por el editor.

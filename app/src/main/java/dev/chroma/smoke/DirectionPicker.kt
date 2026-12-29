@@ -31,7 +31,7 @@ fun DirectionPicker(album: Album, draft: Draft, close: () -> Unit, choose: (Draf
         val seed=round
         for(style in styles) {
             options+=withContext(Dispatchers.Default) {
-                Draft(editorial(album.photos,draft.scene.pages,draft.scene.format,style,seed,draft.scene).copy(mode=draft.scene.mode),style.code,seed)
+                Draft(editorial(album.photos,draft.scene.pages,draft.scene.format,style,seed,draft.scene).copy(mode=draft.scene.mode,videos=draft.scene.videos),style.code,seed)
             }
         }
     }

@@ -62,12 +62,12 @@ private fun Slide(scene: Scene, album: Album, page: Int) {
 }
 
 @Composable
-internal fun PostPreview(scene: Scene, album: Album, close: () -> Unit) {
+internal fun PostPreview(scene: Scene, album: Album, close: () -> Unit, start:Int=0) {
     Dialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)) {
         var dark by remember { mutableStateOf(false) }
         var liked by remember { mutableStateOf(false) }
         var saved by remember { mutableStateOf(false) }
-        val pager = rememberPagerState(pageCount={scene.pages})
+        val pager = rememberPagerState(initialPage=start.coerceIn(0,scene.pages-1),pageCount={scene.pages})
         val ink = if (dark) Color.White else Color(0xff141414)
         val paper = if (dark) Color(0xff101010) else Color.White
         val blue = Color(0xff328afa)
@@ -93,7 +93,15 @@ internal fun PostPreview(scene: Scene, album: Album, close: () -> Unit) {
                     Box(Modifier.fillMaxWidth().aspectRatio(1f/scene.format.height)) {
                         HorizontalPager(pager,Modifier.fillMaxSize().pointerInput(Unit) {
                             detectTapGestures(onDoubleTap={ liked=true })
-                        },beyondViewportPageCount=1) { page -> Slide(scene,album,page) }
+                        },beyondViewportPageCount=1) { page ->
+                            if(page in scene.videos && page==pager.settledPage) ClipPreview(scene,album,page)
+                            else if(page in scene.videos) {
+                                val posters=rememberVideoPosters(scene.copy(videos=mapOf(page to scene.videos.getValue(page))))
+                                Canvas(Modifier.fillMaxSize()) {
+                                    drawVideoPage(drawContext.canvas.nativeCanvas,size.width,scene,page,posters[page],album.images::get)
+                                }
+                            } else Slide(scene,album,page)
+                        }
                         if(scene.pages>1) Text("${pager.currentPage+1}/${scene.pages}",
                             Modifier.align(Alignment.TopEnd).padding(12.dp).background(Color.Black.copy(.68f),CircleShape)
                                 .padding(horizontal=10.dp,vertical=4.dp),color=Color.White,fontSize=13.sp)
@@ -182,8 +190,10 @@ internal fun StoryPreview(scene:Scene,album:Album,start:Int,close:()->Unit) {
                     contentAlignment=Alignment.Center) {
                     val width=minOf(maxWidth,maxHeight/scene.format.height)
                     Box(Modifier.width(width).aspectRatio(1f/scene.format.height)) {
-                        key(page) { Slide(scene,album,page) }
-                        Row(Modifier.fillMaxSize()) {
+                        key(page) {
+                            if(page in scene.videos) ClipPreview(scene,album,page) else Slide(scene,album,page)
+                        }
+                        if(page !in scene.videos) Row(Modifier.fillMaxSize()) {
                             Box(Modifier.weight(1f).fillMaxHeight().clickable(enabled=page>0,
                                 onClickLabel="Historia anterior") { page-- })
                             Box(Modifier.weight(1f).fillMaxHeight().clickable(enabled=page<scene.pages-1,

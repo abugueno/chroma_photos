@@ -70,6 +70,19 @@ class RenderTest {
         }
     }
 
+    @Test fun videoPosterUsesTheSameLayerBoundaryAsTheVideoPage() {
+        val clip=VideoClip("file:///clip",30_000,2f,true,layer=1)
+        val lower=Node(graphic,0f,.15f,1f,.7f,kind=Kind.SHAPE,ink=Color.RED)
+        val upper=Node(graphic,.65f,.2f,.25f,.6f,kind=Kind.SHAPE,ink=Color.BLUE)
+        val scene=Scene(1,Color.WHITE,listOf(lower,upper),0,Format.SQUARE,videos=mapOf(0 to clip))
+        val poster=Bitmap.createBitmap(32,16,Bitmap.Config.ARGB_8888).apply { eraseColor(Color.GREEN) }
+        val result=Bitmap.createBitmap(100,100,Bitmap.Config.ARGB_8888)
+        drawVideoPage(Canvas(result),100f,scene,0,poster) { error("Unexpected photo") }
+        assertEquals(Color.RED,result.getPixel(40,20))
+        assertEquals(Color.GREEN,result.getPixel(40,50))
+        assertEquals(Color.BLUE,result.getPixel(70,50))
+    }
+
     @Test fun photosAreDecodedOnceWhileTheyFit() {
         var loads = 0
         val image = Bitmap.createBitmap(10,10,Bitmap.Config.ARGB_8888)

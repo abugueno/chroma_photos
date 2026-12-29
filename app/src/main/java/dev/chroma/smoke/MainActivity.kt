@@ -171,7 +171,7 @@ private fun EditorScreen(editor:Editor,snackbar:SnackbarHostState,automatic:()->
         var showExport by rememberSaveable { mutableStateOf(false) }
         if(showExport && stories) AlertDialog(
             onDismissRequest={showExport=false},title={Text("Exportar historias")},
-            text={Text("Cada historia se guarda como un JPG de 1080 × 1920.")},
+            text={Text("Cada página se guarda por separado como JPG o MP4.")},
             confirmButton={TextButton(onClick={showExport=false;export(null)}) { Text("Todas") }},
             dismissButton={TextButton(onClick={showExport=false;export(vm.page)}) { Text("Solo esta página") }})
         val insert=rememberLauncherForActivityResult(PickVisualMedia()) { insertResource(it,false) }
@@ -219,6 +219,7 @@ private fun EditorScreen(editor:Editor,snackbar:SnackbarHostState,automatic:()->
                 }
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal=8.dp),
                     verticalAlignment=Alignment.CenterVertically) {
+                    TextButton(onClick={dialog="video"}) { Text(if(vm.page in scene.videos) "Editar video" else "+ Video") }
                     TextButton(onClick={dialog="photos"}) { Text("Fotos · ${album.images.size}",color=Lime) }
                     TextButton(onClick={dialog="preview"}) { Text("Vista previa") }
                     if(stories) TextButton(onClick={ui.storyGuides=!ui.storyGuides}) {
@@ -257,7 +258,10 @@ private fun EditorScreen(editor:Editor,snackbar:SnackbarHostState,automatic:()->
                     vector={vectorPicker.launch(arrayOf("image/svg+xml","application/xml","text/xml"))}))
             }
             if(busy) Box(Modifier.fillMaxSize().clickable { },contentAlignment=Alignment.Center) {
-                CircularProgressIndicator()
+                Column(horizontalAlignment=Alignment.CenterHorizontally) {
+                    CircularProgressIndicator()
+                    if(vm.exporting) Button(onClick=vm::cancelExport) { Text("Cancelar exportación") }
+                }
             }
         }
     }
