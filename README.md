@@ -1,6 +1,6 @@
 # CHROMA Photos
 
-Editor local de carruseles fotográficos para Android. Versión 0.12 con Kotlin y Jetpack Compose. Consulta la [política de privacidad](docs/PRIVACIDAD.md).
+Editor local de carruseles fotográficos para Android. Desarrollado con Kotlin y Jetpack Compose. Consulta la [política de privacidad](docs/PRIVACIDAD.md).
 
 ## Free Studio
 
@@ -102,3 +102,7 @@ Selecciona una foto o SVG y pulsa **Máscara → Dibujar**. Traza un contorno ce
 ## Licencia
 
 CHROMA se distribuye con la [licencia MIT](LICENSE). Las bibliotecas de terceros, incluido ML Kit de Google, conservan sus propias condiciones.
+
+## Desarrollo
+
+[Plan 0.15](docs/versions/V0.15.md) · [Referencias creativas](docs/research/REFERENCIAS.md) · [Guía para continuar](docs/MODEL_HANDOFF.md)
