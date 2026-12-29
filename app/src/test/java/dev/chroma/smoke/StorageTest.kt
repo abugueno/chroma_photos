@@ -56,6 +56,25 @@ class StorageTest {
         assertEquals(3,updated.nodes.count { it.kind==Kind.SLOT })
     }
 
+    @Test fun storyModeSurvivesReorderingReopeningAndBackupWhileLegacy916RemainsCarousel() {
+        val album=Album(emptyList(),emptyList(),emptyList())
+        val old=Scene(2,7,emptyList(),0,Format.STORY,free=true,backgrounds=mapOf(0 to 8,1 to 9))
+        store.save(12,album,Draft(old,0,0),0)
+        val manifest=File(context.filesDir,"projects/12.json").readText()
+        assertFalse(org.json.JSONObject(manifest).has("mode"))
+        assertEquals(ProjectMode.CAROUSEL,Projects(context).open(12).second.scene.mode)
+        val scene=old.copy(mode=ProjectMode.STORY).sequence(listOf(1,0))
+        assertSame(scene,scene.reframe(Format.SQUARE))
+        store.save(13,album,Draft(scene,0,0),1)
+        assertEquals(scene,Projects(context).open(13).second.scene)
+        val zip=Uri.fromFile(File(context.cacheDir,"stories.zip"))
+        store.backup(13,zip)
+        val (_,restored,page)=store.restore(zip)
+        assertEquals(scene,restored.scene)
+        assertEquals(mapOf(0 to 9,1 to 8),restored.scene.backgrounds)
+        assertEquals(1,page)
+    }
+
     @Test fun legacyPreferencesMoveToFiles() {
         val album = store.importAlbum(listOf(picture("a")))
         store.save(20,album,design(album),0)

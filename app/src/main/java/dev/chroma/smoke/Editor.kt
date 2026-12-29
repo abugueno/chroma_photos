@@ -11,6 +11,7 @@ class EditorUi(panel:MutableState<String>,dialog:MutableState<String>,grid:Mutab
     var panel by panel
     var dialog by dialog
     var grid by grid
+    var storyGuides by mutableStateOf(false)
     var guide by mutableStateOf<SnapResult?>(null)
     var cropTarget by mutableIntStateOf(-1)
     var multi by mutableStateOf(false)

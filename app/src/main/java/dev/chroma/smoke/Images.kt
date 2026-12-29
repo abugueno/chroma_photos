@@ -225,7 +225,8 @@ val renderer = RenderEngine { canvas, width, scene, page, image ->
     canvas.restore()
 }
 
-fun Context.export(scene: Scene, folder: Uri?, image: (Int)->Bitmap) {
+fun Context.export(scene: Scene, folder: Uri?, pageIndex:Int?=null, image: (Int)->Bitmap) {
+    val pages=scene.exportPages(pageIndex)
     val resolver = contentResolver
     val batch = System.currentTimeMillis()
     val result = Bitmap.createBitmap(scene.format.widthPx,scene.format.heightPx,Bitmap.Config.ARGB_8888)
@@ -233,7 +234,7 @@ fun Context.export(scene: Scene, folder: Uri?, image: (Int)->Bitmap) {
     try {
         // Newest-first galleries should show the cover first, even within a fast batch.
         val stamp=java.text.SimpleDateFormat("yyyy:MM:dd HH:mm:ss",java.util.Locale.US)
-        for (page in scene.pages-1 downTo 0) {
+        for (page in pages) {
             val taken=batch-page*1000L
             renderer.draw(Canvas(result),result.width.toFloat(),scene,page,image)
             val name = "CHROMA_${batch}_${(page+1).toString().padStart(2,'0')}.jpg"

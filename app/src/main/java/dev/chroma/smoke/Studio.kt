@@ -250,12 +250,16 @@ class Studio(app: Application) : AndroidViewModel(app) {
         message("Restaurado como proyecto nuevo")
     }
 
-    fun export(folder: Uri?) = work(true) {
+    fun export(folder: Uri?,pageIndex:Int?=null) = work(true) {
         val resources = album ?: return@work
         val design = draft ?: return@work
         val context = getApplication<Application>()
         withContext(Dispatchers.IO) {
-            context.export(design.scene,folder,reusing { context.originalPhoto(resources,it) })
+            context.export(design.scene,folder,pageIndex,reusing { context.originalPhoto(resources,it) })
+        }
+        if(pageIndex!=null) {
+            message("Historia ${pageIndex+1} exportada")
+            return@work
         }
         try {
             withContext(Dispatchers.IO) { store.archive(resources,design,true) }
@@ -280,7 +284,7 @@ class Studio(app: Application) : AndroidViewModel(app) {
         }
         selected=-1
         save()
-        draft = Draft(scene,style,round)
+        draft = Draft(scene.copy(mode=prior?.mode ?: ProjectMode.CAROUSEL),style,round)
         page = page.coerceAtMost(pages-1)
     }
 }

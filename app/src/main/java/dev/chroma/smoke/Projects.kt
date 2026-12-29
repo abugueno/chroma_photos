@@ -96,6 +96,7 @@ class Projects internal constructor(private val context: Context, private val no
             put("strip",s.strip)
             put("files",JSONArray(album.uris.map { it.toString() }))
             put("format",s.format.name)
+            if(s.mode==ProjectMode.STORY) put("mode",s.mode.name)
             put("page",page)
             put("pages",s.pages)
             put("background",s.background)
@@ -420,7 +421,9 @@ class Projects internal constructor(private val context: Context, private val no
             Format.valueOf(data.getString("format")),data.optBoolean("collage"),data.optBoolean("strip"),data.optBoolean("free"),
             data.optJSONObject("backgrounds")?.let { colors ->
                 colors.keys().asSequence().associate { it.toInt() to colors.getInt(it) }
-            } ?: emptyMap())
+            } ?: emptyMap(),
+            if(data.optString("mode")==ProjectMode.STORY.name && data.getString("format")==Format.STORY.name)
+                ProjectMode.STORY else ProjectMode.CAROUSEL)
         return Triple(album,Draft(scene,data.getInt("style"),data.getInt("round")),data.getInt("page"))
     }
 }

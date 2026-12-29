@@ -82,7 +82,8 @@ fun editorDialogs(editor:Editor):()->Unit = with(editor) {
     // After a process restart the selection is gone but the open dialog is restored.
     val active=if(node==null && dialog in setOf("edit","swap","draw","effects","focus","ink","slot")) "" else dialog
     when(active) {
-        "preview" -> PostPreview(scene,album,::close)
+        "preview" -> if(scene.mode==ProjectMode.STORY) StoryPreview(scene,album,vm.page,::close)
+            else PostPreview(scene,album,::close)
         "gestures" -> AlertDialog(onDismissRequest=::close,title={Text("Gestos del editor")},
             text={Text("Un dedo mueve la capa. Arrastra la esquina para girar y escalar.\n\nDos dedos recorren o amplían el lienzo. En Recortar ajustan la foto.\n\nToque breve con dos dedos para deshacer y con tres para rehacer.\n\nElige Cambiar y arrastra hasta otra foto para intercambiarlas.")},
             confirmButton={TextButton(onClick=::close){Text("Listo")}})

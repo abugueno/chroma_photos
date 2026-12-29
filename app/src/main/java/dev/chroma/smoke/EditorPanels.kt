@@ -100,7 +100,7 @@ private fun ToolPanel(editor:Editor,pick:Pickers) {
                     appendPage()
                 }
                 Tool("Eliminar actual",enabled=scene.pages>1 && !fixed) {dialog="remove"}
-                Tool("Formato",enabled=!fixed){panel="format"}
+                if(scene.mode!=ProjectMode.STORY) Tool("Formato",enabled=!fixed){panel="format"}
             }
             "align" -> Tools {
                 listOf("Izquierda","Centro X","Derecha","Arriba","Centro Y","Abajo","Distribuir X","Distribuir Y").forEach { mode ->

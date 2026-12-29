@@ -41,6 +41,10 @@ Los proyectos ocupan espacio local y se pierden al desinstalar o borrar datos. E
 | 4:3 | 1440 × 1080 |
 | 16:9 | 1920 × 1080 |
 
+## Historias
+
+Elige **Historia** en **Nuevo Free Studio** para abrir una página de 1080 × 1920. Añade o reordena páginas en el editor. Activa **Mostrar guías** para dejar espacio en los bordes superior e inferior. Las guías solo aparecen en el editor. En **Vista previa**, toca a la izquierda o derecha para pasar de una historia a otra. **Exportar** guarda un JPG por historia y permite elegir solo la página activa.
+
 ## Desarrollo
 
 Consulta la [guía de publicación](docs/PUBLICAR.md), la [configuración inicial](SETUP.md), el [documento maestro](docs/CHROMA.md) y la [especificación V2](docs/CHROMA-V2.txt). La versión 0.1 de SETUP.md documenta la prueba de entorno, sustituida por el editor.

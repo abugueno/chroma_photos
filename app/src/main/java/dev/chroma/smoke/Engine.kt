@@ -56,13 +56,22 @@ data class Node(val photo: Photo, val x: Float, val y: Float, val w: Float, val 
         y = (y + dy).coerceIn(-h * .85f, format.height - h * .15f)
     )
 }
+enum class ProjectMode { CAROUSEL, STORY }
+
 data class Scene(val pages: Int, val background: Int, val nodes: List<Node>, val seed: Int, val format: Format, val collage: Boolean = false, val strip: Boolean = false, val free: Boolean = false,
-    val backgrounds: Map<Int,Int> = emptyMap()) {
+    val backgrounds: Map<Int,Int> = emptyMap(), val mode:ProjectMode=ProjectMode.CAROUSEL) {
     // Preserve horizontal seams, ordering and manual offsets. Rendering crops to fit.
     fun reframe(target: Format): Scene {
+        if(mode==ProjectMode.STORY && target!=Format.STORY) return this
         val scale = target.height / format.height
         return copy(format = target, nodes = nodes.map { it.copy(y = it.y * scale, h = it.h * scale) })
     }
+}
+
+internal fun Scene.exportPages(pageIndex:Int?):IntProgression {
+    if(pageIndex==null) return pages-1 downTo 0
+    require(pageIndex in 0 until pages)
+    return pageIndex..pageIndex
 }
 
 fun interface PhotoIntelligence<T> { fun analyze(id: Int, input: T): Photo }

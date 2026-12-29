@@ -267,6 +267,12 @@ fun BoxScope.CarouselCanvas(editor:Editor,preview:(Int)->Bitmap,modifier:Modifie
                 repeat(count) { vertical(x+it*unit,Color.White.copy(alpha=.8f),1.dp.toPx()) }
                 horizontal(y,Color.White.copy(alpha=.8f),1.dp.toPx())
             }
+            if(scene.mode==ProjectMode.STORY && ui.storyGuides) {
+                for(boundary in listOf(.14f,.80f)) {
+                    horizontal(height*boundary,Color.Black.copy(alpha=.6f),3.dp.toPx())
+                    horizontal(height*boundary,Lime,1.dp.toPx())
+                }
+            }
             guide?.vertical?.let { vertical((it-start)*unit,Color(0xffed247a),2.dp.toPx()) }
             guide?.horizontal?.let { horizontal(it*unit,Color(0xffed247a),2.dp.toPx()) }
             guide?.gaps?.forEach { gap ->

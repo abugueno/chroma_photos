@@ -50,6 +50,26 @@ class RenderTest {
         assertEquals(Color.RED,pages[1].getPixel(0,50))
     }
 
+    @Test fun storyOutputsUseIndividual916PagesAndKeepGalleryOrder() {
+        val format=Format.STORY
+        val scene=Scene(2,Color.WHITE,emptyList(),0,format,
+            backgrounds=mapOf(0 to Color.RED,1 to Color.BLUE),mode=ProjectMode.STORY)
+        assertEquals(listOf(1,0),scene.exportPages(null).toList())
+        val page=scene.exportPages(1).single()
+        val out=Bitmap.createBitmap(format.widthPx,format.heightPx,Bitmap.Config.ARGB_8888)
+        renderer.draw(Canvas(out),out.width.toFloat(),scene,page) { error("Unexpected photo") }
+        val jpeg=java.io.ByteArrayOutputStream()
+        assertTrue(out.compress(Bitmap.CompressFormat.JPEG,95,jpeg))
+        val bytes=jpeg.toByteArray()
+        val decoded=BitmapFactory.decodeByteArray(bytes,0,bytes.size)
+        assertEquals(1080,decoded.width)
+        assertEquals(1920,decoded.height)
+        for(y in listOf(0,269,960,1536,1919)) {
+            val pixel=decoded.getPixel(540,y)
+            assertTrue(Color.blue(pixel)>245 && Color.red(pixel)<10)
+        }
+    }
+
     @Test fun photosAreDecodedOnceWhileTheyFit() {
         var loads = 0
         val image = Bitmap.createBitmap(10,10,Bitmap.Config.ARGB_8888)
