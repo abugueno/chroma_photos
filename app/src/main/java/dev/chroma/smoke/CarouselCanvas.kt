@@ -44,7 +44,10 @@ fun BoxScope.CarouselCanvas(editor:Editor,preview:(Int)->Bitmap,modifier:Modifie
             val target=scene.nodes.getOrNull(i)
             if(target!=null && !multi) {
                 if(hold) {cropTarget=-1;panel="more"}
-                else if(!target.locked && target.group==0) {
+                else if(target.isPhotoSlot && target.kind==Kind.SLOT && !target.locked &&
+                    scene.nodes.none { target.group!=0 && it.group==target.group && it.locked }) {
+                    dialog="slot"
+                } else if(!target.locked && target.group==0) {
                     if(target.kind==Kind.PHOTO) cropTarget=if(crop && index==i) -1 else i
                     if(target.kind==Kind.TEXT) dialog="edit"
                 }
@@ -135,7 +138,7 @@ fun BoxScope.CarouselCanvas(editor:Editor,preview:(Int)->Bitmap,modifier:Modifie
                     val groupIds=if(id in latestIds) latestIds else if(groupId==0) setOf(id)
                         else vm.draft!!.scene.nodes.indices.filter { vm.draft!!.scene.nodes[it].group==groupId }.toSet()
                     if(groupIds.any { vm.draft!!.scene.nodes[it].locked }) {panCanvas();return@awaitEachGesture}
-                    val inside = vm.selected == id && cropMode && groupIds.size==1
+                    val inside = vm.selected == id && cropMode && (groupIds.size==1 || layers[id].isPhotoSlot)
                     // Keep the unsnapped position so small successive drags can escape a guide.
                     var raw = vm.draft!!.scene.nodes[id]
                     if (raw.locked || (raw.roll>0 && !inside && vm.draft!!.scene.nodes.any { it.roll==raw.roll && it.locked })) return@awaitEachGesture
@@ -179,7 +182,7 @@ fun BoxScope.CarouselCanvas(editor:Editor,preview:(Int)->Bitmap,modifier:Modifie
                         val scale = if(handle) to.getDistance()/from.getDistance().coerceAtLeast(1f)
                             else event.calculateZoom()
                         val turn = when {
-                            inside || groupIds.size>1 || raw.roll!=0 -> 0f
+                            inside || (groupIds.size>1 && !raw.isPhotoSlot) || raw.roll!=0 -> 0f
                             handle -> Math.toDegrees(atan2(from.x*to.y-from.y*to.x,
                                 from.x*to.x+from.y*to.y).toDouble()).toFloat()
                             else -> event.calculateRotation()
@@ -225,7 +228,7 @@ fun BoxScope.CarouselCanvas(editor:Editor,preview:(Int)->Bitmap,modifier:Modifie
                                 guide = match
                                 nodes[id] = match.node
                             }
-                            val updated = if(groupIds.size>1) current.scene.transformSelection(groupIds,id,nodes[id]).nodes
+                            val updated = if(groupIds.size>1 && !inside) current.scene.transformSelection(groupIds,id,nodes[id]).nodes
                                 else if (inside || n.roll == 0) nodes else
                                 current.scene.nodes.transformRoll(id,nodes[id],current.scene.pages,current.scene.format.height)
                             vm.draft = current.copy(scene = current.scene.copy(nodes = updated))

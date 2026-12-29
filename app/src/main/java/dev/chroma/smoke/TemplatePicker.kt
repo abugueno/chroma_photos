@@ -29,7 +29,7 @@ fun NameDialog(title:String,existing:List<String>,close:()->Unit,save:(String)->
 }
 
 @Composable
-fun TemplatePicker(album:Album,draft:Draft,store:Projects,close:()->Unit,choose:(String)->Unit) {
+fun TemplatePicker(album:Album,draft:Draft,store:Projects,close:()->Unit,insert:(CreativeResource)->Unit,choose:(String)->Unit) {
     val empty=album.images.isEmpty()
     val format=draft.scene.format
     var names by remember { mutableStateOf(store.savedNames("layout")) }
@@ -113,11 +113,16 @@ fun TemplatePicker(album:Album,draft:Draft,store:Projects,close:()->Unit,choose:
                 ResourcePreview(previewAlbum,format,resource,
                     if(preset!=null) ({ preset.build(it.photos,format) })
                     else if(choice!=null) ({ store.layout(name,it.photos) }) else null)
+                if(resource?.category==ResourceCategory.GRID && draft.scene.pages>=12)
+                    Text("El proyecto ya tiene 12 páginas.")
             },confirmButton={
                 if(choice!=null) Button(onClick={choose(choice)}) {
                     Text(if(empty) "Elegir fotos" else "Crear proyecto")
-                } else TextButton(onClick={preview=null}) { Text("Listo") }
-            },dismissButton={ if(choice!=null) TextButton(onClick={preview=null}) {Text("Cancelar")} })
+                } else if(resource!=null) Button(onClick={preview=null;insert(resource)},
+                    enabled=resource.category!=ResourceCategory.GRID || draft.scene.pages<12) {
+                    Text(if(resource.category==ResourceCategory.GRID) "Añadir página" else "Insertar marco")
+                }
+            },dismissButton={ TextButton(onClick={preview=null}) {Text("Cancelar")} })
         }
         if(save) NameDialog("Guardar plantilla",names,{save=false}) { name ->
             store.saveLayout(name,album,draft)

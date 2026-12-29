@@ -41,6 +41,21 @@ class StorageTest {
         draft.scene.nodes.zip(restored.scene.nodes).forEach { (a,b) -> assertEquals(a.copy(photo=graphic),b.copy(photo=graphic)) }
     }
 
+    @Test fun aPartiallyFilledRollSurvivesSavingAndRemovingItsPhoto() {
+        val album=store.importAlbum(listOf(picture("roll")))
+        val roll=ResourceCatalog.entries.single { it.id=="roll.vertical.v1" }
+        val scene=Scene(1,7,emptyList(),0,Format.STORY)
+            .insertResource(roll,0).fillSlot(1,album.photos.single())
+        store.save(11,album,Draft(scene,0,0),0)
+        val (loaded,draft)=Projects(context).open(11)
+        assertEquals(listOf(Kind.SLOT,Kind.PHOTO,Kind.SLOT),draft.scene.nodes.map { it.kind })
+        assertTrue(draft.scene.nodes.all { it.isPhotoSlot && it.frame==Frame.FILM })
+        assertEquals(scene.nodes.map { it.group },draft.scene.nodes.map { it.group })
+        val (remaining,updated)=loaded.without(setOf(0),draft.scene)
+        assertTrue(remaining.images.isEmpty())
+        assertEquals(3,updated.nodes.count { it.kind==Kind.SLOT })
+    }
+
     @Test fun legacyPreferencesMoveToFiles() {
         val album = store.importAlbum(listOf(picture("a")))
         store.save(20,album,design(album),0)

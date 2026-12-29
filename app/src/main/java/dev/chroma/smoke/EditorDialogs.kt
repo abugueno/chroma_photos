@@ -24,6 +24,27 @@ fun editorDialogs(editor:Editor):()->Unit = with(editor) {
             dialog="photos"
         }
     }
+    fun fillWindow(photo:Photo,resources:Album=album) {
+        val updated=scene.fillSlot(index,photo)
+        if(updated===scene) return
+        vm.save(album)
+        vm.album=resources
+        vm.draft=draft.copy(scene=updated)
+        close()
+    }
+    var slotRequest by remember { mutableStateOf<Pair<Long,Node>?>(null) }
+    val slotPicker=rememberLauncherForActivityResult(PickVisualMedia()) { uri ->
+        val request=slotRequest
+        slotRequest=null
+        if(uri!=null && request!=null && request.first==vm.project && node===request.second &&
+            editable && album.images.size<24) vm.work(true) {
+            val imported=withContext(Dispatchers.IO) { store.importAlbum(listOf(uri)) }
+            if(vm.project==request.first && vm.draft===draft && vm.album===album) {
+                val photo=imported.photos.first().copy(id=album.photos.size)
+                fillWindow(photo,Album(album.images+imported.images,album.sources()+imported.uris,album.photos+photo))
+            }
+        }
+    }
     var pendingTemplate by rememberSaveable { mutableStateOf<String?>(null) }
     fun createTemplate(preset:Preset,resources:Album) {
         vm.create(resources,preset.build(resources.photos,scene.format))
@@ -59,14 +80,24 @@ fun editorDialogs(editor:Editor):()->Unit = with(editor) {
         }
     }
     // After a process restart the selection is gone but the open dialog is restored.
-    val active=if(node==null && dialog in setOf("edit","swap","draw","effects","focus","ink")) "" else dialog
+    val active=if(node==null && dialog in setOf("edit","swap","draw","effects","focus","ink","slot")) "" else dialog
     when(active) {
         "preview" -> PostPreview(scene,album,::close)
         "gestures" -> AlertDialog(onDismissRequest=::close,title={Text("Gestos del editor")},
             text={Text("Un dedo mueve la capa. Arrastra la esquina para girar y escalar.\n\nDos dedos recorren o amplían el lienzo. En Recortar ajustan la foto.\n\nToque breve con dos dedos para deshacer y con tres para rehacer.\n\nElige Cambiar y arrastra hasta otra foto para intercambiarlas.")},
             confirmButton={TextButton(onClick=::close){Text("Listo")}})
         "about" -> AboutDialog(::close)
-        "templates" -> TemplatePicker(album,draft,store,::close) { preset ->
+        "templates" -> TemplatePicker(album,draft,store,::close,{ resource ->
+            val inserted=scene.insertResource(resource,vm.page)
+            if(inserted!==scene) {
+                commit(inserted,scene.nodes.size)
+                if(inserted.pages>scene.pages) {
+                    jump(inserted.pages-1)
+                    select(scene.nodes.size)
+                }
+                close()
+            }
+        }) { preset ->
             close()
             if(album.images.isEmpty()) {
                 pendingTemplate=preset
@@ -75,6 +106,12 @@ fun editorDialogs(editor:Editor):()->Unit = with(editor) {
                 val design=store.layout(preset.removePrefix("custom:"),album.photos)
                 vm.create(album,design)
             } else createTemplate(Preset.valueOf(preset),album)
+        }
+        "slot" -> if(node!=null && node.isPhotoSlot && editable) {
+            ProjectPhotos(album,scene,vm.page,::close,{
+                slotRequest=vm.project to node
+                slotPicker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
+            },{ fillWindow(it) },window=true)
         }
         "photos" -> ProjectPhotos(album,scene,vm.page,::close,{
             close();addPhotos.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))

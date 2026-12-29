@@ -35,6 +35,21 @@ class RenderTest {
         assertEquals(Color.WHITE,out.getPixel(55,50))
     }
 
+    @Test fun aRollWindowRendersAcrossPageEdgesAndEmptyWindowsNeverLoadPhotos() {
+        val roll=ResourceCatalog.entries.single { it.id=="roll.vertical.v1" }
+        val original=Scene(2,Color.WHITE,emptyList(),0,Format.SQUARE)
+            .insertResource(roll,0).fillSlot(1,Photo(0,1f,0))
+        val scene=original.copy(nodes=original.nodes.map { it.copy(x=.65f) })
+        val red=Bitmap.createBitmap(10,10,Bitmap.Config.ARGB_8888).apply { eraseColor(Color.RED) }
+        val pages=List(2) { page ->
+            Bitmap.createBitmap(100,100,Bitmap.Config.ARGB_8888).also { bitmap ->
+                renderer.draw(Canvas(bitmap),100f,scene,page) { id -> assertEquals(0,id); red }
+            }
+        }
+        assertEquals(Color.RED,pages[0].getPixel(99,50))
+        assertEquals(Color.RED,pages[1].getPixel(0,50))
+    }
+
     @Test fun photosAreDecodedOnceWhileTheyFit() {
         var loads = 0
         val image = Bitmap.createBitmap(10,10,Bitmap.Config.ARGB_8888)

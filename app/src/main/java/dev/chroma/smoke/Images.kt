@@ -102,13 +102,13 @@ val renderer = RenderEngine { canvas, width, scene, page, image ->
         if(n.clipMin> -100f || n.clipMax<100f) canvas.clipRect(x+n.clipMin*width,0f,x+n.clipMax*width,width*scene.format.height)
         canvas.rotate(n.tilt,x+w/2,y+h/2)
         if (n.opacity < 1f) canvas.saveLayerAlpha(x-edge*.06f,y-edge*.06f,x+w+edge*.06f,y+h+edge*.06f,(n.opacity*255).toInt())
-        if (n.kind != Kind.PHOTO) {
+        if (n.kind != Kind.PHOTO && n.kind != Kind.SLOT) {
             canvas.graphicLayer(n,RectF(x,y,x+w,y+h))
             if (n.opacity<1f) canvas.restore()
             canvas.restore()
             continue
         }
-        val bitmap = image(n.photo.id)
+        val bitmap = if(n.kind==Kind.PHOTO) image(n.photo.id) else null
         val outer=RectF(x,y,x+w,y+h)
         val radius=edge*n.finish.radius*.5f
         val borderPath=when {
@@ -172,6 +172,21 @@ val renderer = RenderEngine { canvas, width, scene, page, image ->
             }
         }
         if (n.frame == Frame.CRT) canvas.television(RectF(x,y,x+w,y+h),edge)
+        if(bitmap==null) {
+            paint.color=0xff85817d.toInt()
+            canvas.drawRect(x+border,y+vertical,x+border+iw,y+vertical+ih,paint)
+            paint.color=Color.WHITE
+            paint.strokeWidth=edge*.018f
+            val cx=x+border+iw/2
+            val cy=y+vertical+ih/2
+            val arm=edge*.08f
+            canvas.drawLine(cx-arm,cy,cx+arm,cy,paint)
+            canvas.drawLine(cx,cy-arm,cx,cy+arm,paint)
+            canvas.restore()
+            if(n.opacity<1f) canvas.restore()
+            canvas.restore()
+            continue
+        }
         paint.color = Color.WHITE
         val odd = n.turns % 2 != 0
         val scale = max((if (odd) ih else iw)/bitmap.width, (if (odd) iw else ih)/bitmap.height) * n.zoom
