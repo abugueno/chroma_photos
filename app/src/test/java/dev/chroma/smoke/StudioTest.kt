@@ -1,6 +1,9 @@
 package dev.chroma.smoke
 
+import android.graphics.Bitmap
+import android.net.Uri
 import android.os.Looper
+import java.io.File
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.*
 import org.junit.Before
@@ -118,5 +121,87 @@ class StudioTest {
         settle()
         studio.work { throw IllegalStateException() }
         settle()
+    }
+
+    private val files get() = RuntimeEnvironment.getApplication().filesDir
+    private fun saved(album: Album, scene: Scene): Long {
+        studio.create(album,scene)
+        studio.work { studio.persist() }
+        settle()
+        return studio.project
+    }
+    // A healthy draft, a newer one whose photo is gone and the open one.
+    private fun damagedNeighbour(): Pair<Long,Long> {
+        val healthy = studio.project
+        val album = studio.album!!
+        val scene = studio.draft!!.scene
+        val picture = File(RuntimeEnvironment.getApplication().cacheDir,"p.png")
+        picture.outputStream().use { Bitmap.createBitmap(60,40,Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG,100,it) }
+        val own = studio.store.importAlbum(listOf(Uri.fromFile(picture)))
+        saved(own,Scene(1,0,listOf(Node(own.photos[0],0f,0f,1f,1f)),0,Format.SQUARE))
+        assertTrue(File(own.uris[0].path!!).delete())
+        return healthy to saved(album,scene)
+    }
+
+    @Test fun trashingSkipsADamagedNeighbour() {
+        val (healthy,open) = damagedNeighbour()
+        studio.manage(studio.store.entries(false).filter { it.id==open },GalleryAction.DELETE)
+        settle()
+        assertEquals("En la papelera · 1",studio.batchNotice)
+        assertEquals(open,studio.store.trashEntries().single().id)
+        assertEquals(healthy,studio.project)
+    }
+
+    @Test fun menuTrashFinishesWithADamagedNeighbour() {
+        val (healthy,open) = damagedNeighbour()
+        var done = false
+        studio.delete(studio.store.entries(false).first { it.id==open }) { done=true }
+        settle()
+        assertTrue(done)
+        assertEquals(healthy,studio.project)
+    }
+
+    @Test fun startupFailureStillShowsTheStartScreen() {
+        val projects = File(files,"projects")
+        assertTrue(projects.deleteRecursively())
+        projects.writeText("not a folder")
+        studio = Studio(RuntimeEnvironment.getApplication())
+        studio.start()
+        settle()
+        assertTrue(studio.ready)
+        assertNull(studio.draft)
+    }
+
+    private fun blockSaving(id: Long) {
+        assertTrue(File(files,"projects/$id.tmp").mkdirs())
+        File(files,"projects/$id.tmp/block").writeText("")
+    }
+
+    @Test fun openDraftCanBeTrashedWhenItsLastEditCannotBeSaved() {
+        val id = studio.project
+        val round = studio.draft!!.round
+        blockSaving(id)
+        studio.draft = studio.draft!!.copy(round=9)
+        studio.manage(studio.store.entries(false),GalleryAction.DELETE)
+        settle()
+        assertEquals(id,studio.store.trashEntries().single().id)
+        assertEquals("En la papelera · 1. No se pudo guardar el último cambio.",studio.batchNotice)
+        studio.manage(studio.store.trashEntries(),GalleryAction.RECOVER)
+        settle()
+        assertEquals(round,studio.draft!!.round)
+    }
+
+    @Test fun failedTrashKeepsTheOpenDraftAndItsEdits() {
+        val id = studio.project
+        blockSaving(id)
+        studio.save(); studio.draft = studio.draft!!.copy(round=9)
+        val open = studio.store.entries(false).single()
+        studio.manage(listOf(open,open.copy(id=9876)),GalleryAction.DELETE)
+        settle()
+        assertEquals("No se completó la operación. Revisa la lista actualizada.",studio.batchNotice)
+        assertEquals(id,studio.project)
+        assertEquals(9,studio.draft!!.round)
+        assertEquals(1,studio.history.size)
+        assertTrue(studio.store.trashEntries().isEmpty())
     }
 }
