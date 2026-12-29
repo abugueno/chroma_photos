@@ -21,3 +21,7 @@ Probar con el mismo álbum de retratos, horizontales y escenas nocturnas. Compar
 ## Cómo aportar más referencias
 
 Una lámina por tema con 4–6 ejemplos grandes o hasta 8 pantallas de catálogo. Nombrar por lote y tema, por ejemplo D-marcos. Numerar de izquierda a derecha y de arriba abajo. Basta una nota como «D2 por el borde, D5 demasiado lleno». Indicar app si se conoce. Para gestos usar una grabación breve. Enviar un recorte individual solo si importa un detalle fino. Ocultar datos personales. No hace falta repetir A–C.
+
+## Segunda tanda y aclaración
+
+Las fotografías de los ejemplos ilustran el uso. El producto debe proporcionar plantillas originales con huecos para que cada persona coloque sus propias fotos. Las dos láminas nuevas muestran tiras perforadas horizontales y verticales, marcos instantáneos, papel rasgado y carruseles continuos con variación de escala. No incluir estas imágenes ni sus fotos en los recursos. Los huecos se deben poder rellenar y sustituir individualmente.

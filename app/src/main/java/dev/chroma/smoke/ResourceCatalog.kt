@@ -1,0 +1,25 @@
+package dev.chroma.smoke
+
+enum class ResourceCategory { TEMPLATE, GRID, FRAME }
+data class ResourceSlot(val page:Int,val x:Float,val y:Float,val width:Float,val height:Float,val order:Int,val source:String)
+data class CreativeResource(val id:String,val revision:Int,val title:String,val category:ResourceCategory,
+    val formats:Set<Format>,val pages:Int,val slots:List<ResourceSlot>,val requiredSources:Int,
+    val decoration:String,val origin:String,val preset:Preset?=null)
+
+/** Definitions only. Images are supplied by the user when resources are applied. */
+object ResourceCatalog {
+    private val formats = Format.values().toSet()
+    private fun slot(x:Float,y:Float,w:Float,h:Float,n:Int) = ResourceSlot(0,x,y,w,h,n,"photo.$n")
+    private fun resource(id:String,title:String,category:ResourceCategory,slots:List<ResourceSlot>,decoration:String="") =
+        CreativeResource(id,1,title,category,formats,1,slots,slots.size,decoration,"CHROMA")
+    val entries:List<CreativeResource> = Preset.values().map {
+        CreativeResource("preset.${it.name.lowercase()}.v1",1,it.title,ResourceCategory.TEMPLATE,formats,it.pages,
+            emptyList(),it.slots,"", "CHROMA",it)
+    } + listOf(
+        resource("grid.diptych.v1","Díptico",ResourceCategory.GRID,listOf(slot(.04f,.04f,.44f,.92f,0),slot(.52f,.04f,.44f,.92f,1))),
+        resource("grid.one-two.v1","Uno y dos",ResourceCategory.GRID,listOf(slot(.04f,.04f,.92f,.44f,0),slot(.04f,.52f,.44f,.44f,1),slot(.52f,.52f,.44f,.44f,2))),
+        resource("grid.two-two.v1","Cuatro",ResourceCategory.GRID,(0..3).map { slot(.04f+(it%2)*.48f,.04f+(it/2)*.48f,.44f,.44f,it) }),
+        resource("grid.three-three.v1","Nueve",ResourceCategory.GRID,(0..8).map { slot(.02f+(it%3)*.33f,.02f+(it/3)*.33f,.30f,.30f,it) }),
+        resource("roll.vertical.v1","Rollo vertical",ResourceCategory.FRAME,(0..2).map { slot(.12f,.08f+it*.29f,.76f,.26f,it) },"film")
+    )
+}
