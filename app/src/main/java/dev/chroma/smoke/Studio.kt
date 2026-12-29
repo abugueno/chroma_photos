@@ -64,7 +64,8 @@ class Studio(app: Application) : AndroidViewModel(app) {
     }
     private fun failed(e: Throwable) {
         Log.e("CHROMA","Operación fallida",e)
-        message("No se pudo completar. Comprueba los archivos y el espacio disponible.")
+        message(if(e is UnsupportedHdrVideo) "El video HDR aún no es compatible. Elige una copia SDR."
+            else "No se pudo completar. Comprueba los archivos y el espacio disponible.")
     }
 
     // A loaded draft is already on disk. Opening it should never rewrite its layers.

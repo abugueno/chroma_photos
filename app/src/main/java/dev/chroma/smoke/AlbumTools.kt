@@ -27,10 +27,12 @@ fun Album.without(ids:Set<Int>, scene:Scene): Pair<Album,Scene> {
     val mapping=keep.withIndex().associate { it.value to photos[it.value].copy(id=it.index) }
     val files=sources()
     val next=Album(keep.map(images::get),keep.map(files::get),keep.map(mapping::getValue))
-    return next to scene.copy(nodes=scene.nodes.mapNotNull { n ->
-        if(n.kind!=Kind.PHOTO) n else mapping[n.photo.id]?.let { n.copy(photo=it) }
-        ?: n.takeIf { it.isPhotoSlot }?.copy(kind=Kind.SLOT,photo=graphic)
-    })
+    val retained=scene.nodes.mapIndexedNotNull { index,node ->
+        val updated=if(node.kind!=Kind.PHOTO) node else mapping[node.photo.id]?.let { node.copy(photo=it) }
+            ?: node.takeIf { it.isPhotoSlot }?.copy(kind=Kind.SLOT,photo=graphic)
+        updated?.let { IndexedValue(index,it) }
+    }
+    return next to scene.withRetainedLayers(retained)
 }
 
 @Composable

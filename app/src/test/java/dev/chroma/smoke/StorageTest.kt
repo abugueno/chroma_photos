@@ -78,7 +78,7 @@ class StorageTest {
     @Test fun videosAreKeptByDraftsAndTrashAndIncludedInBackups() {
         val dir=File(context.filesDir,"photos/video-test").apply { mkdirs() }
         val file=File(dir,"clip").apply { writeBytes(byteArrayOf(8,3,7)) }
-        val clip=VideoClip(Uri.fromFile(file).toString(),31_000,4f/3,true,500,30_500,true,1)
+        val clip=VideoClip(Uri.fromFile(file).toString(),31_000,4f/3,true,500,30_500,true,0)
         val scene=Scene(2,7,emptyList(),0,Format.STORY,mode=ProjectMode.STORY,
             videos=mapOf(0 to clip)).sequence(listOf(1,0))
         val album=Album(emptyList(),emptyList(),emptyList())

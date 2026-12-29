@@ -194,7 +194,7 @@ private fun SelectionTools(editor:Editor,node:Node) {
                 DockItem(Glyph.Move,"Ajustes"){panel="size"}
             }
             DockItem(Glyph.Copy,"Duplicar"){paste(scene.nodes.filterIndexed { i,_ -> i in ids },album,true)}
-            DockItem(Glyph.Trash,"Eliminar"){commit(scene.copy(free=true,nodes=scene.nodes.filterIndexed { i,_ -> i !in ids }))}
+            DockItem(Glyph.Trash,"Eliminar"){commit(scene.withoutLayers(ids).copy(free=true))}
         }
         FlowRow(Modifier.padding(horizontal=8.dp),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
             Tool(if(multi) "Selección · ${ids.size}" else "Selección",multi){multi=!multi;extras=emptySet()}
@@ -224,8 +224,8 @@ private fun SelectionTools(editor:Editor,node:Node) {
                 if(node.kind==Kind.SHAPE) Tool("Forma"){panel="mask"}
             }
             Tool("Alinear"){panel="align"}
-            Tool("Al frente",enabled=!fixed){commit(scene.copy(nodes=scene.nodes.filterIndexed { i,_ -> i !in ids }+scene.nodes.filterIndexed { i,_ -> i in ids }))}
-            Tool("Al fondo",enabled=!fixed){commit(scene.copy(nodes=scene.nodes.filterIndexed { i,_ -> i in ids }+scene.nodes.filterIndexed { i,_ -> i !in ids }))}
+            Tool("Al frente",enabled=!fixed){commit(scene.moveLayers(ids,toFront=true))}
+            Tool("Al fondo",enabled=!fixed){commit(scene.moveLayers(ids,toFront=false))}
         }
         }
     }

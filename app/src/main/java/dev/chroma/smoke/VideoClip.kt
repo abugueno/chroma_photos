@@ -11,3 +11,20 @@ data class VideoClip(val source:String,val durationMs:Long,val aspect:Float,val 
         require(aspect.isFinite() && aspect>0f && layer>=0)
     }
 }
+
+/** Remaps the cut between lower and upper layers when whole layers are removed. */
+internal fun Scene.withRetainedLayers(layers:List<IndexedValue<Node>>):Scene = copy(
+    nodes=layers.map { it.value },
+    videos=videos.mapValues { (_,clip) -> clip.copy(layer=layers.count { it.index<clip.layer }) }
+)
+
+internal fun Scene.withoutLayers(removed:Set<Int>):Scene =
+    withRetainedLayers(nodes.withIndex().filterNot { it.index in removed })
+
+internal fun Scene.moveLayers(ids:Set<Int>,toFront:Boolean):Scene {
+    val moving=nodes.filterIndexed { i,_ -> i in ids }
+    val fixed=withoutLayers(ids)
+    if(toFront) return fixed.copy(nodes=fixed.nodes+moving)
+    return fixed.copy(nodes=moving+fixed.nodes,
+        videos=fixed.videos.mapValues { (_,clip) -> clip.copy(layer=clip.layer+moving.size) })
+}

@@ -106,7 +106,7 @@ Elige **Historia** en **Nuevo Free Studio** para abrir una página de 1080 × 19
 
 ### Video
 
-Pulsa **+ Video** en la página activa para elegir un clip del teléfono. Ajusta el inicio y el fin para dejar un máximo de 30 segundos. Puedes silenciar el audio y decidir cuántas capas quedan debajo del video. El encuadre del clip se centra y conserva su proporción. Abre **Vista previa** y pulsa reproducir para ver la composición. **Editar video** permite cambiar o quitar el clip.
+Pulsa **+ Video** en la página activa para elegir un clip SDR del teléfono. Ajusta el inicio y el fin para dejar un máximo de 30 segundos. Puedes silenciar el audio y decidir cuántas capas quedan debajo del video. El video nuevo se coloca por encima de las capas actuales. El encuadre del clip se centra y conserva su proporción. Abre **Vista previa** y pulsa reproducir para ver la composición. **Editar video** permite cambiar o quitar el clip.
 
 Cada página con video se exporta como MP4 en Movies/CHROMA en Android 10 y posteriores. Las demás páginas se guardan como JPG. Los respaldos ZIP incluyen las fuentes de video para restaurar el proyecto aunque hayas borrado el original del teléfono.
 

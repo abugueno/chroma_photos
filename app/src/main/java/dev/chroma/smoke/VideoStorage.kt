@@ -2,12 +2,35 @@ package dev.chroma.smoke
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.media.MediaExtractor
+import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import java.io.File
 import java.util.UUID
 import org.json.JSONArray
 import org.json.JSONObject
+
+internal class UnsupportedHdrVideo : IllegalArgumentException()
+
+internal fun isHdrTrack(mime:String?,transfer:Int):Boolean =
+    mime=="video/dolby-vision" || transfer==MediaFormat.COLOR_TRANSFER_HLG ||
+        transfer==MediaFormat.COLOR_TRANSFER_ST2084
+
+internal fun Context.requireSdrVideo(uri:Uri) {
+    val extractor=MediaExtractor()
+    try {
+        extractor.setDataSource(this,uri,null)
+        for(index in 0 until extractor.trackCount) {
+            val track=extractor.getTrackFormat(index)
+            val mime=track.getString(MediaFormat.KEY_MIME)
+            if(mime?.startsWith("video/")!=true) continue
+            val transfer=if(track.containsKey(MediaFormat.KEY_COLOR_TRANSFER))
+                track.getInteger(MediaFormat.KEY_COLOR_TRANSFER) else 0
+            if(isHdrTrack(mime,transfer)) throw UnsupportedHdrVideo()
+        }
+    } finally { extractor.release() }
+}
 
 internal fun Context.inspectVideo(uri:Uri):VideoClip {
     val reader=MediaMetadataRetriever()
@@ -42,7 +65,9 @@ internal fun Context.copyVideo(root:File,uri:Uri):VideoClip {
                 }
             }
         }
-        return inspectVideo(Uri.fromFile(file))
+        val copied=Uri.fromFile(file)
+        requireSdrVideo(copied)
+        return inspectVideo(copied)
     } catch(error:Exception) {
         dir.deleteRecursively()
         throw error

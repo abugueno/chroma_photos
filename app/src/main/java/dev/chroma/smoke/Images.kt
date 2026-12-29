@@ -231,6 +231,7 @@ val renderer = RenderEngine { canvas, width, scene, page, image ->
 suspend fun Context.export(design: Scene, folder: Uri?, pageIndex:Int?=null, image: (Int)->Bitmap) {
     val scene=design.forOutput()
     val pages=scene.exportPages(pageIndex)
+    pages.forEach { page -> scene.videos[page]?.let { requireSdrVideo(Uri.parse(it.source)) } }
     val resolver=contentResolver
     val batch=System.currentTimeMillis()
     val result=Bitmap.createBitmap(scene.format.widthPx,scene.format.heightPx,Bitmap.Config.ARGB_8888)

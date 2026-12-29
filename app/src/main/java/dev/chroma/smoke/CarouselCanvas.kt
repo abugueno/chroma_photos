@@ -173,8 +173,7 @@ fun BoxScope.CarouselCanvas(editor:Editor,preview:(Int)->Bitmap,modifier:Modifie
                             trash=if(over) 2 else 1
                             if(over && !finger.pressed && finger.previousPressed && !finger.isConsumed) {
                                 val current=vm.draft!!
-                                vm.draft=current.copy(scene=removeUnused(current.scene,current.scene.copy(free=true,
-                                    nodes=current.scene.nodes.filterIndexed { i,_ -> i!=id })))
+                                vm.draft=current.copy(scene=removeUnused(current.scene,current.scene.withoutLayers(setOf(id)).copy(free=true)))
                                 clear()
                                 finger.consume()
                                 break
