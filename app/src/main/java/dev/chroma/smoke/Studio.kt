@@ -21,7 +21,10 @@ data class Draft(val scene: Scene, val style: Int, val round: Int)
 
 // Owns the open project and every long operation, so that both outlive a rotation.
 class Studio(app: Application) : AndroidViewModel(app) {
-    private companion object { val sessions = AtomicInteger() }
+    private companion object {
+        val sessions = AtomicInteger()
+        const val UNSAVED = "No se pudo guardar el último cambio."
+    }
     val store = Projects.get(app)
 
     var project by mutableLongStateOf(0L)
@@ -121,18 +124,19 @@ class Studio(app: Application) : AndroidViewModel(app) {
         if (started) return
         started = true
         work {
-            val last = withContext(Dispatchers.IO) {
-                val ids = store.ids()
-                store.last.takeIf { it in ids } ?: store.nextDesign() ?: 0L
-            }
-            if (last != 0L) try { open(last) }
-            catch (e: CancellationException) { throw e }
-            catch (e: Exception) {
-                Log.e("CHROMA","Proyecto ilegible",e)
-                message("No se pudo recuperar el proyecto. Sigue en Proyectos.")
-            }
-            if (album == null && !store.initialized && last==0L) load(withContext(Dispatchers.Default) { Album(List(6,::sample),emptyList()) })
-            ready=true
+            // Whatever fails here, the start screen has to give access to the other projects.
+            try {
+                val ids = withContext(Dispatchers.IO) { store.ids() }
+                val last = store.last.takeIf { it in ids }
+                if (last != null) try { open(last) }
+                catch (e: CancellationException) { throw e }
+                catch (e: Exception) {
+                    Log.e("CHROMA","Proyecto ilegible",e)
+                    message("No se pudo recuperar el proyecto. Sigue en Proyectos.")
+                }
+                else if (!openNext() && !store.initialized && ids.isEmpty())
+                    load(withContext(Dispatchers.Default) { Album(List(6,::sample),emptyList()) })
+            } finally { ready=true }
             persist()
             cleanup()
         }
@@ -143,6 +147,18 @@ class Studio(app: Application) : AndroidViewModel(app) {
         activate(id,loaded)
         opened(loaded)
         store.markOpened(id)
+    }
+    // Opens the newest design that can be read. A damaged one must not hide the rest.
+    private suspend fun openNext(): Boolean {
+        val designs = withContext(Dispatchers.IO) { store.designs() }.iterator()
+        while (withContext(Dispatchers.IO) { designs.hasNext() }) {
+            val id = designs.next()
+            try { open(id); return true }
+            catch (e: CancellationException) { throw e }
+            catch (e: Exception) { Log.e("CHROMA","Proyecto ilegible",e) }
+            catch (e: OutOfMemoryError) { Log.e("CHROMA","Proyecto ilegible",e) }
+        }
+        return false
     }
     private suspend fun load(value: Album) {
         val (style,scene) = withContext(Dispatchers.Default) {
@@ -176,10 +192,10 @@ class Studio(app: Application) : AndroidViewModel(app) {
 
     fun manage(entries: List<ProjectEntry>, action: GalleryAction) = work(true) {
         try {
-            val count = changeLibrary(entries,action)
+            val (count,unsaved) = changeLibrary(entries,action)
             if (action == GalleryAction.PURGE) cleanup()
             batchNotice = when(action) {
-                GalleryAction.DELETE -> "En la papelera · $count"
+                GalleryAction.DELETE -> "En la papelera · $count" + if(unsaved) ". $UNSAVED" else ""
                 GalleryAction.RECOVER -> "Restaurados · $count"
                 GalleryAction.PURGE -> "Eliminados definitivamente · $count"
                 GalleryAction.STAR -> "Añadidos a favoritos · $count"
@@ -195,11 +211,29 @@ class Studio(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private suspend fun changeLibrary(entries:List<ProjectEntry>, action:GalleryAction):Int {
+    // Returns how many entries changed and whether the open draft lost an edit that could not be written.
+    private suspend fun changeLibrary(entries:List<ProjectEntry>, action:GalleryAction):Pair<Int,Boolean> {
         val leaving = action==GalleryAction.DELETE && entries.any { !it.post && it.id==project }
+        val current = project
+        var unsaved = false
+        var reattach = {}
         if(leaving) {
             // Finish the last edit before detaching the editor. Never persist a placeholder.
-            persist()
+            // With a full disk the saved version can still be moved to the trash.
+            try { persist() }
+            catch (e: CancellationException) { throw e }
+            catch (e: Exception) { Log.e("CHROMA","Guardado fallido",e); unsaved = true }
+            val open = Triple(requireNotNull(album),requireNotNull(draft),page)
+            val written = persisted.takeIf { persistedId==current }
+            val undo = history.toList()
+            val again = redo.toList()
+            reattach = {
+                activate(current,open)
+                persisted = written
+                persistedId = if(written==null) 0L else current
+                history.addAll(undo)
+                redo.addAll(again)
+            }
             project=0L
             draft=null
             album=null
@@ -210,20 +244,25 @@ class Studio(app: Application) : AndroidViewModel(app) {
             history.clear()
             redo.clear()
         }
-        try {
-            return saving.withLock {
+        val count = try {
+            saving.withLock {
                 withContext(Dispatchers.IO) { store.manage(entries,project,action) }
             }
-        } finally {
-            if(leaving || (project==0L && action==GalleryAction.RECOVER)) {
-                val next=withContext(Dispatchers.IO) { store.nextDesign() }
-                if(next!=null) open(next)
+        } catch (e: Exception) {
+            // Nothing else holds the unsaved edit, so keep it unless the draft did reach the trash.
+            if(leaving) withContext(NonCancellable) {
+                val kept = withContext(Dispatchers.IO) { runCatching { current in store.ids() }.getOrDefault(true) }
+                if(kept) reattach() else openNext()
             }
+            throw e
         }
+        if(project==0L && (leaving || action==GalleryAction.RECOVER)) openNext()
+        return count to unsaved
     }
 
     fun delete(entry: ProjectEntry, done: () -> Unit) = work(true) {
-        changeLibrary(listOf(entry), GalleryAction.DELETE)
+        val (_,unsaved) = changeLibrary(listOf(entry), GalleryAction.DELETE)
+        if(unsaved) message(UNSAVED)
         done()
     }
 

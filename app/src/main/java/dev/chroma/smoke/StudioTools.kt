@@ -149,7 +149,7 @@ fun NewStudio(close:()->Unit,create:(Format,Int,ProjectMode)->Unit) {
             Text("${target.widthPx} × ${target.heightPx} px",Modifier.padding(vertical=10.dp))
             if(mode==ProjectMode.CAROUSEL) Row(verticalAlignment=Alignment.CenterVertically) {
                 Tool("−",enabled=pages>1){pages--}
-                Text(" $pages páginas ",Modifier.padding(horizontal=6.dp))
+                Text(if(pages==1) " 1 página " else " $pages páginas ",Modifier.padding(horizontal=6.dp))
                 Tool("+",enabled=pages<12){pages++}
             }
         }

@@ -241,8 +241,12 @@ class Projects internal constructor(private val context: Context, private val no
             frame=if(node.roll==0) n.frame else node.frame)
     }
 
-    fun nextDesign(): Long? = ids().firstOrNull { id ->
-        runCatching { val data=load(id);data.getJSONArray("layers").length()>0 || decodeVideos(data).isNotEmpty() }.getOrDefault(false)
+    // Newest first and read on demand. Blank drafts are skipped.
+    fun designs(): Sequence<Long> = ids().asSequence().filter { id ->
+        runCatching {
+            val data=load(id)
+            data.getJSONArray("layers").length()>0 || decodeVideos(data).isNotEmpty()
+        }.getOrDefault(false)
     }
 
     fun entries(posts:Boolean):List<ProjectEntry> {
@@ -288,8 +292,10 @@ class Projects internal constructor(private val context: Context, private val no
 
     private fun fontKeys(data:JSONObject):List<String> {
         val layers=data.getJSONArray("layers")
-        return (0 until layers.length()).map { layers.getJSONArray(it).optString(31,"") }
-            .filter { it.isNotEmpty() && it!="chroma.photo-slot" }.distinct().also { require(it.size<=64) }
+        return (0 until layers.length()).mapNotNull { index ->
+            val layer=layers.getJSONArray(index)
+            layer.optString(31,"").takeIf { it.isNotEmpty() && layer.optString(21)==Kind.TEXT.name }
+        }.distinct().also { require(it.size<=64) }
     }
 
     fun backup(id: Long, destination: Uri) {
