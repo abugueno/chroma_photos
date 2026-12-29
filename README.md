@@ -1,6 +1,6 @@
 # CHROMA Photos
 
-Editor local de carruseles fotográficos para Android. Versión 0.14 con Kotlin y Jetpack Compose. Consulta la [política de privacidad](docs/PRIVACIDAD.md).
+Editor local de carruseles fotográficos para Android. Desarrollado con Kotlin y Jetpack Compose. Consulta la [política de privacidad](docs/PRIVACIDAD.md).
 
 ## Instalar
 
@@ -24,7 +24,7 @@ El historial de deshacer y rehacer conserva hasta 40 estados durante la sesión.
 
 ## Plantillas y referencias
 
-**Plantillas** ofrece diez diseños, favoritas y una sección para guardar los tuyos. **Referencia** analiza las divisiones y los colores de una imagen y propone composiciones con tus fotos. Ambas crean un proyecto nuevo.
+**Biblioteca** reúne plantillas, cuadrículas, marcos, calcomanías, favoritos y tus diseños guardados. En **Costa de invierno**, abre una plantilla y rellena cada espacio con una foto propia. Las plantillas completas y las propuestas de **Referencia** crean un proyecto nuevo. Las cuadrículas añaden una página, y los marcos y las calcomanías se insertan en la página activa.
 
 ## Diseño editorial
 
@@ -100,6 +100,16 @@ Los proyectos ocupan espacio local y se pierden al desinstalar o borrar datos. E
 | 4:3 | 1440 × 1080 |
 | 16:9 | 1920 × 1080 |
 
+## Historias
+
+Elige **Historia** en **Nuevo Free Studio** para abrir una página de 1080 × 1920. Añade o reordena páginas en el editor. Activa **Mostrar guías** para dejar espacio en los bordes superior e inferior. Las guías solo aparecen en el editor. En **Vista previa**, toca a la izquierda o derecha para pasar de una historia a otra. **Exportar** guarda un JPG por historia y permite elegir solo la página activa.
+
+### Video
+
+Pulsa **+ Video** en la página activa para elegir un clip del teléfono. Ajusta el inicio y el fin para dejar un máximo de 30 segundos. Puedes silenciar el audio y decidir cuántas capas quedan debajo del video. El encuadre del clip se centra y conserva su proporción. Abre **Vista previa** y pulsa reproducir para ver la composición. **Editar video** permite cambiar o quitar el clip.
+
+Cada página con video se exporta como MP4 en Movies/CHROMA en Android 10 y posteriores. Las demás páginas se guardan como JPG. Los respaldos ZIP incluyen las fuentes de video para restaurar el proyecto aunque hayas borrado el original del teléfono.
+
 ## Desarrollo
 
 Consulta la [guía de publicación](docs/PUBLICAR.md), la [configuración inicial](SETUP.md), el [documento maestro](docs/CHROMA.md) y la [especificación V2](docs/CHROMA-V2.txt). La versión 0.1 de SETUP.md documenta la prueba de entorno, sustituida por el editor.
@@ -117,3 +127,5 @@ El script funciona en macOS y Linux. Respeta JAVA_HOME y ANDROID_HOME si ya est�
 ## Licencia
 
 CHROMA se distribuye con la [licencia MIT](LICENSE). Las bibliotecas de terceros, incluido ML Kit de Google, conservan sus propias condiciones.
+
+[Prueba de la 0.15 en Android](docs/versions/V0.15-PRUEBA.md) · [Plan 0.15](docs/versions/V0.15.md) · [Referencias creativas](docs/research/REFERENCIAS.md) · [Guía para continuar](docs/MODEL_HANDOFF.md)

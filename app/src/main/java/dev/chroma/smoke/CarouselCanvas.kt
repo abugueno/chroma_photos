@@ -26,6 +26,7 @@ import kotlin.math.*
 @Composable
 fun BoxScope.CarouselCanvas(editor:Editor,preview:(Int)->Bitmap,modifier:Modifier=Modifier) {
     with(editor) {
+        val videoPosters=rememberVideoPosters(scene)
         val cropMode by rememberUpdatedState(crop)
         val swapping=panel=="exchange" && node!=null
         var swapTarget by remember(swapping) { mutableIntStateOf(-1) }
@@ -37,14 +38,23 @@ fun BoxScope.CarouselCanvas(editor:Editor,preview:(Int)->Bitmap,modifier:Modifie
         }
         var angleLabel by remember { mutableStateOf<String?>(null) }
         var trash by remember { mutableIntStateOf(0) }
-        val latestSelect by rememberUpdatedState<(Int)->Unit> { select(it) }
+        val latestSelect by rememberUpdatedState<(Int)->Unit> { selected ->
+            if(!multi && scene.nodes.getOrNull(selected)?.kind==Kind.SLOT && scene.nodes[selected].isPhotoSlot &&
+                collection(selected).none { scene.nodes[it].locked }) {
+                select(selected)
+                dialog="slot"
+            } else select(selected)
+        }
         val latestIds by rememberUpdatedState(ids)
         val shortcut by rememberUpdatedState<(Int,Boolean)->Unit> { i,hold ->
             select(i)
             val target=scene.nodes.getOrNull(i)
             if(target!=null && !multi) {
                 if(hold) {cropTarget=-1;panel="more"}
-                else if(!target.locked && target.group==0) {
+                else if(target.isPhotoSlot && target.kind==Kind.SLOT && !target.locked &&
+                    scene.nodes.none { target.group!=0 && it.group==target.group && it.locked }) {
+                    dialog="slot"
+                } else if(!target.locked && target.group==0) {
                     if(target.kind==Kind.PHOTO) cropTarget=if(crop && index==i) -1 else i
                     if(target.kind==Kind.TEXT) dialog="edit"
                 }
@@ -135,7 +145,7 @@ fun BoxScope.CarouselCanvas(editor:Editor,preview:(Int)->Bitmap,modifier:Modifie
                     val groupIds=if(id in latestIds) latestIds else if(groupId==0) setOf(id)
                         else vm.draft!!.scene.nodes.indices.filter { vm.draft!!.scene.nodes[it].group==groupId }.toSet()
                     if(groupIds.any { vm.draft!!.scene.nodes[it].locked }) {panCanvas();return@awaitEachGesture}
-                    val inside = vm.selected == id && cropMode && groupIds.size==1
+                    val inside = vm.selected == id && cropMode && (groupIds.size==1 || layers[id].isPhotoSlot)
                     // Keep the unsnapped position so small successive drags can escape a guide.
                     var raw = vm.draft!!.scene.nodes[id]
                     if (raw.locked || (raw.roll>0 && !inside && vm.draft!!.scene.nodes.any { it.roll==raw.roll && it.locked })) return@awaitEachGesture
@@ -179,7 +189,7 @@ fun BoxScope.CarouselCanvas(editor:Editor,preview:(Int)->Bitmap,modifier:Modifie
                         val scale = if(handle) to.getDistance()/from.getDistance().coerceAtLeast(1f)
                             else event.calculateZoom()
                         val turn = when {
-                            inside || groupIds.size>1 || raw.roll!=0 -> 0f
+                            inside || (groupIds.size>1 && !raw.isPhotoSlot) || raw.roll!=0 -> 0f
                             handle -> Math.toDegrees(atan2(from.x*to.y-from.y*to.x,
                                 from.x*to.x+from.y*to.y).toDouble()).toFloat()
                             else -> event.calculateRotation()
@@ -225,7 +235,7 @@ fun BoxScope.CarouselCanvas(editor:Editor,preview:(Int)->Bitmap,modifier:Modifie
                                 guide = match
                                 nodes[id] = match.node
                             }
-                            val updated = if(groupIds.size>1) current.scene.transformSelection(groupIds,id,nodes[id]).nodes
+                            val updated = if(groupIds.size>1 && !inside) current.scene.transformSelection(groupIds,id,nodes[id]).nodes
                                 else if (inside || n.roll == 0) nodes else
                                 current.scene.nodes.transformRoll(id,nodes[id],current.scene.pages,current.scene.format.height)
                             vm.draft = current.copy(scene = current.scene.copy(nodes = updated))
@@ -247,7 +257,7 @@ fun BoxScope.CarouselCanvas(editor:Editor,preview:(Int)->Bitmap,modifier:Modifie
             repeat(count) { offset ->
                 canvas.save()
                 canvas.translate(offset*unit,0f)
-                renderer.draw(canvas,unit,scene,start+offset,preview)
+                drawVideoPage(canvas,unit,scene,start+offset,videoPosters[start+offset],preview)
                 canvas.restore()
             }
             fun vertical(x: Float,color: Color,stroke: Float) = drawLine(color,Offset(x,0f),Offset(x,height),stroke)
@@ -263,6 +273,12 @@ fun BoxScope.CarouselCanvas(editor:Editor,preview:(Int)->Bitmap,modifier:Modifie
                 horizontal(y,Color.Black.copy(alpha=.28f),2.dp.toPx())
                 repeat(count) { vertical(x+it*unit,Color.White.copy(alpha=.8f),1.dp.toPx()) }
                 horizontal(y,Color.White.copy(alpha=.8f),1.dp.toPx())
+            }
+            if(scene.mode==ProjectMode.STORY && ui.storyGuides) {
+                for(boundary in listOf(.14f,.80f)) {
+                    horizontal(height*boundary,Color.Black.copy(alpha=.6f),3.dp.toPx())
+                    horizontal(height*boundary,Lime,1.dp.toPx())
+                }
             }
             guide?.vertical?.let { vertical((it-start)*unit,Color(0xffed247a),2.dp.toPx()) }
             guide?.horizontal?.let { horizontal(it*unit,Color(0xffed247a),2.dp.toPx()) }

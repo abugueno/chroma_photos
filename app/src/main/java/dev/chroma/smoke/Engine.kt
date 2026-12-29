@@ -56,13 +56,22 @@ data class Node(val photo: Photo, val x: Float, val y: Float, val w: Float, val 
         y = (y + dy).coerceIn(-h * .85f, format.height - h * .15f)
     )
 }
+enum class ProjectMode { CAROUSEL, STORY }
+
 data class Scene(val pages: Int, val background: Int, val nodes: List<Node>, val seed: Int, val format: Format, val collage: Boolean = false, val strip: Boolean = false, val free: Boolean = false,
-    val backgrounds: Map<Int,Int> = emptyMap()) {
+    val backgrounds: Map<Int,Int> = emptyMap(), val mode:ProjectMode=ProjectMode.CAROUSEL, val videos:Map<Int,VideoClip> = emptyMap()) {
     // Preserve horizontal seams, ordering and manual offsets. Rendering crops to fit.
     fun reframe(target: Format): Scene {
+        if(mode==ProjectMode.STORY && target!=Format.STORY) return this
         val scale = target.height / format.height
         return copy(format = target, nodes = nodes.map { it.copy(y = it.y * scale, h = it.h * scale) })
     }
+}
+
+internal fun Scene.exportPages(pageIndex:Int?):IntProgression {
+    if(pageIndex==null) return pages-1 downTo 0
+    require(pageIndex in 0 until pages)
+    return pageIndex..pageIndex
 }
 
 fun interface PhotoIntelligence<T> { fun analyze(id: Int, input: T): Photo }
@@ -251,7 +260,7 @@ fun Scene.keepTreatments(previous: Scene?): Scene {
     })
 }
 
-enum class Kind(val title: String) { PHOTO("Foto"), TEXT("Texto"), SHAPE("Forma"), PAPER("Textura") }
+enum class Kind(val title: String) { PHOTO("Foto"), TEXT("Texto"), SHAPE("Forma"), PAPER("Textura"), SLOT("Espacio para foto") }
 enum class Cut(val title: String) {
     RECT("Rectángulo"), ROUND("Redondeado"), OVAL("Óvalo"), ARCH("Arco"),
     TRIANGLE("Triángulo"), DIAMOND("Diamante"), HEX("Hexágono"), STAR("Estrella"), TORN("Rasgado"), TAPE("Cinta"), BURST("Sello"), HEART("Corazón"), SPARK("Destello")
@@ -273,8 +282,18 @@ fun Scene.transformSelection(ids: Set<Int>, anchor: Int, target: Node): Scene {
     val origin = nodes[anchor]
     val sx=target.w/origin.w
     val sy=target.h/origin.h
+    val angle=if(origin.isPhotoSlot) target.tilt-origin.tilt else 0f
+    val radians=angle*PI/180
+    val c=cos(radians).toFloat()
+    val s=sin(radians).toFloat()
     val changed = nodes.mapIndexed { i,n ->
-        if (i !in ids) n else n.resized(n.w*sx,n.h*sy).copy(x=target.x+(n.x-origin.x)*sx,y=target.y+(n.y-origin.y)*sy)
+        if (i !in ids) n else {
+            val dx=(n.x+n.w/2-origin.x-origin.w/2)*sx
+            val dy=(n.y+n.h/2-origin.y-origin.h/2)*sy
+            n.resized(n.w*sx,n.h*sy).copy(
+                x=target.x+target.w/2+dx*c-dy*s-n.w*sx/2,
+                y=target.y+target.h/2+dx*s+dy*c-n.h*sy/2,tilt=n.tilt+angle)
+        }
     }
     if (ids.any { val n=changed[it]; n.x>=pages || n.x+n.w<=0 || n.y>=format.height || n.y+n.h<=0 }) return this
     return copy(nodes=changed)
@@ -342,7 +361,8 @@ fun Scene.sequence(order:List<Int>):Scene {
                 roll=if(n.roll==0) 0 else n.roll+k*maxRoll)
         }
     }
-    return copy(free=true,pages=order.size,nodes=result,backgrounds=order.indices.mapNotNull { p ->
+    return copy(free=true,pages=order.size,nodes=result,
+        videos=order.indices.mapNotNull { p -> videos[order[p]]?.let { p to it } }.toMap(),backgrounds=order.indices.mapNotNull { p ->
         backgrounds[order[p]]?.let { p to it }
     }.toMap())
 }

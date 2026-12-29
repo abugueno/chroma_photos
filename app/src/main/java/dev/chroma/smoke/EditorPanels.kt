@@ -100,7 +100,7 @@ private fun ToolPanel(editor:Editor,pick:Pickers) {
                     appendPage()
                 }
                 Tool("Eliminar actual",enabled=scene.pages>1 && !fixed) {dialog="remove"}
-                Tool("Formato",enabled=!fixed){panel="format"}
+                if(scene.mode!=ProjectMode.STORY) Tool("Formato",enabled=!fixed){panel="format"}
             }
             "align" -> Tools {
                 listOf("Izquierda","Centro X","Derecha","Arriba","Centro Y","Abajo","Distribuir X","Distribuir Y").forEach { mode ->
@@ -155,7 +155,7 @@ private fun SelectionTools(editor:Editor,node:Node) {
     with(editor) {
         var effects by rememberSaveable(vm.project,index){mutableStateOf(false)}
         if(effects) EffectEditor(scene,index,vm.page,album,{effects=false}){change(it);effects=false}
-        val singlePhoto=editable && ids.size==1 && node.kind==Kind.PHOTO
+        val singlePhoto=editable && (ids.size==1 || node.isPhotoSlot) && node.kind==Kind.PHOTO
         val canSwap=singlePhoto && scene.nodes.count { it.kind==Kind.PHOTO && !it.hidden && !it.locked }>1
         Dock {
             DockItem(Glyph.Done,if(crop) "Hecho" else "Listo",true){if(crop) cropTarget=-1 else clear()}
@@ -164,7 +164,10 @@ private fun SelectionTools(editor:Editor,node:Node) {
                 DockItem(Glyph.Minus,"Alejar"){change(node.copy(zoom=(node.zoom-.25f).coerceAtLeast(1f)));cropTarget=index}
                 DockItem(Glyph.Center,"Centrar"){change(node.copy(panX=0f,panY=0f));cropTarget=index}
             } else {
-                if(singlePhoto) {
+                if(editable && node.isPhotoSlot && !multi) {
+                    DockItem(Glyph.Photo,if(singlePhoto) "Cambiar foto" else "Poner foto"){dialog="slot"}
+                    if(singlePhoto) DockItem(Glyph.Crop,"Recortar"){cropTarget=index;panel=""}
+                } else if(singlePhoto) {
                     DockItem(Glyph.Crop,"Recortar"){cropTarget=index;panel=""}
                     DockItem(Glyph.Adjust,"Efectos"){effects=true}
                     if(canSwap) DockItem(Glyph.Swap,"Cambiar"){panel="exchange"}
@@ -186,7 +189,7 @@ private fun SelectionTools(editor:Editor,node:Node) {
         if(panel=="more" && !crop) {
         if(editable) Dock {
             if(singlePhoto) {
-                if(canSwap) DockItem(Glyph.Rotate,"Girar"){change(node.copy(turns=(node.turns+1)%4))}
+                if(canSwap && !node.isPhotoSlot) DockItem(Glyph.Rotate,"Girar"){change(node.copy(turns=(node.turns+1)%4))}
                 DockItem(Glyph.Mask,"Máscara"){panel="mask"}
                 DockItem(Glyph.Move,"Ajustes"){panel="size"}
             }
@@ -213,11 +216,10 @@ private fun SelectionTools(editor:Editor,node:Node) {
             }
         }
         if(editable) FlowRow(Modifier.padding(horizontal=8.dp),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-            if(ids.size==1 && node.kind==Kind.PHOTO) {
+            if((ids.size==1 || node.isPhotoSlot && !multi) && node.kind==Kind.PHOTO) {
                 Tool("Punto focal"){dialog="focus"}
                 Tool("Intercambiar",enabled=scene.nodes.count { it.kind==Kind.PHOTO && !it.locked }>1){dialog="swap"}
-            } else if(ids.size==1) {
-
+            } else if(ids.size==1 && !node.isPhotoSlot) {
                 Tool("Color"){dialog="ink"}
                 if(node.kind==Kind.SHAPE) Tool("Forma"){panel="mask"}
             }

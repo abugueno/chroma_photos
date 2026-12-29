@@ -1,5 +1,7 @@
 package dev.chroma.smoke
 
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import android.content.ContentValues
 import android.content.Context
 import android.graphics.*
@@ -102,13 +104,13 @@ val renderer = RenderEngine { canvas, width, scene, page, image ->
         if(n.clipMin> -100f || n.clipMax<100f) canvas.clipRect(x+n.clipMin*width,0f,x+n.clipMax*width,width*scene.format.height)
         canvas.rotate(n.tilt,x+w/2,y+h/2)
         if (n.opacity < 1f) canvas.saveLayerAlpha(x-edge*.06f,y-edge*.06f,x+w+edge*.06f,y+h+edge*.06f,(n.opacity*255).toInt())
-        if (n.kind != Kind.PHOTO) {
+        if (n.kind != Kind.PHOTO && n.kind != Kind.SLOT) {
             canvas.graphicLayer(n,RectF(x,y,x+w,y+h))
             if (n.opacity<1f) canvas.restore()
             canvas.restore()
             continue
         }
-        val bitmap = image(n.photo.id)
+        val bitmap = if(n.kind==Kind.PHOTO) image(n.photo.id) else null
         val outer=RectF(x,y,x+w,y+h)
         val radius=edge*n.finish.radius*.5f
         val borderPath=when {
@@ -172,6 +174,21 @@ val renderer = RenderEngine { canvas, width, scene, page, image ->
             }
         }
         if (n.frame == Frame.CRT) canvas.television(RectF(x,y,x+w,y+h),edge)
+        if(bitmap==null) {
+            paint.color=0xff85817d.toInt()
+            canvas.drawRect(x+border,y+vertical,x+border+iw,y+vertical+ih,paint)
+            paint.color=Color.WHITE
+            paint.strokeWidth=edge*.018f
+            val cx=x+border+iw/2
+            val cy=y+vertical+ih/2
+            val arm=edge*.08f
+            canvas.drawLine(cx-arm,cy,cx+arm,cy,paint)
+            canvas.drawLine(cx,cy-arm,cx,cy+arm,paint)
+            canvas.restore()
+            if(n.opacity<1f) canvas.restore()
+            canvas.restore()
+            continue
+        }
         paint.color = Color.WHITE
         val odd = n.turns % 2 != 0
         val scale = max((if (odd) ih else iw)/bitmap.width, (if (odd) iw else ih)/bitmap.height) * n.zoom
@@ -210,54 +227,66 @@ val renderer = RenderEngine { canvas, width, scene, page, image ->
     canvas.restore()
 }
 
-fun Context.export(scene: Scene, folder: Uri?, image: (Int)->Bitmap) {
-    val resolver = contentResolver
-    val batch = System.currentTimeMillis()
-    val result = Bitmap.createBitmap(scene.format.widthPx,scene.format.heightPx,Bitmap.Config.ARGB_8888)
-    val created = mutableListOf<Uri>()
+@androidx.media3.common.util.UnstableApi
+suspend fun Context.export(design: Scene, folder: Uri?, pageIndex:Int?=null, image: (Int)->Bitmap) {
+    val scene=design.forOutput()
+    val pages=scene.exportPages(pageIndex)
+    val resolver=contentResolver
+    val batch=System.currentTimeMillis()
+    val result=Bitmap.createBitmap(scene.format.widthPx,scene.format.heightPx,Bitmap.Config.ARGB_8888)
+    val created=mutableListOf<Uri>()
     try {
-        // Newest-first galleries should show the cover first, even within a fast batch.
         val stamp=java.text.SimpleDateFormat("yyyy:MM:dd HH:mm:ss",java.util.Locale.US)
-        for (page in scene.pages-1 downTo 0) {
+        for(page in pages) {
+            currentCoroutineContext().ensureActive()
             val taken=batch-page*1000L
-            renderer.draw(Canvas(result),result.width.toFloat(),scene,page,image)
-            val name = "CHROMA_${batch}_${(page+1).toString().padStart(2,'0')}.jpg"
-            val uri = if (Build.VERSION.SDK_INT >= 29) {
-                resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, ContentValues().apply {
-                    put(MediaStore.MediaColumns.DISPLAY_NAME,name)
-                    put(MediaStore.Images.Media.DATE_TAKEN,taken)
-                    put(MediaStore.MediaColumns.MIME_TYPE,"image/jpeg")
-                    put(MediaStore.MediaColumns.RELATIVE_PATH,"Pictures/CHROMA")
-                    put(MediaStore.MediaColumns.IS_PENDING,1)
-                })
-            } else {
-                val parent = DocumentsContract.buildDocumentUriUsingTree(folder,DocumentsContract.getTreeDocumentId(folder))
-                DocumentsContract.createDocument(resolver,parent,"image/jpeg",name)
-            }
-            created.add(requireNotNull(uri))
-            val jpeg=java.io.File.createTempFile("chroma-export-", ".jpg",cacheDir)
+            val video=page in scene.videos
+            val mime=if(video) "video/mp4" else "image/jpeg"
+            val extension=if(video) "mp4" else "jpg"
+            val name="CHROMA_${batch}_${(page+1).toString().padStart(2,'0')}.$extension"
+            val temp=java.io.File.createTempFile("chroma-export-",".$extension",cacheDir)
             try {
-                jpeg.outputStream().use { check(result.compress(Bitmap.CompressFormat.JPEG,95,it)) }
-                val time=stamp.format(java.util.Date(taken))
-                ExifInterface(jpeg.absolutePath).apply {
-                    setAttribute(ExifInterface.TAG_DATETIME_ORIGINAL,time)
-                    setAttribute(ExifInterface.TAG_DATETIME,time)
-                    saveAttributes()
+                if(video) {
+                    check(temp.delete())
+                    renderVideo(scene,page,temp,image)
+                } else {
+                    renderer.draw(Canvas(result),result.width.toFloat(),scene,page,image)
+                    temp.outputStream().use { check(result.compress(Bitmap.CompressFormat.JPEG,95,it)) }
+                    val time=stamp.format(java.util.Date(taken))
+                    ExifInterface(temp.absolutePath).apply {
+                        setAttribute(ExifInterface.TAG_DATETIME_ORIGINAL,time)
+                        setAttribute(ExifInterface.TAG_DATETIME,time)
+                        saveAttributes()
+                    }
                 }
-                requireNotNull(resolver.openOutputStream(uri)).use { output ->
-                    jpeg.inputStream().use { it.copyTo(output) }
+                val uri=if(Build.VERSION.SDK_INT>=29) {
+                    val collection=if(video) MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+                        else MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+                    resolver.insert(collection,ContentValues().apply {
+                        put(MediaStore.MediaColumns.DISPLAY_NAME,name)
+                        put(MediaStore.MediaColumns.DATE_TAKEN,taken)
+                        put(MediaStore.MediaColumns.MIME_TYPE,mime)
+                        put(MediaStore.MediaColumns.RELATIVE_PATH,if(video) "Movies/CHROMA" else "Pictures/CHROMA")
+                        put(MediaStore.MediaColumns.IS_PENDING,1)
+                    })
+                } else {
+                    val parent=DocumentsContract.buildDocumentUriUsingTree(folder,DocumentsContract.getTreeDocumentId(folder))
+                    DocumentsContract.createDocument(resolver,parent,mime,name)
                 }
-            } finally { jpeg.delete() }
+                val output=requireNotNull(uri)
+                created.add(output)
+                requireNotNull(resolver.openOutputStream(output)).use { out -> temp.inputStream().use { it.copyTo(out) } }
+            } finally { temp.delete() }
         }
-        if (Build.VERSION.SDK_INT >= 29) created.forEach {
-            check(resolver.update(it,ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING,0) },null,null)==1)
+        currentCoroutineContext().ensureActive()
+        if(Build.VERSION.SDK_INT>=29) created.forEach { uri ->
+            check(resolver.update(uri,ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING,0) },null,null)==1)
         }
-    } catch (e: Throwable) {
-        // Also covers running out of memory: never leave pending entries in the gallery.
-        created.forEach { runCatching {
-            if (folder == null) resolver.delete(it,null,null) else DocumentsContract.deleteDocument(resolver,it)
-        } }
-        throw e
+    } catch(error:Throwable) {
+        created.forEach { uri ->
+            runCatching { if(folder==null) resolver.delete(uri,null,null) else DocumentsContract.deleteDocument(resolver,uri) }
+        }
+        throw error
     } finally { result.recycle() }
 }
 

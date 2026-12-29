@@ -129,24 +129,30 @@ fun TextInput(initial:Node?,close:()->Unit,accept:(String,Int,Float,String)->Uni
 }
 
 @Composable
-fun NewStudio(close:()->Unit,create:(Format,Int)->Unit) {
+fun NewStudio(close:()->Unit,create:(Format,Int,ProjectMode)->Unit) {
     var format by rememberSaveable { mutableStateOf(Format.PORTRAIT) }
     var pages by rememberSaveable { mutableIntStateOf(1) }
+    var mode by rememberSaveable { mutableStateOf(ProjectMode.CAROUSEL) }
     AlertDialog(onDismissRequest=close,title={Text("Nuevo Free Studio")},text={
         Column(Modifier.verticalScroll(rememberScrollState())) {
-            Text("Formato del lienzo")
-            Format.entries.chunked(3).forEach { row ->
+            Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                Tool("Carrusel",mode==ProjectMode.CAROUSEL) { mode=ProjectMode.CAROUSEL }
+                Tool("Historia",mode==ProjectMode.STORY) { mode=ProjectMode.STORY }
+            }
+            if(mode==ProjectMode.CAROUSEL) Text("Formato del lienzo")
+            if(mode==ProjectMode.CAROUSEL) Format.entries.chunked(3).forEach { row ->
                 Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                     row.forEach { f -> Tool(f.label,format==f) { format=f } }
                 }
             }
-            Text("${format.widthPx} × ${format.heightPx} px",Modifier.padding(vertical=10.dp))
-            Row(verticalAlignment=Alignment.CenterVertically) {
+            val target=if(mode==ProjectMode.STORY) Format.STORY else format
+            Text("${target.widthPx} × ${target.heightPx} px",Modifier.padding(vertical=10.dp))
+            if(mode==ProjectMode.CAROUSEL) Row(verticalAlignment=Alignment.CenterVertically) {
                 Tool("−",enabled=pages>1){pages--}
                 Text(if(pages==1) " 1 página " else " $pages páginas ",Modifier.padding(horizontal=6.dp))
                 Tool("+",enabled=pages<12){pages++}
             }
         }
-    },confirmButton={Button(onClick={create(format,pages)}){Text("Crear lienzo")}},
+    },confirmButton={Button(onClick={if(mode==ProjectMode.STORY) create(Format.STORY,1,mode) else create(format,pages,mode)}){Text("Crear lienzo")}},
         dismissButton={TextButton(onClick=close){Text("Cancelar")}})
 }

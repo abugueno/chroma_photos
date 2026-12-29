@@ -68,7 +68,11 @@ fun Workspace(vm: Studio) {
         else vm.pending = files
     }
     if (vm.pending.isNotEmpty()) ImportDialog(vm)
-    val tree = rememberLauncherForActivityResult(OpenDocumentTree()) { if (it != null) vm.export(it) }
+    var exportProject by rememberSaveable { mutableLongStateOf(-1L) }
+    var exportPage by rememberSaveable { mutableStateOf<Int?>(null) }
+    val tree = rememberLauncherForActivityResult(OpenDocumentTree()) { folder ->
+        if(folder!=null && exportProject==vm.project) vm.export(folder,exportPage)
+    }
     val backup = rememberLauncherForActivityResult(CreateDocument("application/zip")) { if (it != null) vm.backup(it) }
     val restore = rememberLauncherForActivityResult(OpenDocument()) { if (it != null) vm.restore(it) }
     val draft = vm.draft
@@ -99,9 +103,9 @@ fun Workspace(vm: Studio) {
         }
         return
     }
-    if(create) NewStudio({create=false}) { format,pages ->
+    if(create) NewStudio({create=false}) { format,pages,mode ->
         create=false
-        vm.create(Album(emptyList(),emptyList()),Scene(pages,0xfffffcf4.toInt(),emptyList(),0,format,free=true))
+        vm.create(Album(emptyList(),emptyList()),Scene(pages,0xfffffcf4.toInt(),emptyList(),0,format,free=true,mode=mode))
     }
     if(draft==null || album==null) {
         Scaffold(snackbarHost={SnackbarHost(snackbar)},containerColor=CanvasBg) { padding ->
@@ -137,7 +141,13 @@ fun Workspace(vm: Studio) {
             automatic={picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))},
             create={create=true},
             library={vm.work { vm.autosave();library=true }},
-            export={if(Build.VERSION.SDK_INT>=29) vm.export(null) else tree.launch(null)})
+            export={ page ->
+                if(Build.VERSION.SDK_INT>=29) vm.export(null,page) else {
+                    exportProject=vm.project
+                    exportPage=page
+                    tree.launch(null)
+                }
+            })
     }
 }
 
@@ -155,8 +165,15 @@ private fun ImportDialog(vm:Studio) {
 }
 
 @Composable
-private fun EditorScreen(editor:Editor,snackbar:SnackbarHostState,automatic:()->Unit,create:()->Unit,library:()->Unit,export:()->Unit) {
+private fun EditorScreen(editor:Editor,snackbar:SnackbarHostState,automatic:()->Unit,create:()->Unit,library:()->Unit,export:(Int?)->Unit) {
     with(editor) {
+        val stories=scene.mode==ProjectMode.STORY
+        var showExport by rememberSaveable { mutableStateOf(false) }
+        if(showExport && stories) AlertDialog(
+            onDismissRequest={showExport=false},title={Text("Exportar historias")},
+            text={Text("Cada página se guarda por separado como JPG o MP4.")},
+            confirmButton={TextButton(onClick={showExport=false;export(null)}) { Text("Todas") }},
+            dismissButton={TextButton(onClick={showExport=false;export(vm.page)}) { Text("Solo esta página") }})
         val insert=rememberLauncherForActivityResult(PickVisualMedia()) { insertResource(it,false) }
         val vectorPicker=rememberLauncherForActivityResult(OpenDocument()) { insertResource(it,true) }
         val chooseReference=editorDialogs(editor)
@@ -179,7 +196,7 @@ private fun EditorScreen(editor:Editor,snackbar:SnackbarHostState,automatic:()->
                         TextButton(onClick={menu=true}) { Text("CHROMA ▾",color=Lime,fontWeight=FontWeight.Black,letterSpacing=1.sp) }
                         DropdownMenu(expanded=menu,onDismissRequest={menu=false}) {
                             DropdownMenuItem(text={Text("Gestos del editor")},onClick={menu=false;dialog="gestures"})
-                            DropdownMenuItem(text={Text("Formato · ${scene.format.label}")},enabled=!fixed,onClick={menu=false;clear();panel="format"})
+                            if(!stories) DropdownMenuItem(text={Text("Formato · ${scene.format.label}")},enabled=!fixed,onClick={menu=false;clear();panel="format"})
                             DropdownMenuItem(text={Text("Diseño editorial")},onClick={menu=false;clear();panel="auto"})
                             DropdownMenuItem(text={Text("Nuevo Free Studio")},onClick={menu=false;create()})
                             DropdownMenuItem(text={Text("Nuevo proyecto automático")},onClick={
@@ -197,15 +214,19 @@ private fun EditorScreen(editor:Editor,snackbar:SnackbarHostState,automatic:()->
                         travel(true)
                     }){Text("↷",fontSize=26.sp)}
                     TextButton(enabled=!busy,onClick=library) { Text("Proyectos",color=Color.White) }
-                    Button(enabled=!busy,onClick=export,
+                    Button(enabled=!busy,onClick={if(stories && scene.pages>1) showExport=true else export(null)},
                         contentPadding=PaddingValues(horizontal=12.dp)) {Text("Exportar")}
                 }
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal=8.dp),
                     verticalAlignment=Alignment.CenterVertically) {
+                    TextButton(onClick={dialog="video"}) { Text(if(vm.page in scene.videos) "Editar video" else "+ Video") }
                     TextButton(onClick={dialog="photos"}) { Text("Fotos · ${album.images.size}",color=Lime) }
                     TextButton(onClick={dialog="preview"}) { Text("Vista previa") }
+                    if(stories) TextButton(onClick={ui.storyGuides=!ui.storyGuides}) {
+                        Text(if(ui.storyGuides) "Ocultar guías" else "Mostrar guías")
+                    }
                     TextButton(enabled=scene.pages<12,onClick={appendPage()}) { Text("+ Página") }
-                    TextButton(onClick={dialog="templates"}) { Text("Plantillas") }
+                    TextButton(onClick={dialog="templates"}) { Text("Biblioteca") }
                     TextButton(onClick={chooseReference()}) { Text("Referencia") }
                 }
                 if(crop) Text("Encuadre · Arrastra o pellizca dentro del marco",color=Lime,fontSize=13.sp)
@@ -215,7 +236,8 @@ private fun EditorScreen(editor:Editor,snackbar:SnackbarHostState,automatic:()->
                     CarouselCanvas(editor,preview)
                 }
                 Row(Modifier.fillMaxWidth().padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically) {
-                    if(scene.pages==1) TextButton(enabled=!fixed,onClick={clear();panel="format"}) {Text(scene.format.label,color=Lime)}
+                    if(stories) Text("Historias",color=Lime,modifier=Modifier.padding(end=8.dp))
+                    if(scene.pages==1 && !stories) TextButton(enabled=!fixed,onClick={clear();panel="format"}) {Text(scene.format.label,color=Lime)}
                     if(scene.pages>1) {
                     TextButton(enabled=vm.page>0,onClick={jump(vm.page-1)}) { Text("‹",fontSize=24.sp) }
                     Text("${vm.page+1} / ${scene.pages}",fontSize=13.sp)
@@ -236,7 +258,10 @@ private fun EditorScreen(editor:Editor,snackbar:SnackbarHostState,automatic:()->
                     vector={vectorPicker.launch(arrayOf("image/svg+xml","application/xml","text/xml"))}))
             }
             if(busy) Box(Modifier.fillMaxSize().clickable { },contentAlignment=Alignment.Center) {
-                CircularProgressIndicator()
+                Column(horizontalAlignment=Alignment.CenterHorizontally) {
+                    CircularProgressIndicator()
+                    if(vm.exporting) Button(onClick=vm::cancelExport) { Text("Cancelar exportación") }
+                }
             }
         }
     }

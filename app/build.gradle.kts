@@ -13,14 +13,15 @@ android {
         applicationId = "dev.chroma.photos"
         minSdk = 26
         targetSdk = 37
-        versionCode = 14
-        versionName = "0.14"
+        versionCode = 15
+        versionName = "0.15"
     }
     buildTypes {
         // Se instala junto a la versión publicada.
         debug {
             applicationIdSuffix = ".debug"
-            resValue("string", "app_name", "CHROMA debug")
+            versionNameSuffix = "-prueba"
+            resValue("string", "app_name", "CHROMA prueba")
         }
         // Sin firma: la añade tools/sign.sh con una clave que Gradle nunca ve.
         release {
@@ -93,4 +94,11 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.18.1")
+}
+
+dependencies {
+    val media3Version = "1.11.2"
+    for (module in listOf("exoplayer", "effect", "transformer", "ui")) {
+        implementation("androidx.media3:media3-$module:$media3Version")
+    }
 }

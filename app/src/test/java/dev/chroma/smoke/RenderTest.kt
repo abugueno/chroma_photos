@@ -35,6 +35,88 @@ class RenderTest {
         assertEquals(Color.WHITE,out.getPixel(55,50))
     }
 
+    @Test fun aRollWindowRendersAcrossPageEdgesAndEmptyWindowsNeverLoadPhotos() {
+        val roll=ResourceCatalog.entries.single { it.id=="roll.vertical.v1" }
+        val original=Scene(2,Color.WHITE,emptyList(),0,Format.SQUARE)
+            .insertResource(roll,0).fillSlot(1,Photo(0,1f,0))
+        val scene=original.copy(nodes=original.nodes.map { it.copy(x=.65f) })
+        val red=Bitmap.createBitmap(10,10,Bitmap.Config.ARGB_8888).apply { eraseColor(Color.RED) }
+        val pages=List(2) { page ->
+            Bitmap.createBitmap(100,100,Bitmap.Config.ARGB_8888).also { bitmap ->
+                renderer.draw(Canvas(bitmap),100f,scene,page) { id -> assertEquals(0,id); red }
+            }
+        }
+        assertEquals(Color.RED,pages[0].getPixel(99,50))
+        assertEquals(Color.RED,pages[1].getPixel(0,50))
+    }
+
+    @Test fun storyOutputsUseIndividual916PagesAndKeepGalleryOrder() {
+        val format=Format.STORY
+        val scene=Scene(2,Color.WHITE,emptyList(),0,format,
+            backgrounds=mapOf(0 to Color.RED,1 to Color.BLUE),mode=ProjectMode.STORY)
+        assertEquals(listOf(1,0),scene.exportPages(null).toList())
+        val page=scene.exportPages(1).single()
+        val out=Bitmap.createBitmap(format.widthPx,format.heightPx,Bitmap.Config.ARGB_8888)
+        renderer.draw(Canvas(out),out.width.toFloat(),scene,page) { error("Unexpected photo") }
+        val jpeg=java.io.ByteArrayOutputStream()
+        assertTrue(out.compress(Bitmap.CompressFormat.JPEG,95,jpeg))
+        val bytes=jpeg.toByteArray()
+        val decoded=BitmapFactory.decodeByteArray(bytes,0,bytes.size)
+        assertEquals(1080,decoded.width)
+        assertEquals(1920,decoded.height)
+        for(y in listOf(0,269,960,1536,1919)) {
+            val pixel=decoded.getPixel(540,y)
+            assertTrue(Color.blue(pixel)>245 && Color.red(pixel)<10)
+        }
+    }
+
+    @Test fun videoPosterUsesTheSameLayerBoundaryAsTheVideoPage() {
+        val clip=VideoClip("file:///clip",30_000,2f,true,layer=1)
+        val lower=Node(graphic,0f,.15f,1f,.7f,kind=Kind.SHAPE,ink=Color.RED)
+        val upper=Node(graphic,.65f,.2f,.25f,.6f,kind=Kind.SHAPE,ink=Color.BLUE)
+        val scene=Scene(1,Color.WHITE,listOf(lower,upper),0,Format.SQUARE,videos=mapOf(0 to clip))
+        val poster=Bitmap.createBitmap(32,16,Bitmap.Config.ARGB_8888).apply { eraseColor(Color.GREEN) }
+        val result=Bitmap.createBitmap(100,100,Bitmap.Config.ARGB_8888)
+        drawVideoPage(Canvas(result),100f,scene,0,poster) { error("Unexpected photo") }
+        assertEquals(Color.RED,result.getPixel(40,20))
+        assertEquals(Color.GREEN,result.getPixel(40,50))
+        assertEquals(Color.BLUE,result.getPixel(70,50))
+    }
+
+    @Test fun exportedArtworkKeepsThePaperClearWhereAWindowIsEmpty() {
+        val grid=ResourceCatalog.entries.first { it.id=="grid.diptych.v1" }
+        val scene=Scene(1,Color.WHITE,emptyList(),0,Format.SQUARE)
+            .insertResource(grid,0).fillSlot(1,Photo(0,1f,0))
+        val paper=Bitmap.createBitmap(100,100,Bitmap.Config.ARGB_8888)
+        val photo=Bitmap.createBitmap(16,16,Bitmap.Config.ARGB_8888).apply { eraseColor(Color.RED) }
+        renderer.draw(Canvas(paper),100f,scene.forOutput(),1) { photo }
+        assertEquals(Color.WHITE,paper.getPixel(30,40))
+        assertEquals(Color.RED,paper.getPixel(70,40))
+    }
+
+    @Test fun collectionRendersWithWideAndTallPhotoSetsInBothFormats() {
+        val templates=WinterCollection.entries.filter { it.category==ResourceCategory.TEMPLATE }
+        for(format in listOf(Format.PORTRAIT,Format.STORY)) {
+            for((w,h) in listOf(30 to 18,18 to 30)) {
+                val bitmap=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888).apply { eraseColor(Color.RED) }
+                for(template in templates) {
+                    var design=template.newTemplate(format,ProjectMode.CAROUSEL)
+                    design.nodes.indices.filter { design.nodes[it].isPhotoSlot }.forEach { index ->
+                        design=design.fillSlot(index,Photo(index,w.toFloat()/h,Color.RED))
+                    }
+                    val output=design.forOutput()
+                    repeat(output.pages) { page ->
+                        val frame=Bitmap.createBitmap(96,(96*format.height).toInt(),Bitmap.Config.ARGB_8888)
+                        renderer.draw(Canvas(frame),96f,output,page) { bitmap }
+                        val pixels=IntArray(frame.width*frame.height)
+                        frame.getPixels(pixels,0,frame.width,0,0,frame.width,frame.height)
+                        assertTrue(pixels.count { Color.red(it)>180 && Color.green(it)<60 } > 100)
+                    }
+                }
+            }
+        }
+    }
+
     @Test fun photosAreDecodedOnceWhileTheyFit() {
         var loads = 0
         val image = Bitmap.createBitmap(10,10,Bitmap.Config.ARGB_8888)

@@ -29,23 +29,24 @@ fun Album.without(ids:Set<Int>, scene:Scene): Pair<Album,Scene> {
     val next=Album(keep.map(images::get),keep.map(files::get),keep.map(mapping::getValue))
     return next to scene.copy(nodes=scene.nodes.mapNotNull { n ->
         if(n.kind!=Kind.PHOTO) n else mapping[n.photo.id]?.let { n.copy(photo=it) }
+        ?: n.takeIf { it.isPhotoSlot }?.copy(kind=Kind.SLOT,photo=graphic)
     })
 }
 
 @Composable
-fun ProjectPhotos(album:Album,scene:Scene,page:Int,close:()->Unit,add:()->Unit,place:(Photo)->Unit,remove:(Int)->Unit) {
+fun ProjectPhotos(album:Album,scene:Scene,page:Int,close:()->Unit,add:()->Unit,place:(Photo)->Unit,window:Boolean=false,remove:(Int)->Unit={}) {
     var deleting by remember { mutableIntStateOf(-1) }
     val uses=scene.nodes.filter { it.kind==Kind.PHOTO }.groupBy { it.photo.id }
     Dialog(close,DialogProperties(usePlatformDefaultWidth=false)) {
         Surface(Modifier.fillMaxSize(),color=CanvasBg) {
             Column(Modifier.safeDrawingPadding().padding(horizontal=16.dp)) {
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                    Text("Fotos del proyecto",style=MaterialTheme.typography.titleLarge,modifier=Modifier.weight(1f))
+                    Text(if(window) "Elegir foto para este espacio" else "Fotos del proyecto",style=MaterialTheme.typography.titleLarge,modifier=Modifier.weight(1f))
                     TextButton(onClick=close){Text("Listo")}
                 }
-                Text("Las sugerencias usan estas fotos. Toca una para colocarla en la página ${page+1}.",fontSize=14.sp)
+                if(!window) Text("Las sugerencias usan estas fotos. Toca una para colocarla en la página ${page+1}.",fontSize=14.sp)
                 Button(onClick=add,enabled=album.images.size<24,modifier=Modifier.fillMaxWidth().padding(vertical=12.dp)) {
-                    Text("+ Añadir fotos   ·   ${album.images.size}/24")
+                    Text(if(window) "Elegir del teléfono · ${album.images.size}/24" else "+ Añadir fotos   ·   ${album.images.size}/24")
                 }
                 LazyVerticalGrid(GridCells.Adaptive(135.dp),horizontalArrangement=Arrangement.spacedBy(12.dp),
                     verticalArrangement=Arrangement.spacedBy(12.dp)) {
@@ -54,7 +55,7 @@ fun ProjectPhotos(album:Album,scene:Scene,page:Int,close:()->Unit,add:()->Unit,p
                         Column(Modifier.clip(RoundedCornerShape(14.dp)).background(Panel)) {
                             Image(album.images[i].asImageBitmap(),"Colocar foto ${i+1}",Modifier.fillMaxWidth().aspectRatio(1f)
                                 .clickable { place(album.photos[i]) },contentScale=ContentScale.Crop)
-                            Row(verticalAlignment=Alignment.CenterVertically) {
+                            if(!window) Row(verticalAlignment=Alignment.CenterVertically) {
                                 Text(when(copies.size){0->"Sin usar";1->"1 uso";else->"${copies.size} usos"},
                                     Modifier.weight(1f).padding(start=10.dp),fontSize=12.sp)
                                 val locked=copies.any { it.locked }

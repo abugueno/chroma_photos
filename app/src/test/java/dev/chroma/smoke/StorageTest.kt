@@ -41,6 +41,85 @@ class StorageTest {
         draft.scene.nodes.zip(restored.scene.nodes).forEach { (a,b) -> assertEquals(a.copy(photo=graphic),b.copy(photo=graphic)) }
     }
 
+    @Test fun aPartiallyFilledRollSurvivesSavingAndRemovingItsPhoto() {
+        val album=store.importAlbum(listOf(picture("roll")))
+        val roll=ResourceCatalog.entries.single { it.id=="roll.vertical.v1" }
+        val scene=Scene(1,7,emptyList(),0,Format.STORY)
+            .insertResource(roll,0).fillSlot(1,album.photos.single())
+        store.save(11,album,Draft(scene,0,0),0)
+        val (loaded,draft)=Projects(context).open(11)
+        assertEquals(listOf(Kind.SLOT,Kind.PHOTO,Kind.SLOT),draft.scene.nodes.map { it.kind })
+        assertTrue(draft.scene.nodes.all { it.isPhotoSlot && it.frame==Frame.FILM })
+        assertEquals(scene.nodes.map { it.group },draft.scene.nodes.map { it.group })
+        val (remaining,updated)=loaded.without(setOf(0),draft.scene)
+        assertTrue(remaining.images.isEmpty())
+        assertEquals(3,updated.nodes.count { it.kind==Kind.SLOT })
+    }
+
+    @Test fun storyModeSurvivesReorderingReopeningAndBackupWhileLegacy916RemainsCarousel() {
+        val album=Album(emptyList(),emptyList(),emptyList())
+        val old=Scene(2,7,emptyList(),0,Format.STORY,free=true,backgrounds=mapOf(0 to 8,1 to 9))
+        store.save(12,album,Draft(old,0,0),0)
+        val manifest=File(context.filesDir,"projects/12.json").readText()
+        assertFalse(org.json.JSONObject(manifest).has("mode"))
+        assertEquals(ProjectMode.CAROUSEL,Projects(context).open(12).second.scene.mode)
+        val scene=old.copy(mode=ProjectMode.STORY).sequence(listOf(1,0))
+        assertSame(scene,scene.reframe(Format.SQUARE))
+        store.save(13,album,Draft(scene,0,0),1)
+        assertEquals(scene,Projects(context).open(13).second.scene)
+        val zip=Uri.fromFile(File(context.cacheDir,"stories.zip"))
+        store.backup(13,zip)
+        val (_,restored,page)=store.restore(zip)
+        assertEquals(scene,restored.scene)
+        assertEquals(mapOf(0 to 9,1 to 8),restored.scene.backgrounds)
+        assertEquals(1,page)
+    }
+
+    @Test fun videosAreKeptByDraftsAndTrashAndIncludedInBackups() {
+        val dir=File(context.filesDir,"photos/video-test").apply { mkdirs() }
+        val file=File(dir,"clip").apply { writeBytes(byteArrayOf(8,3,7)) }
+        val clip=VideoClip(Uri.fromFile(file).toString(),31_000,4f/3,true,500,30_500,true,1)
+        val scene=Scene(2,7,emptyList(),0,Format.STORY,mode=ProjectMode.STORY,
+            videos=mapOf(0 to clip)).sequence(listOf(1,0))
+        val album=Album(emptyList(),emptyList(),emptyList())
+        store.save(42,album,Draft(scene,0,0),1)
+        assertEquals(42L,store.designs().firstOrNull())
+        assertEquals(mapOf(1 to clip),store.open(42).second.scene.videos)
+        assertEquals(0,store.sweep(emptyList()))
+        val zip=File(context.cacheDir,"video.zip")
+        store.backup(42,Uri.fromFile(zip))
+        java.util.zip.ZipFile(zip).use { archive ->
+            val json=org.json.JSONObject(archive.getInputStream(archive.getEntry("project.json")).reader().readText())
+            assertEquals(2,json.getInt("version"))
+            assertEquals("video/1",decodeVideos(json).getValue(1).source)
+            assertArrayEquals(file.readBytes(),archive.getInputStream(archive.getEntry("video/1")).readBytes())
+        }
+        store.manage(listOf(entry(42)),0,GalleryAction.DELETE)
+        assertEquals(0,store.sweep(emptyList()))
+        assertTrue(file.exists())
+    }
+
+    @Test fun backupsRoundTripEmptyAndFilledWindowsAndWinterDecorations() {
+        val album=store.importAlbum(listOf(picture("winter")))
+        val grid=ResourceCatalog.entries.first { it.id=="grid.diptych.v1" }
+        val template=WinterCollection.entries.first()
+        val scenes=listOf(
+            Scene(1,7,emptyList(),0,Format.PORTRAIT).insertResource(grid,0),
+            template.newTemplate(Format.STORY,ProjectMode.STORY).fillSlot(1,album.photos.single())
+        )
+        scenes.forEachIndexed { index,scene ->
+            val id=20L+index
+            val decorated=scene.insertResource(WinterCollection.entries.last(),0)
+            store.save(id,album,Draft(decorated,0,0),0)
+            val zip=Uri.fromFile(File(context.cacheDir,"winter-$id.zip"))
+            store.backup(id,zip)
+            val (restored,design)=store.restore(zip)
+            assertEquals(1,restored.images.size)
+            assertEquals(scene.mode,design.scene.mode)
+            assertEquals(decorated.nodes.map { it.copy(photo=graphic) },design.scene.nodes.map { it.copy(photo=graphic) })
+        }
+    }
+
     @Test fun legacyPreferencesMoveToFiles() {
         val album = store.importAlbum(listOf(picture("a")))
         store.save(20,album,design(album),0)
