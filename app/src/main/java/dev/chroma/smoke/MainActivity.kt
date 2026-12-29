@@ -236,7 +236,7 @@ private fun EditorScreen(editor:Editor,snackbar:SnackbarHostState,automatic:()->
                     CarouselCanvas(editor,preview)
                 }
                 Row(Modifier.fillMaxWidth().padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically) {
-                    if(stories) Text("Historias",color=Lime,modifier=Modifier.padding(end=8.dp))
+                    if(stories && scene.pages==1) Text("Historias",color=Lime,modifier=Modifier.padding(end=8.dp))
                     if(scene.pages==1 && !stories) TextButton(enabled=!fixed,onClick={clear();panel="format"}) {Text(scene.format.label,color=Lime)}
                     if(scene.pages>1) {
                     TextButton(enabled=vm.page>0,onClick={jump(vm.page-1)}) { Text("‹",fontSize=24.sp) }
