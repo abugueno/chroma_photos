@@ -235,7 +235,8 @@ class Projects internal constructor(private val context: Context, private val no
             frame=if(node.roll==0) n.frame else node.frame)
     }
 
-    fun nextDesign(): Long? = ids().firstOrNull { id ->
+    // Newest first and read on demand. Blank drafts are skipped.
+    fun designs(): Sequence<Long> = ids().asSequence().filter { id ->
         runCatching { load(id).getJSONArray("layers").length()>0 }.getOrDefault(false)
     }
 
