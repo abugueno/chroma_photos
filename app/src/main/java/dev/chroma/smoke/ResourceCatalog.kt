@@ -1,10 +1,10 @@
 package dev.chroma.smoke
 
-enum class ResourceCategory { TEMPLATE, GRID, FRAME }
-data class ResourceSlot(val page:Int,val x:Float,val y:Float,val width:Float,val height:Float,val order:Int,val source:String)
+enum class ResourceCategory { TEMPLATE, GRID, FRAME, STICKER }
+data class ResourceSlot(val page:Int,val x:Float,val y:Float,val width:Float,val height:Float,val order:Int,val source:String,val frame:Frame?=null)
 data class CreativeResource(val id:String,val revision:Int,val title:String,val category:ResourceCategory,
     val formats:Set<Format>,val pages:Int,val slots:List<ResourceSlot>,val requiredSources:Int,
-    val decoration:String,val origin:String,val preset:Preset?=null)
+    val decoration:String,val origin:String,val preset:Preset?=null,val collection:String?=null)
 
 /** Definitions only. Images are supplied by the user when resources are applied. */
 object ResourceCatalog {
@@ -21,5 +21,5 @@ object ResourceCatalog {
         resource("grid.two-two.v1","Cuatro",ResourceCategory.GRID,(0..3).map { slot(.04f+(it%2)*.48f,.04f+(it/2)*.48f,.44f,.44f,it) }),
         resource("grid.three-three.v1","Nueve",ResourceCategory.GRID,(0..8).map { slot(.02f+(it%3)*.33f,.02f+(it/3)*.33f,.30f,.30f,it) }),
         resource("roll.vertical.v1","Rollo vertical",ResourceCategory.FRAME,(0..2).map { slot(.12f,.08f+it*.29f,.76f,.26f,it) },"film")
-    )
+    ) + WinterCollection.entries
 }

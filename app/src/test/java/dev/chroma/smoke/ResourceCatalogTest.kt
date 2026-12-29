@@ -6,17 +6,17 @@ import org.junit.Test
 class ResourceCatalogTest {
     @Test fun catalogHasStableUniqueIdsAndExpectedResources() {
         val all = ResourceCatalog.entries
-        assertEquals(15, all.size)
+        assertEquals(27, all.size)
         assertEquals(all.size, all.map { it.id }.toSet().size)
         assertEquals(Preset.values().toList(), all.mapNotNull { it.preset })
-        assertEquals(listOf(2,3,4,9,3), all.filter { it.preset == null }.map { it.slots.size })
-        assertEquals("roll.vertical.v1", all.last().id)
+        assertEquals(listOf(2,3,4,9,3), all.filter { it.preset == null && it.collection==null }.map { it.slots.size })
+        assertEquals("roll.vertical.v1", all.last { it.collection==null }.id)
     }
     @Test fun slotsAreOrderedAndInsidePagesInEveryFormat() {
         ResourceCatalog.entries.forEach { item ->
-            assertEquals(Format.values().toSet(), item.formats)
+            assertTrue(item.formats.isNotEmpty())
             assertTrue(item.pages > 0)
-            assertTrue(item.requiredSources > 0)
+            assertEquals(item.category==ResourceCategory.STICKER,item.requiredSources==0)
             assertEquals(item.slots.indices.toList(), item.slots.map { it.order })
             item.slots.forEach { slot ->
                 assertTrue(slot.page in 0 until item.pages)
@@ -40,6 +40,37 @@ class ResourceCatalogTest {
         assertSame(locked,locked.fillSlot(1,Photo(2,1f,0)))
         val moved=replaced.transformSelection(setOf(0,1,2),1,replaced.nodes[1].copy(x=1f,tilt=90f))
         assertEquals(listOf(90f,90f,90f),moved.nodes.map { it.tilt })
+    }
+
+    @Test fun winterTemplatesAreEmptyAndRerouteOnlyTheWindowTheUserFills() {
+        val templates=WinterCollection.entries.filter { it.category==ResourceCategory.TEMPLATE }
+        assertEquals(listOf("Eco","Mirador","Desnivel","Prueba de luz"),templates.map { it.title })
+        templates.forEach { template ->
+            for(format in template.formats) {
+                val mode=if(format==Format.STORY) ProjectMode.STORY else ProjectMode.CAROUSEL
+                val initial=template.newTemplate(format,mode)
+                assertEquals(mode,initial.mode)
+                assertEquals(template.pages,initial.pages)
+                assertEquals(template.requiredSources,initial.nodes.count { it.kind==Kind.SLOT })
+                assertTrue(initial.nodes.none { it.kind==Kind.PHOTO })
+                val filled=initial.fillSlot(1,Photo(0,1.3f,0))
+                assertEquals(initial.nodes.filterIndexed { i,_ -> i!=1 },filled.nodes.filterIndexed { i,_ -> i!=1 })
+                assertEquals(Kind.PHOTO,filled.nodes[1].kind)
+                assertTrue(filled.nodes[1].isPhotoSlot)
+                assertEquals(1,filled.forOutput().nodes.count { it.kind==Kind.PHOTO })
+            }
+        }
+        assertEquals(2,WinterCollection.entries.count { it.category==ResourceCategory.FRAME })
+        assertEquals(6,WinterCollection.entries.count { it.category==ResourceCategory.STICKER })
+    }
+
+    @Test fun omittingEmptyWindowsPreservesTheVideoLayerBoundary() {
+        val template=WinterCollection.entries.first()
+        val scene=template.newTemplate(Format.STORY,ProjectMode.STORY)
+            .fillSlot(1,Photo(0,1f,0)).copy(videos=mapOf(0 to VideoClip("file:///sample",2000,1f,false,layer=2)))
+        assertEquals(1,scene.forOutput().videos.getValue(0).layer)
+        assertEquals(Kind.PHOTO,scene.forOutput().nodes.first().kind)
+        assertEquals(2,scene.nodes.count { it.kind==Kind.SLOT })
     }
 
     @Test fun gridAddsAPageWithinTheLimitWithoutChangingExistingLayers() {

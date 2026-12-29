@@ -64,17 +64,26 @@ fun TemplatePicker(album:Album,draft:Draft,store:Projects,close:()->Unit,insert:
                     TextButton(onClick=close){Text("Cerrar")}
                 }
                 Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                    listOf("Plantillas","Cuadrículas","Marcos","Favoritos","Mis plantillas").forEachIndexed { i,label -> Tool(label,tab==i){tab=i} }
+                    listOf(0 to "Plantillas",5 to WinterCollection.name,1 to "Cuadrículas",2 to "Marcos",
+                        6 to "Calcomanías",3 to "Favoritos",4 to "Mis plantillas").forEach { (i,label) ->
+                        Tool(label,tab==i) { tab=i }
+                    }
                 }
                 val personal=tab==4
                 if(personal) Button(enabled=draft.scene.nodes.isNotEmpty(),onClick={save=true},
                     modifier=Modifier.fillMaxWidth()) { Text("Guardar diseño actual") }
+                if(tab==5 && format !in setOf(Format.PORTRAIT,Format.STORY)) {
+                    Text("Las plantillas de Costa de invierno están disponibles en 4:5 y 9:16.",
+                        Modifier.padding(vertical=12.dp),fontSize=13.sp)
+                }
                 val entries=catalog.filter {
                     when(tab) {
                         0 -> it.category==ResourceCategory.TEMPLATE
                         1 -> it.category==ResourceCategory.GRID
                         2 -> it.category==ResourceCategory.FRAME
                         3 -> it.id in stars
+                        5 -> it.collection==WinterCollection.name
+                        6 -> it.category==ResourceCategory.STICKER
                         else -> false
                     }
                 }
@@ -120,7 +129,12 @@ fun TemplatePicker(album:Album,draft:Draft,store:Projects,close:()->Unit,insert:
                     Text(if(empty) "Elegir fotos" else "Crear proyecto")
                 } else if(resource!=null) Button(onClick={preview=null;insert(resource)},
                     enabled=resource.category!=ResourceCategory.GRID || draft.scene.pages<12) {
-                    Text(if(resource.category==ResourceCategory.GRID) "Añadir página" else "Insertar marco")
+                    Text(when(resource.category) {
+                        ResourceCategory.GRID -> "Añadir página"
+                        ResourceCategory.TEMPLATE -> "Crear proyecto"
+                        ResourceCategory.STICKER -> "Insertar calcomanía"
+                        ResourceCategory.FRAME -> "Insertar marco"
+                    })
                 }
             },dismissButton={ TextButton(onClick={preview=null}) {Text("Cancelar")} })
         }
@@ -146,7 +160,9 @@ private fun LibraryCard(title:String,album:Album?,format:Format,
             Row(Modifier.padding(start=12.dp),verticalAlignment=Alignment.CenterVertically) {
                 Column(Modifier.weight(1f).clickable(onClickLabel="Previsualizar $title",onClick=open).padding(vertical=10.dp)) {
                     Text(title,fontWeight=FontWeight.Bold)
-                    resource?.let { Text("${it.pages} pág. · ${it.requiredSources} espacios",fontSize=12.sp) }
+                    resource?.let {
+                        if(it.category!=ResourceCategory.STICKER) Text("${it.pages} pág. · ${it.requiredSources} espacios",fontSize=12.sp)
+                    }
                 }
                 action()
             }
@@ -157,6 +173,17 @@ private fun LibraryCard(title:String,album:Album?,format:Format,
 @Composable
 private fun ResourcePreview(album:Album?,format:Format,resource:CreativeResource?,
     build:((Album)->Scene)?) {
+    if(build==null && resource!=null && resource.collection==WinterCollection.name) {
+        val scene=remember(resource,format) {
+            if(resource.category==ResourceCategory.TEMPLATE) resource.newTemplate(format,ProjectMode.CAROUSEL)
+            else Scene(1,WINTER_PAPER,emptyList(),0,format,free=true).insertResource(resource,0)
+        }
+        Box(Modifier.fillMaxWidth().heightIn(max=180.dp),contentAlignment=Alignment.Center) {
+            val width=minOf(if(scene.pages>1) 340.dp else 118.dp,174.dp*(scene.pages/format.height))
+            Box(Modifier.width(width)) { SpreadPreview(scene,remember { Album(emptyList(),emptyList(),emptyList()) }) }
+        }
+        return
+    }
     if(build==null && resource!=null) {
         val frame=resource.category==ResourceCategory.FRAME
         Canvas(Modifier.fillMaxWidth().height(132.dp)) {

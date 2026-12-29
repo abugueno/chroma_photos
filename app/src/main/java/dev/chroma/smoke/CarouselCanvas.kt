@@ -38,7 +38,13 @@ fun BoxScope.CarouselCanvas(editor:Editor,preview:(Int)->Bitmap,modifier:Modifie
         }
         var angleLabel by remember { mutableStateOf<String?>(null) }
         var trash by remember { mutableIntStateOf(0) }
-        val latestSelect by rememberUpdatedState<(Int)->Unit> { select(it) }
+        val latestSelect by rememberUpdatedState<(Int)->Unit> { selected ->
+            if(!multi && scene.nodes.getOrNull(selected)?.kind==Kind.SLOT && scene.nodes[selected].isPhotoSlot &&
+                collection(selected).none { scene.nodes[it].locked }) {
+                select(selected)
+                dialog="slot"
+            } else select(selected)
+        }
         val latestIds by rememberUpdatedState(ids)
         val shortcut by rememberUpdatedState<(Int,Boolean)->Unit> { i,hold ->
             select(i)

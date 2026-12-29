@@ -49,7 +49,7 @@ fun outline(cut: Cut,b: RectF) = Path().apply {
 fun Canvas.graphicLayer(n:Node,b:RectF) {
     val p=Paint(Paint.ANTI_ALIAS_FLAG).apply { color=n.ink }
     when(n.kind) {
-        Kind.SHAPE -> drawPath(outline(n.cut,b),p)
+        Kind.SHAPE -> if(!drawWinterSticker(n,b)) drawPath(outline(n.cut,b),p)
         Kind.TEXT -> {
             p.typeface=ImportedFonts[n.typeKey] ?: Lettering.entries.getOrNull(n.font)?.face ?: Typeface.DEFAULT_BOLD
             p.textAlign=Paint.Align.CENTER

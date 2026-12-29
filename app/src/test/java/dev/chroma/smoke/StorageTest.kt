@@ -83,7 +83,7 @@ class StorageTest {
             videos=mapOf(0 to clip)).sequence(listOf(1,0))
         val album=Album(emptyList(),emptyList(),emptyList())
         store.save(42,album,Draft(scene,0,0),1)
-        assertEquals(42L,store.nextDesign())
+        assertEquals(42L,store.designs().firstOrNull())
         assertEquals(mapOf(1 to clip),store.open(42).second.scene.videos)
         assertEquals(0,store.sweep(emptyList()))
         val zip=File(context.cacheDir,"video.zip")
@@ -97,6 +97,27 @@ class StorageTest {
         store.manage(listOf(entry(42)),0,GalleryAction.DELETE)
         assertEquals(0,store.sweep(emptyList()))
         assertTrue(file.exists())
+    }
+
+    @Test fun backupsRoundTripEmptyAndFilledWindowsAndWinterDecorations() {
+        val album=store.importAlbum(listOf(picture("winter")))
+        val grid=ResourceCatalog.entries.first { it.id=="grid.diptych.v1" }
+        val template=WinterCollection.entries.first()
+        val scenes=listOf(
+            Scene(1,7,emptyList(),0,Format.PORTRAIT).insertResource(grid,0),
+            template.newTemplate(Format.STORY,ProjectMode.STORY).fillSlot(1,album.photos.single())
+        )
+        scenes.forEachIndexed { index,scene ->
+            val id=20L+index
+            val decorated=scene.insertResource(WinterCollection.entries.last(),0)
+            store.save(id,album,Draft(decorated,0,0),0)
+            val zip=Uri.fromFile(File(context.cacheDir,"winter-$id.zip"))
+            store.backup(id,zip)
+            val (restored,design)=store.restore(zip)
+            assertEquals(1,restored.images.size)
+            assertEquals(scene.mode,design.scene.mode)
+            assertEquals(decorated.nodes.map { it.copy(photo=graphic) },design.scene.nodes.map { it.copy(photo=graphic) })
+        }
     }
 
     @Test fun legacyPreferencesMoveToFiles() {

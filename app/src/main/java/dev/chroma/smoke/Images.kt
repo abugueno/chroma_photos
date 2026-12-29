@@ -228,7 +228,8 @@ val renderer = RenderEngine { canvas, width, scene, page, image ->
 }
 
 @androidx.media3.common.util.UnstableApi
-suspend fun Context.export(scene: Scene, folder: Uri?, pageIndex:Int?=null, image: (Int)->Bitmap) {
+suspend fun Context.export(design: Scene, folder: Uri?, pageIndex:Int?=null, image: (Int)->Bitmap) {
+    val scene=design.forOutput()
     val pages=scene.exportPages(pageIndex)
     val resolver=contentResolver
     val batch=System.currentTimeMillis()
