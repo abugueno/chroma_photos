@@ -1,6 +1,6 @@
 # CHROMA Photos
 
-Editor local de carruseles fotográficos para Android. Versión 0.14 con Kotlin y Jetpack Compose. Consulta la [política de privacidad](docs/PRIVACIDAD.md).
+Editor local de carruseles fotográficos para Android. Desarrollado con Kotlin y Jetpack Compose. Consulta la [política de privacidad](docs/PRIVACIDAD.md).
 
 ## Instalar
 
@@ -128,4 +128,4 @@ El script funciona en macOS y Linux. Respeta JAVA_HOME y ANDROID_HOME si ya est�
 
 CHROMA se distribuye con la [licencia MIT](LICENSE). Las bibliotecas de terceros, incluido ML Kit de Google, conservan sus propias condiciones.
 
-[Plan 0.15](docs/versions/V0.15.md) · [Referencias creativas](docs/research/REFERENCIAS.md) · [Guía para continuar](docs/MODEL_HANDOFF.md)
+[Prueba de la 0.15 en Android](docs/versions/V0.15-PRUEBA.md) · [Plan 0.15](docs/versions/V0.15.md) · [Referencias creativas](docs/research/REFERENCIAS.md) · [Guía para continuar](docs/MODEL_HANDOFF.md)
