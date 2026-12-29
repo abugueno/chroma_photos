@@ -32,8 +32,7 @@ internal fun Scene.insertResource(resource:CreativeResource,page:Int):Scene {
 
 internal fun Scene.forOutput():Scene {
     if(nodes.none { it.kind==Kind.SLOT }) return this
-    return copy(nodes=nodes.filterNot { it.kind==Kind.SLOT },
-        videos=videos.mapValues { (_,clip) -> clip.copy(layer=nodes.take(clip.layer).count { it.kind!=Kind.SLOT }) })
+    return withRetainedLayers(nodes.withIndex().filterNot { it.value.kind==Kind.SLOT })
 }
 
 internal fun Scene.fillSlot(index:Int,photo:Photo):Scene {

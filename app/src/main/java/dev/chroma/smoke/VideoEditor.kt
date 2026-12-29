@@ -86,7 +86,7 @@ internal fun ClipPreview(scene:Scene,album:Album,page:Int,modifier:Modifier=Modi
     val context=LocalContext.current
     val clip=scene.videos.getValue(page)
     val player=remember(context,scene,page) { context.videoPlayer() }
-    var failure by remember(player) { mutableStateOf(false) }
+    var failure by remember(player) { mutableStateOf<String?>(null) }
     val lifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     DisposableEffect(player,lifecycle) {
         val observer=androidx.lifecycle.LifecycleEventObserver { _,event ->
@@ -94,24 +94,29 @@ internal fun ClipPreview(scene:Scene,album:Album,page:Int,modifier:Modifier=Modi
         }
         lifecycle.addObserver(observer)
         player.addListener(object:Player.Listener {
-            override fun onPlayerError(error:PlaybackException) { failure=true }
+            override fun onPlayerError(error:PlaybackException) { failure="No se pudo reproducir este video." }
         })
         onDispose { lifecycle.removeObserver(observer);player.release() }
     }
     LaunchedEffect(player,album) {
         try {
-            val effects=withContext(Dispatchers.IO) { videoEffects(scene,page,reusing { context.originalPhoto(album,it) }) }
+            val effects=withContext(Dispatchers.IO) {
+                context.requireSdrVideo(android.net.Uri.parse(clip.source))
+                videoEffects(scene,page,reusing { context.originalPhoto(album,it) })
+            }
             player.setVideoEffects(effects)
             player.volume=if(clip.muted) 0f else 1f
             player.setMediaItem(clip.mediaItem())
             player.prepare()
         } catch(error:Exception) {
             if(error is kotlinx.coroutines.CancellationException) throw error
-            failure=true
+            failure=if(error is UnsupportedHdrVideo) "El video HDR aún no es compatible. Elige una copia SDR."
+                else "No se pudo reproducir este video."
         }
     }
     Box(modifier.fillMaxSize(),contentAlignment=Alignment.Center) {
-        if(failure) Text("No se pudo reproducir este video.")
+        val error=failure
+        if(error!=null) Text(error)
         else AndroidView(factory={ PlayerView(it).apply { useController=true } },
             modifier=Modifier.fillMaxSize(),update={ it.player=player },onRelease={ it.player=null })
     }

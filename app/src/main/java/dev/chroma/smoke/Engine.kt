@@ -348,7 +348,7 @@ fun Scene.sequence(order:List<Int>):Scene {
     }
     val maxGroup=nodes.maxOfOrNull { it.group } ?: 0
     val maxRoll=nodes.maxOfOrNull { it.roll } ?: 0
-    val result=nodes.flatMap { n ->
+    val pieces=nodes.map { n ->
         val extra=abs(sin(n.tilt*PI/180)).toFloat()*n.h/2
         runs.mapIndexedNotNull { k,run ->
             val start=order[run.first]
@@ -361,8 +361,10 @@ fun Scene.sequence(order:List<Int>):Scene {
                 roll=if(n.roll==0) 0 else n.roll+k*maxRoll)
         }
     }
-    return copy(free=true,pages=order.size,nodes=result,
-        videos=order.indices.mapNotNull { p -> videos[order[p]]?.let { p to it } }.toMap(),backgrounds=order.indices.mapNotNull { p ->
+    return copy(free=true,pages=order.size,nodes=pieces.flatten(),
+        videos=order.indices.mapNotNull { p ->
+            videos[order[p]]?.let { p to it.copy(layer=pieces.take(it.layer).sumOf { group -> group.size }) }
+        }.toMap(),backgrounds=order.indices.mapNotNull { p ->
         backgrounds[order[p]]?.let { p to it }
     }.toMap())
 }

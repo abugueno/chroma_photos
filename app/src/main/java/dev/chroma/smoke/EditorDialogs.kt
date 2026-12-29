@@ -52,7 +52,7 @@ fun editorDialogs(editor:Editor):()->Unit = with(editor) {
         if(uri!=null && videoProject==vm.project && videoPage in 0 until scene.pages) vm.work(true) {
             val clip=withContext(Dispatchers.IO) { store.importVideo(uri) }
             val previous=scene.videos[videoPage]
-            pendingClip=if(previous==null) clip else clip.copy(layer=previous.layer,muted=previous.muted)
+            pendingClip=if(previous==null) clip.copy(layer=scene.nodes.size) else clip.copy(layer=previous.layer,muted=previous.muted)
             dialog="videoTrim"
         }
     }

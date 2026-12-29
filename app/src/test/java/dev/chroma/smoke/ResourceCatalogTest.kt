@@ -83,4 +83,26 @@ class ResourceCatalogTest {
         assertTrue(expanded.nodes.drop(1).all { it.kind==Kind.SLOT && it.x>=11 })
         assertSame(expanded,expanded.insertResource(grid,0))
     }
+    @Test fun changingLayersKeepsEachVideoBetweenTheIntendedNodes() {
+        val below=Node(graphic,0f,.1f,.8f,.3f,kind=Kind.SHAPE,text="below")
+        val above=below.copy(text="above")
+        val other=below.copy(x=1f,text="other page")
+        val clip=VideoClip("file:///sample",2000,1f,false,layer=2)
+        val scene=Scene(2,0,listOf(below,other,above),0,Format.SQUARE,videos=mapOf(0 to clip))
+        assertEquals(1,scene.withoutLayers(setOf(0)).videos.getValue(0).layer)
+        assertEquals(1,scene.withoutLayers(setOf(1)).videos.getValue(0).layer)
+        val front=scene.moveLayers(setOf(0),toFront=true)
+        assertEquals(listOf(other),front.nodes.take(front.videos.getValue(0).layer))
+        val back=scene.moveLayers(setOf(2),toFront=false)
+        assertEquals(listOf(above,below,other),back.nodes.take(back.videos.getValue(0).layer))
+        val reordered=scene.sequence(listOf(0))
+        assertEquals(listOf("below"),reordered.nodes.take(reordered.videos.getValue(0).layer).map { it.text })
+    }
+
+    @Test fun hdrDetectionRejectsHlgPqAndDolbyVisionButAllowsSdrHevc() {
+        assertTrue(isHdrTrack("video/hevc",android.media.MediaFormat.COLOR_TRANSFER_HLG))
+        assertTrue(isHdrTrack("video/hevc",android.media.MediaFormat.COLOR_TRANSFER_ST2084))
+        assertTrue(isHdrTrack("video/dolby-vision",0))
+        assertFalse(isHdrTrack("video/hevc",android.media.MediaFormat.COLOR_TRANSFER_SDR_VIDEO))
+    }
 }
