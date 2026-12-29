@@ -205,7 +205,7 @@ private fun EditorScreen(editor:Editor,snackbar:SnackbarHostState,automatic:()->
                     TextButton(onClick={dialog="photos"}) { Text("Fotos · ${album.images.size}",color=Lime) }
                     TextButton(onClick={dialog="preview"}) { Text("Vista previa") }
                     TextButton(enabled=scene.pages<12,onClick={appendPage()}) { Text("+ Página") }
-                    TextButton(onClick={dialog="templates"}) { Text("Plantillas") }
+                    TextButton(onClick={dialog="templates"}) { Text("Biblioteca") }
                     TextButton(onClick={chooseReference()}) { Text("Referencia") }
                 }
                 if(crop) Text("Encuadre · Arrastra o pellizca dentro del marco",color=Lime,fontSize=13.sp)
