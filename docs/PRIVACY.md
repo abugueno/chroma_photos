@@ -1,6 +1,6 @@
 # CHROMA privacy policy
 
-Last updated: December 28, 2026
+Last updated: December 30, 2026
 
 This is an English translation of the [policy in Spanish](PRIVACIDAD.md).
 
@@ -12,7 +12,7 @@ CHROMA works on your device. It has no permission to access the internet and inc
 
 ## What data the app uses
 
-- **Photos, videos, SVGs and fonts you choose.** They are opened with Android’s pickers, without access to the rest of your gallery or files. CHROMA keeps a copy in its private storage so that the project keeps working.
+- **Photos, videos and SVGs you choose, and fonts imported with earlier versions.** They are opened with Android’s pickers, without access to the rest of your gallery or files. CHROMA keeps a copy in its private storage so that the project keeps working.
 - **Projects and posts.** Layouts, texts and settings are saved in the same private storage.
 - **Faces.** The app looks for the position of faces so that it doesn’t cut them off when framing. It uses a Google ML Kit model that is included in the app and runs on the phone. It doesn’t identify people, and the app doesn’t save the positions it detects.
 

@@ -6,8 +6,9 @@ AndroidSVG 1.4. Copyright Paul LeBeau, Cave Rock Software Ltd. Apache License 2.
 Firebase Components, Google DataTransport, Guava ListenableFuture, JSpecify y javax.inject. Apache License 2.0.
 ML Kit Face Detection. Google LLC. ML Kit Terms of Service: https://developers.google.com/ml-kit/terms
 Google Play services. Google LLC. Android Software Development Kit License: https://developer.android.com/studio/terms.html
+Las 25 fuentes incluidas. SIL Open Font License 1.1.
 
-El texto de Apache License 2.0 aparece a continuación. Le siguen los avisos de los componentes que incluyen las bibliotecas de Google.
+El texto de Apache License 2.0 aparece a continuación. Le siguen los avisos y la licencia de las fuentes, y los avisos de los componentes que incluyen las bibliotecas de Google.
 
                                  Apache License
                            Version 2.0, January 2004

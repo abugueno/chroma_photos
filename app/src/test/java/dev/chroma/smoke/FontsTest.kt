@@ -29,6 +29,8 @@ class FontsTest {
         assertEquals(context.assets.list("fonts")!!.size,bundled.size)
         val notices=File("licencias.txt").readText()
         val widths=bundled.map { font ->
+            // Android falls back to this one when a file does not load.
+            assertNotSame(font.brand,android.graphics.Typeface.DEFAULT_BOLD,font.face)
             val paint=Paint().apply { typeface=font.face;textSize=100f }
             for(letter in listOf("á","é","í","ó","ú","ü","ñ","Ñ","¿","¡")) assertTrue("${font.brand} $letter",paint.hasGlyph(letter))
             assertTrue("${font.brand} has no licence notice","\n${font.brand}\nCopyright" in notices)

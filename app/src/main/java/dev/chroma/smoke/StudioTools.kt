@@ -93,14 +93,15 @@ fun TextInput(initial:Node?,close:()->Unit,accept:(String,Int,Float,String)->Uni
                     Text(stringResource(R.string.size_value,(scale*100).toInt()),fontSize=13.sp)
                     Slider(scale,{scale=it},Modifier.weight(1f).padding(start=12.dp),valueRange=.5f..2f)
                 }
+                // Choosing a category or a font closes the keyboard, to leave room for the list.
+                val manager=androidx.compose.ui.platform.LocalFocusManager.current
                 FlowRow(Modifier.padding(bottom=6.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                     FontGroup.entries.forEach { g ->
                         val on=!imported && group==g
-                        Tool(stringResource(g.title),on,selected=on) { imported=false;group=g }
+                        Tool(stringResource(g.title),on,selected=on) { imported=false;group=g;manager.clearFocus() }
                     }
-                    if(keys.isNotEmpty()) Tool(stringResource(R.string.fonts_imported),imported,selected=imported) { imported=true }
+                    if(keys.isNotEmpty()) Tool(stringResource(R.string.fonts_imported),imported,selected=imported) { imported=true;manager.clearFocus() }
                 }
-                val manager=androidx.compose.ui.platform.LocalFocusManager.current
                 LazyVerticalGrid(GridCells.Fixed(2),Modifier.weight(1f),horizontalArrangement=Arrangement.spacedBy(8.dp),
                     verticalArrangement=Arrangement.spacedBy(8.dp),contentPadding=PaddingValues(bottom=16.dp)) {
                     val faces=if(imported) emptyList() else Lettering.entries.filter { it.group==group }
