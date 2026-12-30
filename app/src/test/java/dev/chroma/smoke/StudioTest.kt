@@ -81,11 +81,11 @@ class StudioTest {
         assertNull(studio.store.entries(true).single().title(resources))
     }
 
-    @Test fun aResultThatArrivesDuringStartupWaitsForIt() {
+    @Test fun startupRunsEvenIfAPickerResultGetsAhead() {
         val late=Studio(RuntimeEnvironment.getApplication())
-        late.start()
-        assertFalse(late.ready)
         late.import(listOf(Uri.fromFile(File("/missing.jpg"))))
+        assertTrue(late.busy)
+        late.start()
         val limit=System.currentTimeMillis()+20_000
         do { shadowOf(Looper.getMainLooper()).idle(); Thread.sleep(5) } while(late.busy && System.currentTimeMillis()<limit)
         assertTrue(late.ready)

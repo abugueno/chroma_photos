@@ -125,7 +125,8 @@ class Studio(app: Application) : AndroidViewModel(app) {
     fun start() {
         if (started) return
         started = true
-        work {
+        // Queued, so that it still runs when something else got in first.
+        work(true) {
             // Whatever fails here, the start screen has to give access to the other projects.
             try {
                 val ids = withContext(Dispatchers.IO) { store.ids() }
