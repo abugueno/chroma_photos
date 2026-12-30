@@ -299,10 +299,18 @@ fun Scene.transformSelection(ids: Set<Int>, anchor: Int, target: Node): Scene {
     return copy(nodes=changed)
 }
 
-fun Scene.arrange(ids:Set<Int>, mode:String,page:Int):Scene {
+enum class Arrange(val title:String,val horizontal:Boolean) {
+    LEFT("Izquierda",true), CENTER_X("Centro X",true), RIGHT("Derecha",true),
+    TOP("Arriba",false), CENTER_Y("Centro Y",false), BOTTOM("Abajo",false),
+    SPREAD_X("Distribuir X",true), SPREAD_Y("Distribuir Y",false);
+
+    val spreads get()=this==SPREAD_X || this==SPREAD_Y
+}
+
+fun Scene.arrange(ids:Set<Int>, mode:Arrange,page:Int):Scene {
     val items=nodes.indices.filter { it in ids }
     if(items.isEmpty() || items.any { nodes[it].locked }) return this
-    val horizontal=mode in listOf("Izquierda","Centro X","Derecha","Distribuir X")
+    val horizontal=mode.horizontal
     val ordered=items.sortedBy { if(horizontal) nodes[it].x else nodes[it].y }
     val length=if(horizontal) 1f else format.height
     val total=items.sumOf { (if(horizontal) nodes[it].w else nodes[it].h).toDouble() }.toFloat()
@@ -312,10 +320,10 @@ fun Scene.arrange(ids:Set<Int>, mode:String,page:Int):Scene {
         val n=nodes[i]
         val size=if(horizontal) n.w else n.h
         val pos=when(mode) {
-            "Izquierda","Arriba" -> 0f
-            "Centro X","Centro Y" -> (length-size)/2
-            "Derecha","Abajo" -> length-size
-            else -> if(total<=length) cursor-(if(horizontal) page else 0)
+            Arrange.LEFT,Arrange.TOP -> 0f
+            Arrange.CENTER_X,Arrange.CENTER_Y -> (length-size)/2
+            Arrange.RIGHT,Arrange.BOTTOM -> length-size
+            Arrange.SPREAD_X,Arrange.SPREAD_Y -> if(total<=length) cursor-(if(horizontal) page else 0)
                     else (length-size)*k/(items.size-1).coerceAtLeast(1)
         }
         cursor+=size+(length-total)/(items.size-1).coerceAtLeast(1)

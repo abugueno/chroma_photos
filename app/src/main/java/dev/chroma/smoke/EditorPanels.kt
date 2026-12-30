@@ -103,8 +103,8 @@ private fun ToolPanel(editor:Editor,pick:Pickers) {
                 if(scene.mode!=ProjectMode.STORY) Tool("Formato",enabled=!fixed){panel="format"}
             }
             "align" -> Tools {
-                listOf("Izquierda","Centro X","Derecha","Arriba","Centro Y","Abajo","Distribuir X","Distribuir Y").forEach { mode ->
-                    Tool(mode,enabled=!mode.startsWith("Distribuir") || ids.size>2) {
+                Arrange.entries.forEach { mode ->
+                    Tool(mode.title,enabled=!mode.spreads || ids.size>2) {
                         vm.save();vm.draft=draft.copy(scene=scene.arrange(ids,mode,vm.page))
                     }
                 }

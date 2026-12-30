@@ -5,16 +5,17 @@ private const val INK = 0xff22252a.toInt()
 private const val COBALT = 0xff214cad.toInt()
 
 internal object WinterCollection {
-    const val name = "Costa de invierno"
+    const val ID = "winter"
+    const val TITLE = "Costa de invierno"
     private val editorialFormats=setOf(Format.PORTRAIT,Format.STORY)
     private fun slot(page:Int,x:Float,y:Float,w:Float,h:Float,index:Int,frame:Frame=Frame.NONE) =
         ResourceSlot(page,x,y,w,h,index,"photo.$index",frame)
     private fun template(id:String,title:String,pages:Int,vararg slots:ResourceSlot) =
         CreativeResource(id,1,title,ResourceCategory.TEMPLATE,editorialFormats,pages,slots.toList(),
-            slots.size,"","CHROMA",collection=name)
+            slots.size,"","CHROMA",collection=ID)
     private fun frame(id:String,title:String,vararg slots:ResourceSlot) =
         CreativeResource(id,1,title,ResourceCategory.FRAME,Format.entries.toSet(),1,slots.toList(),
-            slots.size,"","CHROMA",collection=name)
+            slots.size,"","CHROMA",collection=ID)
 
     val entries=listOf(
         template("winter.echo.v1","Eco",1,
@@ -39,7 +40,7 @@ internal object WinterCollection {
             slot(0,.10f,.20f,.43f,.48f,0,Frame.PRINT),slot(0,.48f,.33f,.43f,.48f,1,Frame.PRINT))
     ) + WinterSticker.entries.map {
         CreativeResource(it.id,1,it.title,ResourceCategory.STICKER,Format.entries.toSet(),1,
-            emptyList(),0,"","CHROMA",collection=name)
+            emptyList(),0,"","CHROMA",collection=ID)
     }
 
     fun decorations(id:String,ratio:Float):List<Node> {

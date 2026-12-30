@@ -64,7 +64,7 @@ fun TemplatePicker(album:Album,draft:Draft,store:Projects,close:()->Unit,insert:
                     TextButton(onClick=close){Text("Cerrar")}
                 }
                 Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                    listOf(0 to "Plantillas",5 to WinterCollection.name,1 to "Cuadrículas",2 to "Marcos",
+                    listOf(0 to "Plantillas",5 to WinterCollection.TITLE,1 to "Cuadrículas",2 to "Marcos",
                         6 to "Calcomanías",3 to "Favoritos",4 to "Mis plantillas").forEach { (i,label) ->
                         Tool(label,tab==i) { tab=i }
                     }
@@ -82,7 +82,7 @@ fun TemplatePicker(album:Album,draft:Draft,store:Projects,close:()->Unit,insert:
                         1 -> it.category==ResourceCategory.GRID
                         2 -> it.category==ResourceCategory.FRAME
                         3 -> it.id in stars
-                        5 -> it.collection==WinterCollection.name
+                        5 -> it.collection==WinterCollection.ID
                         6 -> it.category==ResourceCategory.STICKER
                         else -> false
                     }
@@ -173,7 +173,7 @@ private fun LibraryCard(title:String,album:Album?,format:Format,
 @Composable
 private fun ResourcePreview(album:Album?,format:Format,resource:CreativeResource?,
     build:((Album)->Scene)?) {
-    if(build==null && resource!=null && resource.collection==WinterCollection.name) {
+    if(build==null && resource!=null && resource.collection==WinterCollection.ID) {
         val scene=remember(resource,format) {
             if(resource.category==ResourceCategory.TEMPLATE) resource.newTemplate(format,ProjectMode.CAROUSEL)
             else Scene(1,WINTER_PAPER,emptyList(),0,format,free=true).insertResource(resource,0)
