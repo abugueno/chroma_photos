@@ -51,6 +51,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         ImportedFonts.init(applicationContext)
+        // Before the interface: a picker result left over from a closed process would otherwise get ahead of it.
+        studio.start()
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(primary=Lime,onPrimary=Color.Black,background=CanvasBg,surface=Panel,secondaryContainer=Color(0xff41492f),onSecondaryContainer=Lime)) {
                 Surface(Modifier.fillMaxSize()) { Workspace(studio) }
@@ -65,13 +67,12 @@ fun Workspace(vm: Studio) {
     fun tick() { host.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK) }
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(vm) { vm.messages.collect { snackbar.showSnackbar(it) } }
-    LaunchedEffect(vm) { vm.start() }
     var library by rememberSaveable { mutableStateOf(false) }
     var create by rememberSaveable { mutableStateOf(false) }
     val picker = rememberLauncherForActivityResult(PickMultipleVisualMedia(12)) { files ->
         if (files.size > 12) vm.message(R.string.import_count_invalid)
         // On the start screen there is no project to keep, so there is nothing to confirm.
-        else if(vm.draft==null) { if(files.isNotEmpty()) vm.import(files) }
+        else if(vm.ready && vm.draft==null) { if(files.isNotEmpty()) vm.import(files) }
         else vm.pending = files
     }
     if (vm.pending.isNotEmpty()) ImportDialog(vm)
@@ -117,7 +118,7 @@ fun Workspace(vm: Studio) {
     }
     if(draft==null || album==null) {
         Scaffold(snackbarHost={SnackbarHost(snackbar)},containerColor=CanvasBg) { padding ->
-            Column(Modifier.fillMaxSize().padding(padding).padding(20.dp),
+            Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(20.dp),
                 horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
                 if(vm.busy || !vm.ready) CircularProgressIndicator(color=Lime)
                 else {

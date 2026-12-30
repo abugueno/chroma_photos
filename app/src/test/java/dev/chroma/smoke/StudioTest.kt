@@ -64,6 +64,11 @@ class StudioTest {
         studio.work { studio.persist() }
         settle()
         assertEquals(listOf("Borrador 1","Borrador 2"),titles())
+        // A backup that cannot be read must not use up a number.
+        val broken=File(RuntimeEnvironment.getApplication().cacheDir,"broken.zip").apply { writeText("no") }
+        studio.restore(Uri.fromFile(broken))
+        settle()
+        assertEquals(2,titles().size)
         studio.store.describe(studio.store.entries(false).minBy { it.id },"Lisboa",false)
         studio.create(studio.album!!,studio.draft!!.scene)
         studio.work { studio.persist() }
@@ -74,6 +79,18 @@ class StudioTest {
         assertNull(studio.store.entries(false).first { it.id==5L }.title(resources))
         studio.store.archive(studio.album!!,studio.draft!!,true)
         assertNull(studio.store.entries(true).single().title(resources))
+    }
+
+    @Test fun aResultThatArrivesDuringStartupWaitsForIt() {
+        val late=Studio(RuntimeEnvironment.getApplication())
+        late.start()
+        assertFalse(late.ready)
+        late.import(listOf(Uri.fromFile(File("/missing.jpg"))))
+        val limit=System.currentTimeMillis()+20_000
+        do { shadowOf(Looper.getMainLooper()).idle(); Thread.sleep(5) } while(late.busy && System.currentTimeMillis()<limit)
+        assertTrue(late.ready)
+        assertEquals(studio.project,late.project)
+        assertNotNull(late.draft)
     }
 
     @Test fun exampleIsSaved() {
