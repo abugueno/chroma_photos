@@ -135,7 +135,7 @@ fun NewStudio(close:()->Unit,create:(Format,Int,ProjectMode)->Unit) {
     var format by rememberSaveable { mutableStateOf(Format.PORTRAIT) }
     var pages by rememberSaveable { mutableIntStateOf(1) }
     var mode by rememberSaveable { mutableStateOf(ProjectMode.CAROUSEL) }
-    AlertDialog(onDismissRequest=close,title={Text(stringResource(R.string.new_free_studio))},text={
+    AlertDialog(onDismissRequest=close,title={Text(stringResource(R.string.new_canvas))},text={
         Column(Modifier.verticalScroll(rememberScrollState())) {
             Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                 Tool(stringResource(R.string.carousel),mode==ProjectMode.CAROUSEL) { mode=ProjectMode.CAROUSEL }

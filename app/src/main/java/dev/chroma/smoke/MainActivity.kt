@@ -41,6 +41,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
 import androidx.lifecycle.ViewModel
 import kotlinx.coroutines.*
@@ -69,6 +70,8 @@ fun Workspace(vm: Studio) {
     var create by rememberSaveable { mutableStateOf(false) }
     val picker = rememberLauncherForActivityResult(PickMultipleVisualMedia(12)) { files ->
         if (files.size > 12) vm.message(R.string.import_count_invalid)
+        // On the start screen there is no project to keep, so there is nothing to confirm.
+        else if(vm.draft==null) { if(files.isNotEmpty()) vm.import(files) }
         else vm.pending = files
     }
     if (vm.pending.isNotEmpty()) ImportDialog(vm)
@@ -95,7 +98,7 @@ fun Workspace(vm: Studio) {
         restore={library=false;restore.launch(arrayOf("application/zip","application/x-zip-compressed"))},
         duplicate={
             library=false
-            vm.activate(vm.store.newId(),Triple(requireNotNull(album),requireNotNull(draft),vm.page))
+            vm.activate(vm.store.newDraft(),Triple(requireNotNull(album),requireNotNull(draft),vm.page))
             vm.message(R.string.copy_created)
         })
     vm.opening?.let { title ->
@@ -122,7 +125,10 @@ fun Workspace(vm: Studio) {
                     Text(stringResource(R.string.what_to_create),style=MaterialTheme.typography.headlineSmall,
                         modifier=Modifier.padding(vertical=20.dp))
                     Button(onClick={picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))}) { Text(stringResource(R.string.choose_photos)) }
-                    OutlinedButton(onClick={create=true}) { Text(stringResource(R.string.new_free_studio)) }
+                    Text(stringResource(R.string.choose_photos_note),modifier=Modifier.padding(bottom=20.dp),
+                        fontSize=13.sp,textAlign=TextAlign.Center)
+                    OutlinedButton(onClick={create=true}) { Text(stringResource(R.string.blank_canvas)) }
+                    TextButton(onClick=vm::example) { Text(stringResource(R.string.see_example)) }
                     TextButton(onClick={library=true}) { Text(stringResource(R.string.projects_and_trash)) }
                 }
             }
@@ -249,7 +255,7 @@ private fun EditorScreen(editor:Editor,snackbar:SnackbarHostState,automatic:()->
                             DropdownMenuItem(text={Text(stringResource(R.string.editor_gestures))},onClick={menu=false;dialog="gestures"})
                             if(!stories) DropdownMenuItem(text={Text(stringResource(R.string.format_value,scene.format.label))},enabled=!fixed,onClick={menu=false;clear();panel="format"})
                             DropdownMenuItem(text={Text(stringResource(R.string.editorial_design))},onClick={menu=false;clear();panel="auto"})
-                            DropdownMenuItem(text={Text(stringResource(R.string.new_free_studio))},onClick={menu=false;create()})
+                            DropdownMenuItem(text={Text(stringResource(R.string.new_canvas))},onClick={menu=false;create()})
                             DropdownMenuItem(text={Text(stringResource(R.string.new_automatic_project))},onClick={
                                 menu=false; automatic()
                             })

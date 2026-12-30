@@ -1,6 +1,7 @@
 package dev.chroma.smoke
 
 import android.graphics.Bitmap
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.*
@@ -21,7 +22,11 @@ import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.*
 import kotlinx.coroutines.*
 
-data class ProjectEntry(val id:Long,val post:Boolean,val pages:Int,val exported:Boolean,val name:String="",val favorite:Boolean=false,val until:Long=0L) : java.io.Serializable {
+data class ProjectEntry(val id:Long,val post:Boolean,val pages:Int,val exported:Boolean,val name:String="",val favorite:Boolean=false,val until:Long=0L,val number:Int=0) : java.io.Serializable {
+    /** The name given by the user or the draft number, or null for posts and older drafts without a name. */
+    fun title(resources:android.content.res.Resources):String? = name.ifBlank {
+        if(number>0) resources.getString(R.string.draft_number,number) else null
+    }
     val key get()=if(post) "post:$id" else id.toString()
     val date:String get()=android.text.format.DateFormat.format("dd MMM yyyy · HH:mm",id).toString()
 }
@@ -97,7 +102,7 @@ fun ProjectGallery(store:Projects,current:Long,close:()->Unit,choose:(ProjectEnt
                 }
                 if(item!=null) {
                     val pager=rememberPagerState(pageCount={item.pages})
-                    Text(item.name.ifBlank { item.date },fontWeight=androidx.compose.ui.text.font.FontWeight.Bold)
+                    Text(item.title(LocalResources.current) ?: item.date,fontWeight=androidx.compose.ui.text.font.FontWeight.Bold)
                     if(!item.post) Text(if(item.id==current) stringResource(R.string.editing_this) else
                         stringResource(R.string.current_kept),fontSize=13.sp)
                     HorizontalPager(pager,Modifier.weight(1f).fillMaxWidth()) { page ->
@@ -186,7 +191,7 @@ fun ProjectGallery(store:Projects,current:Long,close:()->Unit,choose:(ProjectEnt
                                                 else -> stringResource(R.string.draft)
                                             }
                                             Row(verticalAlignment=Alignment.CenterVertically) {
-                                                Text((if(entry.favorite) "★ " else "")+entry.name.ifBlank { label },
+                                                Text((if(entry.favorite) "★ " else "")+(entry.title(LocalResources.current) ?: label),
                                                     Modifier.weight(1f),fontSize=13.sp,color=Lime,maxLines=2)
                                                 if(!selecting) TextButton(onClick={editing=entry},contentPadding=PaddingValues(0.dp),modifier=Modifier.width(48.dp).described(R.string.organize)){ Text("•••") }
                                             }

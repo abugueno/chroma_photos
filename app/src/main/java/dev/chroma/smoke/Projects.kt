@@ -26,7 +26,6 @@ class Projects internal constructor(private val context: Context, private val no
     private val photoRoot = File(context.filesDir,"photos")
     private var migrated = false
     private var issued = 0L
-    val initialized get() = prefs.contains("last")
     val last get() = prefs.getLong("last",0)
     fun ids(): List<Long> { migrate(); return drafts.ids() }
 
@@ -52,6 +51,14 @@ class Projects internal constructor(private val context: Context, private val no
         val reserved = drafts.removedIds().keys + posts.removedIds().keys
         while (id in drafts || id in posts || id in reserved) id++
         issued = id
+        return id
+    }
+
+    // Drafts without a name are told apart by this number. Only the number is saved, so the label follows the language.
+    @Synchronized fun newDraft(): Long {
+        val id = newId()
+        val last = library.all.filterKeys { it.startsWith("number:") }.values.maxOfOrNull { it as Int } ?: 0
+        library.edit().putInt("number:$id",last+1).apply()
         return id
     }
 
@@ -177,7 +184,7 @@ class Projects internal constructor(private val context: Context, private val no
 
     private fun purge(entry:ProjectEntry) {
         documents(entry.post).purge(entry.id,entry.until)
-        library.edit().remove("name:${entry.key}").remove("star:${entry.key}").apply()
+        library.edit().remove("name:${entry.key}").remove("star:${entry.key}").remove("number:${entry.key}").apply()
     }
 
     @Synchronized fun trashEntries(): List<ProjectEntry> {
@@ -261,7 +268,7 @@ class Projects internal constructor(private val context: Context, private val no
     private fun entry(id:Long,post:Boolean,data:JSONObject?,until:Long):ProjectEntry {
         val key=if(post) "post:$id" else id.toString()
         return ProjectEntry(id,post,data?.optInt("pages",1) ?: 0,data?.optBoolean("exported")==true,
-            library.getString("name:$key","").orEmpty(),library.getBoolean("star:$key",false),until)
+            library.getString("name:$key","").orEmpty(),library.getBoolean("star:$key",false),until,library.getInt("number:$key",0))
     }
 
     private fun load(id:Long,post:Boolean=false):JSONObject {

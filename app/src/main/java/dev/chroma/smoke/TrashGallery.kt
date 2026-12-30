@@ -1,5 +1,6 @@
 package dev.chroma.smoke
 
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.*
@@ -65,7 +66,7 @@ internal fun TrashGallery(store:Projects, busy:Boolean, revision:Int, notice:Str
                                 Cover(store,entry,0,false,Modifier.size(68.dp))
                                 Column(Modifier.weight(1f).padding(horizontal=10.dp)) {
                                     val type=if(entry.post) stringResource(R.string.post) else stringResource(R.string.draft)
-                                    Text((if(entry.favorite) "★ " else "")+entry.name.ifBlank { entry.date },maxLines=2)
+                                    Text((if(entry.favorite) "★ " else "")+(entry.title(LocalResources.current) ?: entry.date),maxLines=2)
                                     Text("$type · "+pluralStringResource(R.plurals.page_count_short,entry.pages,entry.pages),fontSize=12.sp)
                                     val days=(entry.until-now+86399999L)/86400000L
                                     Text(if(days==1L) stringResource(R.string.less_than_a_day) else pluralStringResource(R.plurals.days_left,days.toInt(),days.toInt()),color=Lime,fontSize=13.sp)

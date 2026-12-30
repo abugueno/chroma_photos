@@ -117,7 +117,7 @@ class Studio(app: Application) : AndroidViewModel(app) {
         reference = null
         history.clear(); redo.clear()
     }
-    fun create(resources: Album, scene: Scene) = activate(store.newId(),Triple(resources,Draft(scene,0,0),0))
+    fun create(resources: Album, scene: Scene) = activate(store.newDraft(),Triple(resources,Draft(scene,0,0),0))
 
     var ready by mutableStateOf(false)
         private set
@@ -136,8 +136,7 @@ class Studio(app: Application) : AndroidViewModel(app) {
                     Log.e("CHROMA","Proyecto ilegible",e)
                     message(R.string.project_unreadable)
                 }
-                else if (!openNext() && !store.initialized && ids.isEmpty())
-                    load(withContext(Dispatchers.Default) { Album(List(6,::sample),emptyList()) })
+                else openNext()
             } finally { ready=true }
             persist()
             cleanup()
@@ -167,18 +166,19 @@ class Studio(app: Application) : AndroidViewModel(app) {
             val style = direct(value.photos).style
             style to editorial(value.photos,minOf(3,value.photos.size),Format.PORTRAIT,style,0)
         }
-        activate(store.newId(),Triple(value,Draft(scene,style.code,0),0))
+        activate(store.newDraft(),Triple(value,Draft(scene,style.code,0),0))
     }
 
+    fun example() = work { load(withContext(Dispatchers.Default) { Album(List(6,::sample),emptyList()) }) }
     fun import(files: List<Uri>) = work(true) { load(withContext(Dispatchers.IO) { store.importAlbum(files) }) }
 
     fun choose(entry: ProjectEntry) = work {
-        val title = entry.name.ifBlank { entry.date }
+        val title = entry.title(getApplication<Application>().resources) ?: entry.date
         opening = title
         try {
             persist()
             if (entry.post) {
-                activate(store.newId(),withContext(Dispatchers.IO) { store.copyPost(entry) })
+                activate(store.newDraft(),withContext(Dispatchers.IO) { store.copyPost(entry) })
                 message(R.string.editable_copy_created)
             } else {
                 open(entry.id)
@@ -289,7 +289,7 @@ class Studio(app: Application) : AndroidViewModel(app) {
     }
     fun restore(source: Uri) = work(true) {
         persist()
-        activate(store.newId(),withContext(Dispatchers.IO) { store.restore(source) })
+        activate(store.newDraft(),withContext(Dispatchers.IO) { store.restore(source) })
         message(R.string.restored_as_new)
     }
 
