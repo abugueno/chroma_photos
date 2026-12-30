@@ -347,7 +347,7 @@ private fun CanvasButtons(editor:Editor,modifier:Modifier) {
         // Very narrow screens add pages from the Pages panel, to leave room for the counter.
         val narrow=maxWidth<320.dp
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
-            Surface(Modifier.weight(1f,fill=false),shape=pill,color=skin.panel) {
+            Surface(Modifier.weight(1f,fill=false),shape=pill,color=skin.panel,shadowElevation=3.dp) {
                 Row(verticalAlignment=Alignment.CenterVertically) {
                     if(scene.pages>1) IconTool(Glyph.Previous,stringResource(R.string.previous),vm.page>0,arrow){jump(vm.page-1)}
                     else Spacer(Modifier.width(6.dp))
@@ -372,7 +372,7 @@ private fun CanvasButtons(editor:Editor,modifier:Modifier) {
                 }
             }
             Spacer(Modifier.width(6.dp))
-            Surface(shape=pill,color=skin.panel) {
+            Surface(shape=pill,color=skin.panel,shadowElevation=3.dp) {
                 Row(verticalAlignment=Alignment.CenterVertically) {
                     val name=stringResource(R.string.guides)
                     Box(Modifier.size(slot,48.dp).clip(CircleShape).clickable(role=Role.Button) { grid=when(grid){0->3;3->4;else->0} }
