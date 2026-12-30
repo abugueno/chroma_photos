@@ -83,9 +83,13 @@ class StudioTest {
 
     @Test fun startupRunsEvenIfAPickerResultGetsAhead() {
         val late=Studio(RuntimeEnvironment.getApplication())
-        late.import(listOf(Uri.fromFile(File("/missing.jpg"))))
+        // Queued like an import, but it ends only when told, so the order never depends on timing.
+        val picked=CompletableDeferred<Unit>()
+        late.work(true) { picked.await() }
         assertTrue(late.busy)
         late.start()
+        assertFalse(late.ready)
+        picked.complete(Unit)
         val limit=System.currentTimeMillis()+20_000
         do { shadowOf(Looper.getMainLooper()).idle(); Thread.sleep(5) } while(late.busy && System.currentTimeMillis()<limit)
         assertTrue(late.ready)
