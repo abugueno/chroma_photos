@@ -104,6 +104,8 @@ private fun verifyGeometry() {
     check(upright.visible(0) && !upright.visible(1) && !upright.copy(x=.25f).visible(1) && upright.copy(x=.35f).visible(1))
     check(!upright.copy(x=1.2f).visible(0) && upright.copy(x=.75f).visible(0))
     check(guide.copy(x=.6f,w=.3f,h=1f,tilt=90f).visible(1) && !guide.copy(x=1f,w=1f,tilt=0f).visible(0))
+    val outside = Scene(2,0,listOf(guide,upright.copy(x=-.765f)),1,Format.SQUARE)
+    check(outside.sequence(listOf(1,0)).nodes.any { it.tilt==90f } && outside.sequence(listOf(1)).nodes.none { it.tilt==90f })
     val withText = group.copy(nodes=group.nodes+guide.copy(kind=Kind.TEXT,text="a"))
     check(withText.swap(1,3)==withText && withText.swap(3,1)==withText)
     val swapped = group.swap(1,2)

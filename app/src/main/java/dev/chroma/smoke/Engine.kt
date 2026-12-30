@@ -47,12 +47,13 @@ data class Node(val photo: Photo, val x: Float, val y: Float, val w: Float, val 
         val dy = py-y-h/2
         return abs(dx*cos(a)+dy*sin(a)) <= w/2+1e-6f && abs(dy*cos(a)-dx*sin(a)) <= h/2+1e-6f
     }
-    fun visible(page: Int): Boolean {
+    // The margin is for shadows and frame edges, which are drawn a little outside the layer.
+    fun visible(page: Int,margin: Float = 0f): Boolean {
         if(x+clipMin>=page+1 || x+clipMax<=page) return false
         // How much wider (or narrower, when negative) the tilted layer is on each side. Exactly 0 without tilt.
         val a = tilt * PI / 180
         val extra = (abs(cos(a))-1)*w/2 + abs(sin(a))*h/2
-        return x-extra < page+1 && x+w+extra > page
+        return x-extra-margin < page+1 && x+w+extra+margin > page
     }
     fun move(dx: Float, dy: Float, pages: Int, format: Format) = copy(
         x = (x + dx).coerceIn(-w * .85f, pages - w * .15f),
@@ -361,10 +362,12 @@ fun Scene.sequence(order:List<Int>):Scene {
     val maxRoll=nodes.maxOfOrNull { it.roll } ?: 0
     val pieces=nodes.map { n ->
         val extra=abs(sin(n.tilt*PI/180)).toFloat()*n.h/2
+        // A layer left outside every page stays with the nearest one instead of being deleted.
+        val home=if((0 until pages).none(n::visible)) (n.x+n.w/2).toInt().coerceIn(0,pages-1) else -1
         runs.mapIndexedNotNull { k,run ->
             val start=order[run.first]
             val end=order[run.last]+1
-            if((start until end).none(n::visible)) return@mapIndexedNotNull null
+            if(home !in start until end && (start until end).none(n::visible)) return@mapIndexedNotNull null
             val l=if(n.x-extra<start && run.first>0) max(n.clipMin,start-n.x) else n.clipMin
             val r=if(n.x+n.w+extra>end && run.last<order.lastIndex) min(n.clipMax,end-n.x) else n.clipMax
             n.copy(x=n.x+(run.first-start),clipMin=l,clipMax=r,
