@@ -3,6 +3,7 @@ package dev.chroma.smoke
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
@@ -57,6 +58,8 @@ internal fun RowScope.DockItem(icon:Glyph,title:String,active:Boolean=false,acti
                     cap=StrokeCap.Round,join=StrokeJoin.Round))
             }
         }
-        Text(title,color=ink,fontSize=11.sp,lineHeight=15.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+        // With large text a long label shrinks a little instead of being cut off.
+        Text(title,color=ink,fontSize=11.sp,lineHeight=15.sp,maxLines=1,overflow=TextOverflow.Ellipsis,
+            autoSize=TextAutoSize.StepBased(minFontSize=8.sp,maxFontSize=11.sp,stepSize=.5.sp))
     }
 }

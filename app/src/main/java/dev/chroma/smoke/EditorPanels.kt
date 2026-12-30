@@ -22,7 +22,7 @@ fun EditorPanels(editor:Editor,pick:Pickers) {
                 Row(Modifier.fillMaxWidth().padding(horizontal=15.dp),verticalAlignment=Alignment.CenterVertically) {
                     Text(when(panel) {
                         "decor" -> stringResource(R.string.cutouts_and_stickers); "format" -> stringResource(R.string.format); "shape" -> stringResource(R.string.shapes); "mask" -> stringResource(R.string.masks); "texture" -> stringResource(R.string.textures)
-                        "strip" -> stringResource(R.string.album); "exchange" -> stringResource(R.string.swap); "pages" -> stringResource(R.string.pages); "align" -> stringResource(R.string.align_and_distribute); "size" -> stringResource(R.string.transform)
+                        "strip" -> stringResource(R.string.album); "exchange" -> stringResource(R.string.exchange); "pages" -> stringResource(R.string.pages); "align" -> stringResource(R.string.align_and_distribute); "size" -> stringResource(R.string.transform)
                         "bg" -> stringResource(R.string.background); "auto" -> stringResource(R.string.automatic_design); "add" -> stringResource(R.string.add); else -> stringResource(R.string.studio)
                     },fontWeight=FontWeight.Bold)
                     Spacer(Modifier.weight(1f))
@@ -219,7 +219,7 @@ private fun SelectionTools(editor:Editor,node:Node) {
         if(editable) FlowRow(Modifier.padding(horizontal=8.dp),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
             if((ids.size==1 || node.isPhotoSlot && !multi) && node.kind==Kind.PHOTO) {
                 Tool(stringResource(R.string.focal_point)){dialog="focus"}
-                Tool(stringResource(R.string.swap),enabled=scene.nodes.count { it.kind==Kind.PHOTO && !it.locked }>1){dialog="swap"}
+                Tool(stringResource(R.string.swap_with),enabled=scene.nodes.count { it.kind==Kind.PHOTO && !it.locked }>1){dialog="swap"}
             } else if(ids.size==1 && !node.isPhotoSlot) {
                 Tool(stringResource(R.string.color)){dialog="ink"}
                 if(node.kind==Kind.SHAPE) Tool(stringResource(R.string.shape)){panel="mask"}
@@ -236,7 +236,7 @@ private fun SelectionTools(editor:Editor,node:Node) {
 private fun CreateTools(editor:Editor,pick:Pickers) {
     with(editor) {
         Dock {
-            DockItem(Glyph.Photo,stringResource(R.string.photo),true){
+            DockItem(Glyph.Photo,stringResource(R.string.add_photo),true){
                 if(album.images.size>=24) message(R.string.image_limit)
                 else pick.photo()
             }
