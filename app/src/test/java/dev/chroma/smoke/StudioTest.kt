@@ -47,6 +47,13 @@ class StudioTest {
             ExportGaps(listOf(1),2).message(resources))
     }
 
+    @Test @Config(qualifiers="en") fun exportMessagesAreInEnglishElsewhere() {
+        val resources=RuntimeEnvironment.getApplication().resources
+        assertEquals("1 file saved in Pictures/CHROMA.",Exported(listOf(Uri.EMPTY),0,false,null).message(resources))
+        assertEquals("Blank pages: 2, 3.\n\n2 photo slots are empty and won’t appear in the export.",
+            ExportGaps(listOf(2,3),2).message(resources))
+    }
+
     @Test fun firstStartIsSaved() {
         assertNotNull(studio.draft)
         assertTrue(studio.project in studio.store.ids())

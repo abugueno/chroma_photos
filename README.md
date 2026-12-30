@@ -2,6 +2,8 @@
 
 Editor local de carruseles fotográficos para Android. Desarrollado con Kotlin y Jetpack Compose. Consulta la [política de privacidad](docs/PRIVACIDAD.md).
 
+La app está en español y en inglés: usa el español si el teléfono está en español y el inglés en los demás idiomas. Desde Android 13 se puede elegir otro en los ajustes de la app. Los textos están en `app/src/main/res/values` (inglés) y `values-es` (español). El texto que las plantillas colocan dentro del diseño sigue en español.
+
 ## Instalar
 
 Descarga el APK de la [última versión](https://github.com/abugueno/chroma_photos/releases/latest) en un teléfono con Android 8 o posterior. Cada publicación incluye su suma SHA-256 y la huella del certificado. Al instalarla sobre una versión anterior de `dev.chroma.photos` se conservan los proyectos.

@@ -36,6 +36,8 @@ android {
         compose = true
         resValues = true
     }
+    // Ofrece los idiomas disponibles en los ajustes de la app desde Android 13.
+    androidResources { generateLocaleConfig = true }
     testOptions { unitTests.isIncludeAndroidResources = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
