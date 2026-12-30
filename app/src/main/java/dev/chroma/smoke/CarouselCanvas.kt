@@ -29,7 +29,7 @@ fun BoxScope.CarouselCanvas(editor:Editor,preview:(Int)->Bitmap,modifier:Modifie
     with(editor) {
         val videoPosters=rememberVideoPosters(scene)
         val cropMode by rememberUpdatedState(crop)
-        val swapping=panel=="exchange" && node!=null
+        val swapping=panel=="exchange" && node?.kind==Kind.PHOTO && !node.locked
         var swapTarget by remember(swapping) { mutableIntStateOf(-1) }
         val exchange by rememberUpdatedState<(Int)->Unit> { target ->
             if(target!=index && target in scene.nodes.indices && scene.nodes[target].kind==Kind.PHOTO && !scene.nodes[target].locked) {
@@ -100,7 +100,8 @@ fun BoxScope.CarouselCanvas(editor:Editor,preview:(Int)->Bitmap,modifier:Modifie
                                 val px=f.worldX(pointer.position.x)
                                 val py=f.worldY(pointer.position.y)
                                 val target=layers.indices.lastOrNull { i ->
-                                    i!=chosen && layers[i].kind==Kind.PHOTO && !layers[i].locked && layers[i].contains(px,py)
+                                    // Template photos are selected with their whole group, so "chosen" can be empty.
+                                    i!=vm.selected && layers[i].kind==Kind.PHOTO && !layers[i].locked && layers[i].contains(px,py)
                                 } ?: -1
                                 if(target>=0 && target!=swapTarget) tick()
                                 swapTarget=target

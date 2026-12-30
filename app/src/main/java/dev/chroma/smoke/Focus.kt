@@ -170,7 +170,7 @@ fun Node.focusAt(point: Focus): Node {
 }
 
 fun Scene.swap(a: Int,b: Int): Scene {
-    if (a==b || nodes[a].locked || nodes[b].locked) return this
+    if (a==b || nodes[a].locked || nodes[b].locked || nodes[a].kind!=Kind.PHOTO || nodes[b].kind!=Kind.PHOTO) return this
     val changed = nodes.toMutableList()
     for ((i,j) in listOf(a to b,b to a)) {
         val n = nodes[i].withImage(nodes[j])

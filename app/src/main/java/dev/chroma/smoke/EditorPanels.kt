@@ -92,7 +92,7 @@ private fun ToolPanel(editor:Editor,pick:Pickers) {
                 Text(stringResource(R.string.exchange_hint),
                     Modifier.padding(horizontal=16.dp),fontSize=13.sp,lineHeight=17.sp)
                 // Also reaches photos on other pages and hidden ones.
-                Tools { Tool(stringResource(R.string.choose_from_list)){dialog="swap"} }
+                Tools { Tool(stringResource(R.string.choose_from_list),enabled=node?.kind==Kind.PHOTO && !node.locked){dialog="swap"} }
             }
             "pages" -> Tools {
                 Tool(stringResource(R.string.duplicate),enabled=scene.pages<12 && !fixed) {

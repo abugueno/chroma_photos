@@ -41,7 +41,7 @@ En una foto, **Recortar** mueve o amplía la imagen dentro del marco entre 100 y
 
 ## Tira de película
 
-Con tres o más fotos, elige **Diseño editorial → Tira** para generar negativos numerados sobre un fondo continuo. Desde cuatro fotos se añade una instantánea inclinada. Arrastra un fotograma para mover toda su tira y usa **Recortar** para ajustar únicamente la imagen seleccionada. La tira se mantiene dentro del lienzo. Las capas sueltas se inclinan en pasos de 5° con **Ajustes** o arrastrando la esquina. Los proyectos anteriores conservan su composición hasta que cambies de modo o generes otra versión.
+Con tres o más fotos, elige **Diseño editorial → Tira** para generar negativos numerados sobre un fondo continuo. Desde cuatro fotos se añade una instantánea inclinada. Arrastra un fotograma para mover toda su tira y usa **Recortar** para ajustar únicamente la imagen seleccionada. La tira se mantiene dentro del lienzo. Las capas sueltas se inclinan en pasos de 5° con **Transformar** o arrastrando la esquina. Los proyectos anteriores conservan su composición hasta que cambies de modo o generes otra versión.
 
 ## Efectos por fotografía
 
