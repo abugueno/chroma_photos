@@ -15,8 +15,6 @@ import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 
 @Composable
 fun MaskStudio(node: Node, bitmap: Bitmap, close: ()->Unit, apply: (List<Vertex>)->Unit) {
@@ -31,8 +29,8 @@ fun MaskStudio(node: Node, bitmap: Bitmap, close: ()->Unit, apply: (List<Vertex>
     val sample = node.copy(frame=Frame.NONE,x=0f,y=0f,w=scaled,h=scaled/ratio,
         tilt=0f,opacity=1f,contour=emptyList(),cut=Cut.RECT,clipMin=-100f,clipMax=100f)
     val scene = Scene(1,0xff252528.toInt(),listOf(sample),0,Format.SQUARE)
-    Dialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)) {
-        Surface(Modifier.fillMaxSize(),color=CanvasBg) {
+    FullScreen(close) {
+        Surface(Modifier.fillMaxSize(),color=skin.bg) {
             Column(Modifier.safeDrawingPadding().padding(16.dp),horizontalAlignment=Alignment.CenterHorizontally) {
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
                     TextButton(onClick=close){ Text(stringResource(R.string.cancel)) }
@@ -80,7 +78,7 @@ fun MaskStudio(node: Node, bitmap: Bitmap, close: ()->Unit, apply: (List<Vertex>
                                 shade.fillType=android.graphics.Path.FillType.EVEN_ODD
                                 drawPath(shade.asComposePath(),Color.Black.copy(alpha=.58f))
                             }
-                            drawPath(shape.asComposePath(),Lime,style=Stroke(2.dp.toPx()))
+                            drawPath(shape.asComposePath(),Mark,style=Stroke(2.dp.toPx()))
                         }
                     }
                 }

@@ -12,8 +12,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -36,7 +34,7 @@ fun DirectionPicker(album: Album, draft: Draft, close: () -> Unit, choose: (Draf
             }
         }
     }
-    Dialog(onDismissRequest = close,properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    FullScreen(close) {
         Surface(Modifier.fillMaxSize(),color = MaterialTheme.colorScheme.background) {
             Column(Modifier.safeDrawingPadding().padding(horizontal = 18.dp)) {
                 Row(Modifier.fillMaxWidth(),verticalAlignment = Alignment.CenterVertically,

@@ -62,7 +62,7 @@ internal fun ClipEditor(clip:VideoClip,layerStops:List<Int>,existing:Boolean,clo
                 TextButton(onClick=remove) { Text(stringResource(R.string.remove_video)) }
             }
         }
-    },confirmButton={ Button(onClick={save(clip.copy(startMs=start,endMs=end,muted=muted,layer=layerStops[layer]))}) {
+    },confirmButton={ MainButton(onClick={save(clip.copy(startMs=start,endMs=end,muted=muted,layer=layerStops[layer]))}) {
         Text(stringResource(R.string.apply))
     } },dismissButton={ TextButton(onClick=close) { Text(stringResource(R.string.cancel)) } })
 }

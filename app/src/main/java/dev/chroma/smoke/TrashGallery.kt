@@ -39,8 +39,8 @@ internal fun TrashGallery(store:Projects, busy:Boolean, revision:Int, notice:Str
         if(busy) return
         if(checked.isEmpty()) close() else checked=arrayListOf()
     }
-    Dialog(::back,DialogProperties(usePlatformDefaultWidth=false)) {
-        Surface(Modifier.fillMaxSize(),color=CanvasBg) {
+    FullScreen(::back) {
+        Surface(Modifier.fillMaxSize(),color=skin.bg) {
             Column(Modifier.safeDrawingPadding().padding(horizontal=16.dp)) {
                 Row(verticalAlignment=Alignment.CenterVertically) {
                     Text(stringResource(R.string.trash_title,list.size),Modifier.weight(1f),style=MaterialTheme.typography.titleLarge)
@@ -49,7 +49,7 @@ internal fun TrashGallery(store:Projects, busy:Boolean, revision:Int, notice:Str
                 Text(stringResource(R.string.trash_expiry_note),fontSize=14.sp)
                 if(entries==null || busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 if(list.isNotEmpty()) Row(verticalAlignment=Alignment.CenterVertically) {
-                    Text(stringResource(R.string.selection_count,chosen.size),Modifier.weight(1f),color=Lime)
+                    Text(stringResource(R.string.selection_count,chosen.size),Modifier.weight(1f),color=skin.accent)
                     TextButton(enabled=!busy,onClick={
                         checked=if(all) arrayListOf() else ArrayList(list.map { it.key })
                     }) { Text(if(all) stringResource(R.string.deselect_all) else stringResource(R.string.select_all)) }
@@ -59,7 +59,7 @@ internal fun TrashGallery(store:Projects, busy:Boolean, revision:Int, notice:Str
                 } else LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     items(list,key={it.key}) { entry ->
                         val marked=entry.key in checked
-                        Surface(shape=RoundedCornerShape(14.dp),color=if(marked) Lime.copy(.14f) else Panel) {
+                        Surface(shape=RoundedCornerShape(14.dp),color=if(marked) skin.soft else skin.panel) {
                             Row(Modifier.fillMaxWidth().toggleable(marked,!busy,Role.Checkbox) {
                                 checked=ArrayList(checked).apply { if(it) add(entry.key) else remove(entry.key) }
                             }.padding(10.dp),verticalAlignment=Alignment.CenterVertically) {
@@ -69,18 +69,18 @@ internal fun TrashGallery(store:Projects, busy:Boolean, revision:Int, notice:Str
                                     Text((if(entry.favorite) "★ " else "")+(entry.title(LocalResources.current) ?: entry.date),maxLines=2)
                                     Text("$type · "+pluralStringResource(R.plurals.page_count_short,entry.pages,entry.pages),fontSize=12.sp)
                                     val days=(entry.until-now+86399999L)/86400000L
-                                    Text(if(days==1L) stringResource(R.string.less_than_a_day) else pluralStringResource(R.plurals.days_left,days.toInt(),days.toInt()),color=Lime,fontSize=13.sp)
+                                    Text(if(days==1L) stringResource(R.string.less_than_a_day) else pluralStringResource(R.plurals.days_left,days.toInt(),days.toInt()),color=skin.accent,fontSize=13.sp)
                                 }
                                 Checkbox(checked=marked,onCheckedChange=null)
                             }
                         }
                     }
                 }
-                if(start!=revision && chosen.isEmpty()) Text(notice,Modifier.padding(vertical=8.dp),color=Lime)
+                if(start!=revision && chosen.isEmpty()) Text(notice,Modifier.padding(vertical=8.dp),color=skin.accent)
                 if(chosen.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(vertical=8.dp),
                     horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
-                    TextButton(enabled=!busy,onClick={confirm=true}) { Text(stringResource(R.string.delete),color=Color(0xffff929d)) }
-                    Button(enabled=!busy,onClick={manage(chosen,GalleryAction.RECOVER)}) { Text(stringResource(R.string.restore_count,chosen.size)) }
+                    TextButton(enabled=!busy,onClick={confirm=true}) { Text(stringResource(R.string.delete),color=skin.danger) }
+                    MainButton(enabled=!busy,onClick={manage(chosen,GalleryAction.RECOVER)}) { Text(stringResource(R.string.restore_count,chosen.size)) }
                 }
             }
         }
@@ -88,7 +88,7 @@ internal fun TrashGallery(store:Projects, busy:Boolean, revision:Int, notice:Str
             title={Text(stringResource(R.string.purge_title))},
             text={Text(stringResource(R.string.purge_note,chosen.size))},
             confirmButton={TextButton(enabled=!busy,onClick={confirm=false;manage(chosen,GalleryAction.PURGE)}) {
-                Text(stringResource(R.string.purge),color=Color(0xffff929d))
+                Text(stringResource(R.string.purge),color=skin.danger)
             }},dismissButton={TextButton(onClick={confirm=false}){Text(stringResource(R.string.cancel))}})
     }
 }

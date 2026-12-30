@@ -261,6 +261,11 @@ fun BoxScope.CarouselCanvas(editor:Editor,preview:(Int)->Bitmap,modifier:Modifie
             canvas.translate(f.left+start*unit,f.top)
             val width=count*unit
             val height=unit*f.ratio
+            // A soft edge, so that pages as gray as the workspace can still be told apart.
+            for(i in 1..3) {
+                val d=i.dp.toPx()
+                drawRect(Color.Black.copy(alpha=.07f),Offset(-d,-d/2),Size(width+2*d,height+2*d))
+            }
             canvas.clipRect(0f,0f,width,height)
             repeat(count) { offset ->
                 canvas.save()
@@ -285,7 +290,7 @@ fun BoxScope.CarouselCanvas(editor:Editor,preview:(Int)->Bitmap,modifier:Modifie
             if(scene.mode==ProjectMode.STORY && ui.storyGuides) {
                 for(boundary in listOf(.14f,.80f)) {
                     horizontal(height*boundary,Color.Black.copy(alpha=.6f),3.dp.toPx())
-                    horizontal(height*boundary,Lime,1.dp.toPx())
+                    horizontal(height*boundary,Mark,1.dp.toPx())
                 }
             }
             guide?.vertical?.let { vertical((it-start)*unit,Color(0xffed247a),2.dp.toPx()) }
@@ -300,7 +305,7 @@ fun BoxScope.CarouselCanvas(editor:Editor,preview:(Int)->Bitmap,modifier:Modifie
             scene.nodes.getOrNull(swapTarget)?.let { target ->
                 canvas.save()
                 canvas.rotate(target.tilt,(target.x-start+target.w/2)*unit,(target.y+target.h/2)*unit)
-                drawRect(Lime.copy(alpha=.35f),Offset((target.x-start)*unit,target.y*unit),Size(target.w*unit,target.h*unit))
+                drawRect(Mark.copy(alpha=.35f),Offset((target.x-start)*unit,target.y*unit),Size(target.w*unit,target.h*unit))
                 canvas.restore()
             }
             for (i in ids) scene.nodes.getOrNull(i)?.takeIf { (start until start+count).any(it::visible) }?.let { n ->
@@ -314,7 +319,7 @@ fun BoxScope.CarouselCanvas(editor:Editor,preview:(Int)->Bitmap,modifier:Modifie
                 if (ids.size==1 && !crop && !multi) {
                     n.grip(start,unit,18.dp.toPx())?.let { pos ->
                         drawCircle(Color(0xff191a1d),16.dp.toPx(),pos)
-                        drawCircle(Color(0xffdaff68),14.dp.toPx(),pos)
+                        drawCircle(Mark,14.dp.toPx(),pos)
                         val d=6.dp.toPx()
                         fun line(a:Float,b:Float,x:Float,y:Float) = drawLine(Color.Black,
                             pos+Offset(a*d,b*d),pos+Offset(x*d,y*d),2.dp.toPx())
@@ -330,16 +335,16 @@ fun BoxScope.CarouselCanvas(editor:Editor,preview:(Int)->Bitmap,modifier:Modifie
             val p=position-canvasOrigin
             Image(album.images[photo.id].asImageBitmap(),null,Modifier.align(Alignment.TopStart)
                 .offset { IntOffset(p.x.roundToInt()-44.dp.roundToPx(),p.y.roundToInt()-44.dp.roundToPx()) }
-                .size(88.dp).border(2.dp,Lime),contentScale=androidx.compose.ui.layout.ContentScale.Crop)
+                .size(88.dp).border(2.dp,Mark),contentScale=androidx.compose.ui.layout.ContentScale.Crop)
         }
         angleLabel?.let { label ->
-            Surface(Modifier.align(Alignment.TopCenter),shape=CircleShape,color=Lime) {
+            Surface(Modifier.align(Alignment.TopCenter),shape=CircleShape,color=Mark) {
                 Text(label,Modifier.padding(horizontal=16.dp,vertical=6.dp),color=Color.Black)
             }
         }
         if(trash>0) Surface(modifier=Modifier.align(Alignment.BottomCenter)
-            .size(124.dp,48.dp),shape=CircleShape,color=if(trash==2) Color(0xffbb2340) else Panel) {
-            Box(contentAlignment=Alignment.Center) { Text(if(trash==2) stringResource(R.string.release_to_delete) else stringResource(R.string.delete),color=Color.White,fontSize=12.sp) }
+            .size(124.dp,48.dp),shape=CircleShape,color=if(trash==2) Color(0xffbb2340) else skin.panel) {
+            Box(contentAlignment=Alignment.Center) { Text(if(trash==2) stringResource(R.string.release_to_delete) else stringResource(R.string.delete),color=if(trash==2) Color.White else skin.ink,fontSize=12.sp) }
         }
     }
 }

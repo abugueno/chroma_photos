@@ -1,6 +1,9 @@
 <resources>
+    <!-- Fondo del icono: no cambia con el aspecto. -->
     <color name="ink">#101113</color>
-    <style name="Theme.Chroma" parent="@android:style/Theme.Material.NoActionBar">
-        <item name="android:windowBackground">@color/ink</item>
+    <color name="window">#F6F6F5</color>
+    <style name="Base.Chroma" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/window</item>
     </style>
+    <style name="Theme.Chroma" parent="Base.Chroma" />
 </resources>

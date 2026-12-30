@@ -17,7 +17,7 @@ class Pickers(val automatic:()->Unit,val photo:()->Unit,val vector:()->Unit)
 @Composable
 fun EditorPanels(editor:Editor,pick:Pickers) {
     with(editor) {
-        Surface(color=Panel,shape=androidx.compose.foundation.shape.RoundedCornerShape(topStart=22.dp,topEnd=22.dp)) {
+        Surface(color=skin.panel,shape=androidx.compose.foundation.shape.RoundedCornerShape(topStart=22.dp,topEnd=22.dp)) {
         Column(Modifier.fillMaxWidth().heightIn(max=210.dp).verticalScroll(rememberScrollState()).padding(vertical=6.dp)) {
             if(panel!="" && panel!="more") {
                 Row(Modifier.fillMaxWidth().padding(horizontal=15.dp),verticalAlignment=Alignment.CenterVertically) {
@@ -27,7 +27,7 @@ fun EditorPanels(editor:Editor,pick:Pickers) {
                         "bg" -> stringResource(R.string.background); "auto" -> stringResource(R.string.automatic_design); "add" -> stringResource(R.string.add); else -> stringResource(R.string.studio)
                     },fontWeight=FontWeight.Bold)
                     Spacer(Modifier.weight(1f))
-                    if(panel=="strip") TextButton(onClick={dialog="photos"}){Text(stringResource(R.string.photos_count,album.images.size),color=Color.White)}
+                    if(panel=="strip") TextButton(onClick={dialog="photos"}){Text(stringResource(R.string.photos_count,album.images.size),color=skin.ink)}
                     TextButton(onClick={panel=""}){Text(stringResource(R.string.done))}
                 }
                 ToolPanel(editor,pick)

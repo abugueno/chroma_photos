@@ -56,10 +56,11 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         ImportedFonts.init(applicationContext)
+        Appearance.init(applicationContext)
         // Before the interface: a picker result left over from a closed process would otherwise get ahead of it.
         studio.start()
         setContent {
-            MaterialTheme(colorScheme = darkColorScheme(primary=Lime,onPrimary=Color.Black,background=CanvasBg,surface=Panel,secondaryContainer=Color(0xff41492f),onSecondaryContainer=Lime)) {
+            ChromaTheme {
                 Surface(Modifier.fillMaxSize()) { Workspace(studio) }
             }
         }
@@ -109,11 +110,11 @@ fun Workspace(vm: Studio) {
         })
     vm.opening?.let { title ->
         androidx.activity.compose.BackHandler { }
-        Column(Modifier.fillMaxSize().background(CanvasBg),horizontalAlignment=Alignment.CenterHorizontally,
+        Column(Modifier.fillMaxSize().background(skin.bg),horizontalAlignment=Alignment.CenterHorizontally,
             verticalArrangement=Arrangement.Center) {
-            CircularProgressIndicator(color=Lime)
+            CircularProgressIndicator(color=skin.accent)
             Text(stringResource(R.string.opening_project),Modifier.padding(16.dp),fontWeight=FontWeight.Bold)
-            Text(title,color=Lime)
+            Text(title,color=skin.accent)
         }
         return
     }
@@ -122,15 +123,15 @@ fun Workspace(vm: Studio) {
         vm.create(Album(emptyList(),emptyList()),Scene(pages,0xfffffcf4.toInt(),emptyList(),0,format,free=true,mode=mode))
     }
     if(draft==null || album==null) {
-        Scaffold(snackbarHost={SnackbarHost(snackbar)},containerColor=CanvasBg) { padding ->
+        Scaffold(snackbarHost={SnackbarHost(snackbar)},containerColor=skin.bg) { padding ->
             Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(20.dp),
                 horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
-                if(vm.busy || !vm.ready) CircularProgressIndicator(color=Lime)
+                if(vm.busy || !vm.ready) CircularProgressIndicator(color=skin.accent)
                 else {
-                    Text("CHROMA",fontWeight=FontWeight.Black,color=Lime,letterSpacing=2.sp)
+                    Text("CHROMA",fontWeight=FontWeight.Black,color=skin.accent,letterSpacing=2.sp)
                     Text(stringResource(R.string.what_to_create),style=MaterialTheme.typography.headlineSmall,
                         modifier=Modifier.padding(vertical=20.dp))
-                    Button(onClick={picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))}) { Text(stringResource(R.string.choose_photos)) }
+                    MainButton(onClick={picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))}) { Text(stringResource(R.string.choose_photos)) }
                     Text(stringResource(R.string.choose_photos_note),modifier=Modifier.padding(bottom=20.dp),
                         fontSize=13.sp,textAlign=TextAlign.Center)
                     OutlinedButton(onClick={create=true}) { Text(stringResource(R.string.blank_canvas)) }
@@ -177,7 +178,7 @@ private fun ExportedDialog(vm:Studio,result:Exported) {
     }
     AlertDialog(onDismissRequest={vm.exported=null},title={Text(stringResource(R.string.export_done))},
         text={Text(result.message(LocalResources.current))},
-        confirmButton={Button(onClick={
+        confirmButton={MainButton(onClick={
             val send=if(result.files.size==1) Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM,result.files.single())
                 else Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM,ArrayList(result.files))
             // The chooser only passes read access to the chosen app through the clip data.
@@ -203,7 +204,7 @@ private fun ImportDialog(vm:Studio) {
         onDismissRequest = { vm.pending = emptyList() },
         title = { Text(pluralStringResource(R.plurals.import_question,files.size,files.size)) },
         text = { Text(stringResource(R.string.import_note)) },
-        confirmButton = { Button(onClick = { vm.pending = emptyList(); vm.import(files) }) { Text(stringResource(R.string.import_photos)) } },
+        confirmButton = { MainButton(onClick = { vm.pending = emptyList(); vm.import(files) }) { Text(stringResource(R.string.import_photos)) } },
         dismissButton = { TextButton(onClick = { vm.pending = emptyList() }) { Text(stringResource(R.string.back_to_editor)) } }
     )
 }
@@ -249,7 +250,7 @@ private fun EditorScreen(editor:Editor,snackbar:SnackbarHostState,automatic:()->
             val f=frame()
             if(vm.page !in f.first..f.last) camera=camera.copy(x=vm.page+.5f)
         }
-        Scaffold(containerColor=CanvasBg) { padding ->
+        Scaffold(containerColor=skin.bg) { padding ->
             Column(Modifier.padding(padding).fillMaxSize(),horizontalAlignment=Alignment.CenterHorizontally) {
                 BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal=8.dp)) {
                 val slot=if(maxWidth>=390.dp) 48.dp else 44.dp
@@ -260,7 +261,7 @@ private fun EditorScreen(editor:Editor,snackbar:SnackbarHostState,automatic:()->
                     BoxWithConstraints(Modifier.weight(1f)) {
                         // The name only appears when it fits. Every button stays on screen with narrow phones or large text.
                         if(maxWidth>=88.dp*LocalDensity.current.fontScale) TextButton(onClick={menu=true},contentPadding=PaddingValues(horizontal=4.dp)) {
-                            Text("CHROMA ▾",color=Color.White,fontWeight=FontWeight.Black,letterSpacing=1.sp,softWrap=false)
+                            Text("CHROMA ▾",color=skin.ink,fontWeight=FontWeight.Black,letterSpacing=1.sp,softWrap=false)
                         } else IconTool(Glyph.Menu,stringResource(R.string.menu)){menu=true}
                         DropdownMenu(expanded=menu,onDismissRequest={menu=false}) {
                             DropdownMenuItem(text={Text(stringResource(R.string.library))},onClick={menu=false;dialog="templates"})
@@ -273,6 +274,7 @@ private fun EditorScreen(editor:Editor,snackbar:SnackbarHostState,automatic:()->
                                 menu=false; automatic()
                             })
                             if(!scene.free) DropdownMenuItem(text={Text(stringResource(R.string.edit_in_free_studio))},onClick={menu=false;commit(scene.copy(free=true))})
+                            AppearanceChoice()
                             DropdownMenuItem(text={Text(stringResource(R.string.privacy_and_licenses))},onClick={menu=false;dialog="about"})
                         }
                     }
@@ -280,15 +282,15 @@ private fun EditorScreen(editor:Editor,snackbar:SnackbarHostState,automatic:()->
                     IconTool(Glyph.Redo,stringResource(R.string.redo),vm.redo.isNotEmpty() && !busy,slot){travel(true)}
                     IconTool(Glyph.Folder,stringResource(R.string.projects),!busy,slot,library)
                     IconTool(Glyph.Eye,stringResource(R.string.preview),width=slot){dialog="preview"}
-                    Button(modifier=Modifier.widthIn(max=exportWidth),enabled=!busy,
+                    MainButton(modifier=Modifier.widthIn(max=exportWidth),enabled=!busy,
                         onClick={if(stories && scene.pages>1) showExport=true else request(null)},contentPadding=PaddingValues(horizontal=12.dp)) {
                         Text(stringResource(R.string.export),maxLines=1,softWrap=false,autoSize=smallText(14))
                     }
                 }
                 }
-                if(crop) Text(stringResource(R.string.crop_hint),color=Lime,fontSize=13.sp)
+                if(crop) Text(stringResource(R.string.crop_hint),color=skin.accent,fontSize=13.sp)
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                Box(Modifier.fillMaxWidth().weight(1f).background(Color(0xff191a1d)).clipToBounds()
+                Box(Modifier.fillMaxWidth().weight(1f).background(skin.work).clipToBounds()
                     .padding(horizontal=10.dp,vertical=8.dp),contentAlignment=Alignment.Center) {
                     CarouselCanvas(editor,preview)
                     // Out of the way while a layer moves, which also frees the place to drop it for deletion.
@@ -308,11 +310,27 @@ private fun EditorScreen(editor:Editor,snackbar:SnackbarHostState,automatic:()->
             if(busy) Box(Modifier.fillMaxSize().clickable { },contentAlignment=Alignment.Center) {
                 Column(horizontalAlignment=Alignment.CenterHorizontally) {
                     CircularProgressIndicator()
-                    if(vm.exporting) Button(onClick=vm::cancelExport) { Text(stringResource(R.string.cancel_export)) }
+                    if(vm.exporting) MainButton(onClick=vm::cancelExport) { Text(stringResource(R.string.cancel_export)) }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun AppearanceChoice() {
+    val context=LocalContext.current
+    HorizontalDivider()
+    Column(Modifier.padding(horizontal=12.dp,vertical=8.dp)) {
+        Text(stringResource(R.string.appearance),style=MaterialTheme.typography.labelLarge)
+        Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+            Appearance.entries.forEach { mode ->
+                val on=Appearance.current==mode
+                Tool(stringResource(mode.label),on,selected=on) { Appearance.choose(context,mode) }
+            }
+        }
+    }
+    HorizontalDivider()
 }
 
 // Shrinks a label that does not fit. The minimum does not grow with the system's text size.
@@ -329,7 +347,7 @@ private fun CanvasButtons(editor:Editor,modifier:Modifier) {
         // Very narrow screens add pages from the Pages panel, to leave room for the counter.
         val narrow=maxWidth<320.dp
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
-            Surface(Modifier.weight(1f,fill=false),shape=pill,color=Panel) {
+            Surface(Modifier.weight(1f,fill=false),shape=pill,color=skin.panel) {
                 Row(verticalAlignment=Alignment.CenterVertically) {
                     if(scene.pages>1) IconTool(Glyph.Previous,stringResource(R.string.previous),vm.page>0,arrow){jump(vm.page-1)}
                     else Spacer(Modifier.width(6.dp))
@@ -343,9 +361,9 @@ private fun CanvasButtons(editor:Editor,modifier:Modifier) {
                             contentDescription=name
                             if(open) collapse { toggle();true } else expand { toggle();true }
                         },contentAlignment=Alignment.Center) {
-                        Box(Modifier.height(32.dp).background(if(open) Lime else Color(0xff3a3b40),CircleShape)
+                        Box(Modifier.height(32.dp).background(if(open) skin.picked else skin.soft,CircleShape)
                             .padding(horizontal=if(slot>44.dp) 11.dp else 6.dp),contentAlignment=Alignment.Center) {
-                            Text(count,Modifier.clearAndSetSemantics { },color=if(open) Color.Black else Color.White,
+                            Text(count,Modifier.clearAndSetSemantics { },color=if(open) skin.onPicked else skin.ink,
                                 lineHeight=1.2.em,maxLines=1,softWrap=false,autoSize=smallText(13))
                         }
                     }
@@ -354,13 +372,13 @@ private fun CanvasButtons(editor:Editor,modifier:Modifier) {
                 }
             }
             Spacer(Modifier.width(6.dp))
-            Surface(shape=pill,color=Panel) {
+            Surface(shape=pill,color=skin.panel) {
                 Row(verticalAlignment=Alignment.CenterVertically) {
                     val name=stringResource(R.string.guides)
                     Box(Modifier.size(slot,48.dp).clip(CircleShape).clickable(role=Role.Button) { grid=when(grid){0->3;3->4;else->0} }
                         .semantics { contentDescription=if(grid==0) name else "$name, ${grid}×$grid" },contentAlignment=Alignment.Center) {
-                        if(grid==0) GlyphIcon(Glyph.Grid,Color.White,22.dp)
-                        else Text("${grid}×$grid",Modifier.clearAndSetSemantics { },color=Lime,fontWeight=FontWeight.Bold,
+                        if(grid==0) GlyphIcon(Glyph.Grid,skin.ink,22.dp)
+                        else Text("${grid}×$grid",Modifier.clearAndSetSemantics { },color=skin.accent,fontWeight=FontWeight.Bold,
                             lineHeight=1.2.em,maxLines=1,softWrap=false,autoSize=smallText(14))
                     }
                     IconTool(Glyph.Fit,stringResource(R.string.fit),width=slot){camera=CarouselCamera(scene.pages/2f,ratio/2,1f/scene.pages)}
@@ -391,7 +409,7 @@ private fun CarouselStrip(scene:Scene,album:Album,current:Int,enabled:Boolean,se
                     Canvas(Modifier.heightIn(max=76.dp).aspectRatio(1f/scene.format.height)) {
                         renderer.draw(drawContext.canvas.nativeCanvas,size.width,scene,index,album.images::get)
                     }
-                    Text("${index+1}",color=if(target==index) Color.Magenta else if(current==index) Lime else Color.White,fontSize=12.sp)
+                    Text("${index+1}",color=if(target==index) Color.Magenta else if(current==index) skin.accent else skin.ink,fontSize=12.sp)
                 }
             }
         }

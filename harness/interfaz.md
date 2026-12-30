@@ -31,7 +31,12 @@ Antes de proponer un nombre, mira qué usan otras apps y si choca con otro de la
 
 - Tienen que funcionar a 360 dp de ancho y con texto al 130 %. Lo importante no puede quedar fuera de la pantalla en una fila que se desplaza.
 - La barra inferior lleva como máximo cinco botones por fila.
-- El verde es para la acción principal (**Exportar**, **Listo**) y para lo que está activo. Lo demás va en blanco.
+- El estilo es sobrio: letra normal, superficies lisas y un solo color de acento. Lo colorido son las fotos.
+- El naranja es para la acción principal (**Exportar**, **Listo**) y los enlaces. Lo elegido va en blanco en modo oscuro y casi negro en modo claro.
+- Todos los colores están en `Skin.kt`, en modo claro y oscuro. Usa `skin.…` y no colores sueltos. `Mark` es solo para lo que se dibuja encima de una foto.
+- Alrededor del lienzo hay un gris sin tinte, para no alterar cómo se ven las fotos.
+- Una pantalla completa usa `FullScreen` y el botón principal, `MainButton`.
+- Comprueba cada cambio visible en los dos modos (`adb shell cmd uimode night yes|no`).
 - Los botones que flotan sobre el lienzo desaparecen mientras se arrastra algo, y el lienzo reserva su espacio (`EditorUi.inset`).
 - Usa solo un icono para acciones conocidas, como deshacer. Los demás botones llevan texto.
 - Lo que sustituye o borra algo se puede deshacer o pide confirmación.

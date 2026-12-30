@@ -40,7 +40,7 @@ internal fun Cover(store:Projects,entry:ProjectEntry,page:Int,large:Boolean,modi
         } catch(e:CancellationException) { throw e }
         catch(_:Exception) { failed=true }
     }
-    Box(modifier.background(CanvasBg),contentAlignment=Alignment.Center) {
+    Box(modifier.background(skin.bg),contentAlignment=Alignment.Center) {
         val bitmap=image
         if(bitmap!=null) Image(bitmap.asImageBitmap(),stringResource(R.string.page_number,page+1),Modifier.fillMaxSize(),
             contentScale=if(large) ContentScale.Fit else ContentScale.Crop)
@@ -89,8 +89,8 @@ fun ProjectGallery(store:Projects,current:Long,close:()->Unit,choose:(ProjectEnt
         TrashGallery(store,busy,revision,notice,manage) { trash=false;seen=revision;refresh++ }
         return
     }
-    Dialog(::back,DialogProperties(usePlatformDefaultWidth=false)) {
-        Surface(Modifier.fillMaxSize(),color=CanvasBg) {
+    FullScreen(::back) {
+        Surface(Modifier.fillMaxSize(),color=skin.bg) {
             Column(Modifier.safeDrawingPadding().padding(horizontal=16.dp)) {
                 val item=selected
                 Row(verticalAlignment=Alignment.CenterVertically) {
@@ -109,17 +109,17 @@ fun ProjectGallery(store:Projects,current:Long,close:()->Unit,choose:(ProjectEnt
                         Cover(store,item,page,true,Modifier.fillMaxSize())
                     }
                     Text("${pager.currentPage+1} / ${item.pages}",Modifier.align(Alignment.CenterHorizontally))
-                    Button(onClick={choose(item)},modifier=Modifier.fillMaxWidth().padding(vertical=12.dp)){Text(if(item.post) stringResource(R.string.edit_copy) else if(item.id==current) stringResource(R.string.back_to_editor) else stringResource(R.string.open_project))}
+                    MainButton(onClick={choose(item)},modifier=Modifier.fillMaxWidth().padding(vertical=12.dp)){Text(if(item.post) stringResource(R.string.edit_copy) else if(item.id==current) stringResource(R.string.back_to_editor) else stringResource(R.string.open_project))}
                 } else {
                     if(selecting) {
                         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                             Text(stringResource(if(posts) R.string.my_posts else R.string.drafts).let { if(starred) stringResource(R.string.with_favorites,it) else it },
-                                Modifier.weight(1f),color=Lime)
+                                Modifier.weight(1f),color=skin.accent)
                             TextButton(enabled=!busy && eligible.isNotEmpty(),onClick={
                                 checked=if(all) longArrayOf() else eligible.map { it.id }.toLongArray()
                             }) { Text(if(all) stringResource(R.string.deselect_all) else stringResource(R.string.select_all)) }
                         }
-                        if(chosen.any { !it.post && it.id==current }) Text(stringResource(R.string.includes_open_draft),color=Lime,fontSize=12.sp)
+                        if(chosen.any { !it.post && it.id==current }) Text(stringResource(R.string.includes_open_draft),color=skin.accent,fontSize=12.sp)
                     } else {
                         Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                             Tool("★",starred,selected=starred,spoken=stringResource(R.string.favorites)){starred=!starred}
@@ -129,7 +129,7 @@ fun ProjectGallery(store:Projects,current:Long,close:()->Unit,choose:(ProjectEnt
                         }
                         if(posts) {
                             Text(stringResource(R.string.posts_note),fontSize=14.sp)
-                            if(current!=0L) Button(modifier=Modifier.fillMaxWidth().padding(vertical=8.dp),enabled=!saving,onClick={
+                            if(current!=0L) MainButton(modifier=Modifier.fillMaxWidth().padding(vertical=8.dp),enabled=!saving,onClick={
                                 saving=true
                                 scope.launch {
                                     try {
@@ -142,7 +142,7 @@ fun ProjectGallery(store:Projects,current:Long,close:()->Unit,choose:(ProjectEnt
                             }) { Text(stringResource(R.string.save_current_version)) }
                             if(error) Text(stringResource(R.string.save_failed))
                         } else {
-                            if(current!=0L) Text(stringResource(R.string.current_project),color=Lime,fontSize=12.sp,modifier=Modifier.padding(top=6.dp))
+                            if(current!=0L) Text(stringResource(R.string.current_project),color=skin.accent,fontSize=12.sp,modifier=Modifier.padding(top=6.dp))
                             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
                                 if(current!=0L) TextButton(onClick=backup){Text(stringResource(R.string.back_up))}
                                 TextButton(onClick=restore){Text(stringResource(R.string.restore))}
@@ -164,8 +164,8 @@ fun ProjectGallery(store:Projects,current:Long,close:()->Unit,choose:(ProjectEnt
                                 val active=!entry.post && entry.id==current
                                 val marked=selecting && entry.id in ids
                                 val shape=RoundedCornerShape(14.dp)
-                                Surface(color=Panel,shape=shape,modifier=Modifier
-                                    .then(if(marked || (active && !selecting)) Modifier.border(2.dp,Lime,shape) else Modifier)
+                                Surface(color=skin.panel,shape=shape,modifier=Modifier
+                                    .then(if(marked || (active && !selecting)) Modifier.border(2.dp,skin.accent,shape) else Modifier)
                                     .semantics { if(selecting) this.selected=marked }
                                     .combinedClickable(enabled=!busy && !saving,
                                         onLongClickLabel=stringResource(R.string.select),
@@ -176,11 +176,11 @@ fun ProjectGallery(store:Projects,current:Long,close:()->Unit,choose:(ProjectEnt
                                             Cover(store,entry,0,false,Modifier.fillMaxWidth().aspectRatio(1f))
                                             if(selecting) {
                                                 if(active || marked) Box(Modifier.matchParentSize().background(
-                                                    if(active) Color.Black.copy(.65f) else Lime.copy(.18f)))
-                                                if(active) Text(stringResource(R.string.being_edited),Modifier.align(Alignment.Center),color=Lime)
+                                                    if(active) Color.Black.copy(.65f) else Mark.copy(.18f)))
+                                                if(active) Text(stringResource(R.string.being_edited),Modifier.align(Alignment.Center),color=Mark)
                                                 Checkbox(checked=marked,onCheckedChange=null,modifier=Modifier
                                                     .align(Alignment.TopEnd).padding(10.dp)
-                                                    .background(CanvasBg,RoundedCornerShape(5.dp)))
+                                                    .background(skin.bg,RoundedCornerShape(5.dp)))
                                             }
                                         }
                                         Column(Modifier.padding(10.dp)) {
@@ -192,7 +192,7 @@ fun ProjectGallery(store:Projects,current:Long,close:()->Unit,choose:(ProjectEnt
                                             }
                                             Row(verticalAlignment=Alignment.CenterVertically) {
                                                 Text((if(entry.favorite) "★ " else "")+(entry.title(LocalResources.current) ?: label),
-                                                    Modifier.weight(1f),fontSize=13.sp,color=Lime,maxLines=2)
+                                                    Modifier.weight(1f),fontSize=13.sp,color=skin.accent,maxLines=2)
                                                 if(!selecting) TextButton(onClick={editing=entry},contentPadding=PaddingValues(0.dp),modifier=Modifier.width(48.dp).described(R.string.organize)){ Text("•••") }
                                             }
                                             Text(pluralStringResource(R.plurals.page_count_short,entry.pages,entry.pages)+" · $label",fontSize=11.sp)
@@ -205,7 +205,7 @@ fun ProjectGallery(store:Projects,current:Long,close:()->Unit,choose:(ProjectEnt
                     }
                     if(!selecting && seen!=revision && notice.isNotBlank()) {
                         LaunchedEffect(revision) { delay(4000); seen=revision }
-                        Text(notice,Modifier.padding(vertical=10.dp),color=Lime,fontSize=13.sp)
+                        Text(notice,Modifier.padding(vertical=10.dp),color=skin.accent,fontSize=13.sp)
                     }
                     if(selecting) {
                         HorizontalDivider()
@@ -230,12 +230,12 @@ fun ProjectGallery(store:Projects,current:Long,close:()->Unit,choose:(ProjectEnt
             val stars=chosen.count { it.favorite }
             AlertDialog(onDismissRequest={confirm=false},title={Text(pluralStringResource(if(posts) R.plurals.trash_posts_title else R.plurals.trash_drafts_title,count,count))},
                 text={Column {
-                    if(chosen.any { !it.post && it.id==current }) Text(stringResource(R.string.open_draft_closes),color=Lime)
-                    if(stars>0) Text(stringResource(R.string.favorites_included,stars),color=Lime)
+                    if(chosen.any { !it.post && it.id==current }) Text(stringResource(R.string.open_draft_closes),color=skin.accent)
+                    if(stars>0) Text(stringResource(R.string.favorites_included,stars),color=skin.accent)
                     Text(stringResource(R.string.trash_note))
                 }},
                 confirmButton={TextButton(enabled=!busy,onClick={confirm=false;manage(chosen,GalleryAction.DELETE)}) {
-                    Text(stringResource(R.string.move_count,count),color=Color(0xffff929d))
+                    Text(stringResource(R.string.move_count,count),color=skin.danger)
                 }},
                 dismissButton={TextButton(onClick={confirm=false}){Text(stringResource(R.string.cancel))}})
         }
@@ -251,7 +251,7 @@ fun ProjectGallery(store:Projects,current:Long,close:()->Unit,choose:(ProjectEnt
                         TextButton(onClick={favorite=!favorite}) { Text(if(favorite) stringResource(R.string.star_favorite) else stringResource(R.string.star_add_favorite)) }
                         TextButton(onClick={deleting=true}) { Text(stringResource(R.string.move_to_trash)) }
                     }
-                },confirmButton={Button(onClick={
+                },confirmButton={MainButton(onClick={
                     editing=null
                     if(deleting) delete(entry) { refresh++ }
                     else { store.describe(entry,name,favorite);refresh++ }

@@ -37,7 +37,7 @@ fun FocusPicker(node: Node, album: Album, close: () -> Unit, apply: (Node) -> Un
             }
             TextButton(onClick={ point=null }) { Text(stringResource(R.string.use_auto_focus)) }
         }
-    },confirmButton={ Button(onClick={
+    },confirmButton={ MainButton(onClick={
         apply(point?.let { node.focusAt(it) } ?: node.copy(manual=null,panX=0f,panY=0f))
     }) { Text(stringResource(R.string.apply)) } },dismissButton={ TextButton(onClick=close) { Text(stringResource(R.string.cancel)) } })
 }

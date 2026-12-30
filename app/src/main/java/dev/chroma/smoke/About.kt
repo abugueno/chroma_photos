@@ -31,7 +31,7 @@ fun AboutDialog(close:()->Unit) {
         title={Text(if(licenses) stringResource(R.string.licenses) else stringResource(R.string.about_version,version.orEmpty()))},
         text={
             if(licenses) Licenses() else Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-                Text(stringResource(R.string.privacy_policy),color=Lime)
+                Text(stringResource(R.string.privacy_policy),color=skin.accent)
                 Text(stringResource(R.string.privacy_local))
                 Text(stringResource(R.string.privacy_photos))
                 Text(stringResource(R.string.privacy_trash))

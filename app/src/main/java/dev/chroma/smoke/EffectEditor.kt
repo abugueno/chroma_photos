@@ -16,8 +16,6 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import kotlin.math.roundToInt
 
 @Composable
@@ -31,7 +29,7 @@ fun EffectEditor(scene: Scene, index: Int, page: Int, album: Album, close: () ->
     val shown = (listOf(page)+(0 until scene.pages)).firstOrNull(original::visible) ?: page
     var edit by rememberSaveable(original) { mutableStateOf(original) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    FullScreen(close) {
         Surface(Modifier.fillMaxSize(),color = MaterialTheme.colorScheme.background) {
             Column(Modifier.safeDrawingPadding().padding(horizontal = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally) {
@@ -58,7 +56,7 @@ fun EffectEditor(scene: Scene, index: Int, page: Int, album: Album, close: () ->
                 }
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(stringResource(R.string.filters),stringResource(R.string.adjust),stringResource(R.string.borders),stringResource(R.string.textures),stringResource(R.string.frames),stringResource(R.string.my_styles)).forEachIndexed { i,name ->
-                        FilterChip(selected = tab == i,onClick = { tab = i },label = { Text(name) })
+                        FilterChip(selected = tab == i,colors=chipColors(),onClick = { tab = i },label = { Text(name) })
                     }
                 }
                 Column(Modifier.fillMaxWidth().heightIn(max = 210.dp).verticalScroll(rememberScrollState())) {
@@ -89,7 +87,7 @@ fun EffectEditor(scene: Scene, index: Int, page: Int, album: Album, close: () ->
                             Amount(stringResource(R.string.light_leak),edit.leak) { edit = edit.copy(leak = it) }
                         }
                         5 -> {
-                            Button(onClick={save=true}){Text(stringResource(R.string.save_current_style))}
+                            MainButton(onClick={save=true}){Text(stringResource(R.string.save_current_style))}
                             names.forEach { name ->
                                 Row(verticalAlignment=Alignment.CenterVertically) {
                                     TextButton(modifier=Modifier.weight(1f),onClick={edit=store.applyStyle(name,edit)}){Text(name)}
@@ -121,7 +119,7 @@ private fun Choices(labels: List<String>, current: Int, select: (Int) -> Unit) {
         Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.SpaceEvenly) {
             values.forEachIndexed { col, name ->
                 val i = row*3+col
-                FilterChip(selected = current == i,onClick = { select(i) },label = { Text(name) })
+                FilterChip(selected = current == i,colors=chipColors(),onClick = { select(i) },label = { Text(name) })
             }
         }
     }

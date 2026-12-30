@@ -119,7 +119,7 @@ fun EditorDialogs(editor:Editor):Unit = with<Editor,Unit>(editor) {
                 }
             else AlertDialog(onDismissRequest=::close,title={Text(stringResource(R.string.add_video))},
                 text={Text(stringResource(R.string.add_video_note))},
-                confirmButton={Button(onClick=::pickVideo) { Text(stringResource(R.string.choose_video)) }},
+                confirmButton={MainButton(onClick=::pickVideo) { Text(stringResource(R.string.choose_video)) }},
                 dismissButton={TextButton(onClick=::close) { Text(stringResource(R.string.cancel)) }})
         }
         "preview" -> {
@@ -133,9 +133,9 @@ fun EditorDialogs(editor:Editor):Unit = with<Editor,Unit>(editor) {
         "reference" -> AlertDialog(onDismissRequest=::close,title={Text(stringResource(R.string.from_reference))},
             text={Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
                 Text(stringResource(R.string.reference_note))
-                if(album.images.isEmpty()) Text(stringResource(R.string.add_photos_first),color=Lime)
+                if(album.images.isEmpty()) Text(stringResource(R.string.add_photos_first),color=skin.accent)
             }},
-            confirmButton={Button(onClick={
+            confirmButton={MainButton(onClick={
                 if(album.images.isEmpty()) dialog="photos"
                 else { close();referencePicker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) }
             }){Text(stringResource(if(album.images.isEmpty()) R.string.project_photos else R.string.choose_reference))}},

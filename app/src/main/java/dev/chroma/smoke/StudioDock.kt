@@ -75,16 +75,16 @@ internal fun GlyphIcon(icon:Glyph,ink:Color,size:Dp=23.dp) {
 internal fun IconTool(icon:Glyph,name:String,enabled:Boolean=true,width:Dp=44.dp,action:()->Unit) {
     Box(Modifier.size(width,48.dp).clip(CircleShape).clickable(enabled,role=Role.Button,onClick=action)
         .semantics { contentDescription=name },contentAlignment=Alignment.Center) {
-        GlyphIcon(icon,if(enabled) Color.White else Color.Gray,22.dp)
+        GlyphIcon(icon,if(enabled) skin.ink else skin.off.copy(alpha=.6f),22.dp)
     }
 }
 
 @Composable
 // "active" is for an open panel. "main" is for the action that finishes the task.
 internal fun RowScope.DockItem(icon:Glyph,title:String,active:Boolean=false,main:Boolean=false,action:()->Unit) {
-    val ink=when { active || main -> Lime; icon==Glyph.Trash -> Color(0xffff9696); else -> Color.White }
+    val ink=when { main -> skin.accent; icon==Glyph.Trash -> skin.danger; else -> skin.ink }
     Column(Modifier.weight(1f).heightIn(min=56.dp)
-        .background(if(active) Lime.copy(alpha=.10f) else Color.Transparent,RoundedCornerShape(14.dp))
+        .background(if(active) skin.soft else Color.Transparent,RoundedCornerShape(14.dp))
         .clickable(role=Role.Button,onClick=action).padding(vertical=6.dp),
         horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)) {
         GlyphIcon(icon,ink)

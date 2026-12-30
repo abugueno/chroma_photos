@@ -20,10 +20,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontFamily
 import kotlinx.coroutines.*
 
-val Lime=Color(0xffd5fa74)
-val Panel=Color(0xff202123)
-val CanvasBg=Color(0xff101113)
-
 @Composable
 fun Tools(content: @Composable RowScope.()->Unit) {
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal=10.dp),
@@ -31,13 +27,14 @@ fun Tools(content: @Composable RowScope.()->Unit) {
 }
 
 @Composable
-// "on" only highlights it. "selected" also tells screen readers, for options that can be on or off.
+// "on" alone marks the main action. With "selected" it is an option, and screen readers say if it is on.
 fun Tool(label:String,on:Boolean=false,enabled:Boolean=true,selected:Boolean?=null,spoken:String?=null,action:()->Unit) {
+    val main=on && selected==null
     Surface(onClick=action,enabled=enabled,shape=RoundedCornerShape(12.dp),
-        color=if(on) Lime else Color(0xff303135),modifier=Modifier.padding(vertical=4.dp).height(42.dp)
+        color=if(main) skin.main else if(on) skin.picked else skin.soft,modifier=Modifier.padding(vertical=4.dp).height(42.dp)
             .semantics { if(selected!=null) this.selected=selected; if(spoken!=null) contentDescription=spoken }) {
         Box(Modifier.padding(horizontal=13.dp),contentAlignment=Alignment.Center) {
-            Text(label,color=if(!enabled) Color.Gray else if(on) Color.Black else Color.White,
+            Text(label,color=if(main) skin.onMain else if(on) skin.onPicked else if(!enabled) skin.off else skin.ink,
                 fontSize=13.sp,fontWeight=FontWeight.Medium,maxLines=1)
         }
     }
@@ -77,13 +74,13 @@ fun TextInput(initial:Node?,close:()->Unit,accept:(String,Int,Float,String)->Uni
     val keys=remember { ImportedFonts.keys }
     var imported by rememberSaveable { mutableStateOf(typeKey in keys) }
     var group by rememberSaveable { mutableStateOf(Lettering.entries[font].group) }
-    androidx.compose.ui.window.Dialog(close,androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth=false)) {
-        Surface(Modifier.fillMaxSize(),color=CanvasBg) {
+    FullScreen(close) {
+        Surface(Modifier.fillMaxSize(),color=skin.bg) {
             Column(Modifier.safeDrawingPadding().imePadding().padding(horizontal=16.dp)) {
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                     TextButton(onClick=close){Text(stringResource(R.string.cancel))}
                     Spacer(Modifier.weight(1f))
-                    Button(enabled=text.isNotBlank(),onClick={accept(text,font,scale,typeKey)}){Text(stringResource(R.string.apply))}
+                    MainButton(enabled=text.isNotBlank(),onClick={accept(text,font,scale,typeKey)}){Text(stringResource(R.string.apply))}
                 }
                 OutlinedTextField(text,{text=it.take(500)},Modifier.fillMaxWidth().focusRequester(focus),
                     textStyle=MaterialTheme.typography.bodyLarge.copy(fontSize=(23*scale).sp,lineHeight=(28*scale).sp,
@@ -110,8 +107,9 @@ fun TextInput(initial:Node?,close:()->Unit,accept:(String,Int,Float,String)->Uni
                         val face=faces.getOrNull(pos)
                         val i=face?.ordinal ?: 0
                         val selected=typeKey==key && (key.isNotEmpty() || font==i)
-                        Surface(onClick={typeKey=key;font=i;manager.clearFocus()},modifier=Modifier.semantics { this.selected=selected },color=if(selected) Lime else Panel,
-                            contentColor=if(selected) Color.Black else Color.White,shape=RoundedCornerShape(14.dp)) {
+                        Surface(onClick={typeKey=key;font=i;manager.clearFocus()},modifier=Modifier.semantics { this.selected=selected },color=if(selected) skin.picked else skin.panel,
+                            contentColor=if(selected) skin.onPicked else skin.ink,shape=RoundedCornerShape(14.dp),
+                            border=if(skin.dark) null else androidx.compose.foundation.BorderStroke(1.dp,skin.line)) {
                             Column(Modifier.padding(12.dp)) {
                                 Text(text.trim().ifBlank { "Aa  Abc" },fontFamily=face?.compose ?: ImportedFonts[key]?.let { FontFamily(it) },fontSize=22.sp,
                                     maxLines=1,overflow=TextOverflow.Ellipsis)
@@ -150,6 +148,6 @@ fun NewStudio(close:()->Unit,create:(Format,Int,ProjectMode)->Unit) {
                 Tool("+",enabled=pages<12){pages++}
             }
         }
-    },confirmButton={Button(onClick={if(mode==ProjectMode.STORY) create(Format.STORY,1,mode) else create(format,pages,mode)}){Text(stringResource(R.string.create_canvas))}},
+    },confirmButton={MainButton(onClick={if(mode==ProjectMode.STORY) create(Format.STORY,1,mode) else create(format,pages,mode)}){Text(stringResource(R.string.create_canvas))}},
         dismissButton={TextButton(onClick=close){Text(stringResource(R.string.cancel))}})
 }
