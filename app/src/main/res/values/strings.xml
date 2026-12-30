@@ -448,6 +448,8 @@
     <string name="see_example">See an example</string>
     <string name="draft_number">Draft %1$d</string>
     <string name="canvas_description">Canvas. Page %1$d of %2$d. %3$s.</string>
+    <string name="reference_note">Choose a photo or design you like. CHROMA uses its colors and layout to suggest designs with your project’s photos.</string>
+    <string name="choose_reference">Choose image</string>
     <plurals name="import_question">
         <item quantity="one">Import %1$d photo?</item>
         <item quantity="other">Import %1$d photos?</item>

@@ -448,6 +448,8 @@
     <string name="see_example">Ver un ejemplo</string>
     <string name="draft_number">Borrador %1$d</string>
     <string name="canvas_description">Lienzo. Página %1$d de %2$d. %3$s.</string>
+    <string name="reference_note">Elige una foto o un diseño que te guste. CHROMA usa sus colores y su distribución para proponer diseños con las fotos de tu proyecto.</string>
+    <string name="choose_reference">Elegir imagen</string>
     <plurals name="import_question">
         <item quantity="one">¿Importar %1$d foto?</item>
         <item quantity="many">¿Importar %1$d fotos?</item>

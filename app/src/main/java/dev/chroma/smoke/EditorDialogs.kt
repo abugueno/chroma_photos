@@ -93,7 +93,7 @@ fun editorDialogs(editor:Editor):()->Unit = with(editor) {
     }
     fun chooseReference() {
         if(album.images.isEmpty()) { message(R.string.add_photos_first);dialog="photos" }
-        else referencePicker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
+        else dialog="reference"
     }
     vm.reference?.let { (bitmap,analysis) ->
         ReferencePicker(bitmap,analysis,album,scene.format,scene.pages,{vm.reference=null}) { design ->
@@ -132,6 +132,12 @@ fun editorDialogs(editor:Editor):()->Unit = with(editor) {
         "gestures" -> AlertDialog(onDismissRequest=::close,title={Text(stringResource(R.string.editor_gestures))},
             text={Text(stringResource(R.string.gestures_help))},
             confirmButton={TextButton(onClick=::close){Text(stringResource(R.string.done))}})
+        "reference" -> AlertDialog(onDismissRequest=::close,title={Text(stringResource(R.string.from_reference))},
+            text={Text(stringResource(R.string.reference_note))},
+            confirmButton={Button(onClick={
+                close();referencePicker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
+            }){Text(stringResource(R.string.choose_reference))}},
+            dismissButton={TextButton(onClick=::close){Text(stringResource(R.string.cancel))}})
         "about" -> AboutDialog(::close)
         "templates" -> TemplatePicker(album,draft,store,::close,{ resource ->
             if(resource.category==ResourceCategory.TEMPLATE) {
