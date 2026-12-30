@@ -1,5 +1,6 @@
 package dev.chroma.smoke
 
+import androidx.annotation.StringRes
 import java.io.Serializable
 import kotlin.math.*
 import kotlin.random.Random
@@ -17,8 +18,8 @@ enum class Format(val label: String, val widthPx: Int, val heightPx: Int) {
 data class Photo(val id: Int, val aspect: Float, val color: Int, val light: Double = .5, val contrast: Double = .2, val saturation: Double = .3, val foci: List<Focus> = emptyList()) : Serializable
 data class Direction(val background: Int, val margin: Float, val gap: Float)
 enum class Frame { NONE, PRINT, FILM, CRT, VHS }
-enum class Look(val label: String) {
-    ORIGINAL("Original"), WARM("Cálido"), COOL("Frío"), CINEMA("Cine"), FADED("Lavado"), MONO("B/N")
+enum class Look(@param:StringRes val label: Int) {
+    ORIGINAL(R.string.look_original), WARM(R.string.look_warm), COOL(R.string.look_cool), CINEMA(R.string.look_cinema), FADED(R.string.look_faded), MONO(R.string.look_mono)
 }
 data class Finish(val exposure:Float=0f,val contrast:Float=0f,val warmth:Float=0f,
     val shadow:Float=0f,val border:Float=0f,val radius:Float=0f,val borderColor:Int=-1) : Serializable
@@ -260,10 +261,10 @@ fun Scene.keepTreatments(previous: Scene?): Scene {
     })
 }
 
-enum class Kind(val title: String) { PHOTO("Foto"), TEXT("Texto"), SHAPE("Forma"), PAPER("Textura"), SLOT("Espacio para foto") }
-enum class Cut(val title: String) {
-    RECT("Rectángulo"), ROUND("Redondeado"), OVAL("Óvalo"), ARCH("Arco"),
-    TRIANGLE("Triángulo"), DIAMOND("Diamante"), HEX("Hexágono"), STAR("Estrella"), TORN("Rasgado"), TAPE("Cinta"), BURST("Sello"), HEART("Corazón"), SPARK("Destello")
+enum class Kind(@param:StringRes val title: Int) { PHOTO(R.string.photo), TEXT(R.string.text), SHAPE(R.string.shape), PAPER(R.string.texture), SLOT(R.string.photo_slot) }
+enum class Cut(@param:StringRes val title: Int) {
+    RECT(R.string.cut_rectangle), ROUND(R.string.cut_round), OVAL(R.string.cut_oval), ARCH(R.string.cut_arch),
+    TRIANGLE(R.string.cut_triangle), DIAMOND(R.string.cut_diamond), HEX(R.string.cut_hexagon), STAR(R.string.cut_star), TORN(R.string.cut_torn), TAPE(R.string.cut_tape), BURST(R.string.cut_burst), HEART(R.string.cut_heart), SPARK(R.string.cut_spark)
 }
 val graphic = Photo(-1,1f,0)
 
@@ -299,10 +300,10 @@ fun Scene.transformSelection(ids: Set<Int>, anchor: Int, target: Node): Scene {
     return copy(nodes=changed)
 }
 
-enum class Arrange(val title:String,val horizontal:Boolean) {
-    LEFT("Izquierda",true), CENTER_X("Centro X",true), RIGHT("Derecha",true),
-    TOP("Arriba",false), CENTER_Y("Centro Y",false), BOTTOM("Abajo",false),
-    SPREAD_X("Distribuir X",true), SPREAD_Y("Distribuir Y",false);
+enum class Arrange(@param:StringRes val title:Int,val horizontal:Boolean) {
+    LEFT(R.string.align_left,true), CENTER_X(R.string.align_center_x,true), RIGHT(R.string.align_right,true),
+    TOP(R.string.align_top,false), CENTER_Y(R.string.align_center_y,false), BOTTOM(R.string.align_bottom,false),
+    SPREAD_X(R.string.spread_x,true), SPREAD_Y(R.string.spread_y,false);
 
     val spreads get()=this==SPREAD_X || this==SPREAD_Y
 }

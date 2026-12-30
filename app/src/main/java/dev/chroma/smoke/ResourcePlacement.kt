@@ -1,5 +1,7 @@
 package dev.chroma.smoke
 
+import android.content.res.Resources
+
 internal val Node.isPhotoSlot get() = typeKey == "chroma.photo-slot"
 
 private fun CreativeResource.windows(format:Format,destination:Int,group:Int)=slots.map { slot ->
@@ -38,17 +40,13 @@ internal fun Scene.forOutput():Scene {
 /** What an export would leave out: pages without content, numbered from 1, and windows without a photo. */
 internal data class ExportGaps(val blank:List<Int>,val windows:Int) {
     val any get()=blank.isNotEmpty() || windows>0
-    fun message()=listOfNotNull(
+    fun message(resources:Resources)=listOfNotNull(
         when(blank.size) {
             0 -> null
-            1 -> "La página ${blank.single()} está vacía."
-            else -> "Páginas vacías: ${blank.joinToString(", ")}."
+            1 -> resources.getString(R.string.page_blank,blank.single())
+            else -> resources.getString(R.string.pages_blank,blank.joinToString(", "))
         },
-        when(windows) {
-            0 -> null
-            1 -> "Hay 1 espacio sin foto y no aparecerá en la exportación."
-            else -> "Hay $windows espacios sin foto y no aparecerán en la exportación."
-        }).joinToString("\n\n")
+        if(windows==0) null else resources.getQuantityString(R.plurals.empty_slots,windows,windows)).joinToString("\n\n")
 }
 
 internal fun Scene.exportGaps(pageIndex:Int?):ExportGaps {

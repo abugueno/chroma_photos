@@ -1,6 +1,7 @@
 package dev.chroma.smoke
 
 import android.net.Uri
+import androidx.annotation.StringRes
 import androidx.compose.runtime.*
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.IntSize
@@ -48,7 +49,7 @@ class Editor(val vm:Studio,val ui:EditorUi,val draft:Draft,val album:Album,view:
     val editable=ids.none { scene.nodes[it].locked }
     val canGenerate=album.photos.isNotEmpty() && !fixed
 
-    fun message(text:String)=vm.message(text)
+    fun message(@StringRes id:Int,vararg args:Any)=vm.message(id,*args)
     fun work(action:suspend ()->Unit)=vm.work(action=action)
     fun close() { dialog="" }
     fun frame()=camera.frame(viewport.width.toFloat(),viewport.height.toFloat(),scene.pages,ratio)
@@ -144,7 +145,7 @@ class Editor(val vm:Studio,val ui:EditorUi,val draft:Draft,val album:Album,view:
             n.copy(photo=photo,roll=0,group=group,locked=false,hidden=false)
                 .move(if(duplicate) .04f else vm.page+.08f-left,if(duplicate) .04f else .08f-top,scene.pages,scene.format)
         }
-        if(files.size>24) { message("Límite de 24 imágenes por proyecto"); return }
+        if(files.size>24) { message(R.string.image_limit); return }
         vm.album=Album(images,files,photos)
         commit(scene.copy(free=true,nodes=scene.nodes+copies),scene.nodes.size)
     }
@@ -153,7 +154,7 @@ class Editor(val vm:Studio,val ui:EditorUi,val draft:Draft,val album:Album,view:
             val incoming=try { withContext(Dispatchers.IO) { store.importAlbum(listOf(uri),vector) } }
             catch(e:Exception) {
                 if(!vector || e is CancellationException) throw e
-                message("SVG no compatible. Usa un SVG estático de hasta 2 MB, con los objetos convertidos a trazados.")
+                message(R.string.svg_unsupported)
                 return@work
             }
             val photo=incoming.photos.first().copy(id=album.photos.size)

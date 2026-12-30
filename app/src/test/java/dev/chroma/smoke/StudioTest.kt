@@ -12,7 +12,10 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
 
+// The messages are checked in Spanish.
+@Config(qualifiers="es")
 @RunWith(RobolectricTestRunner::class)
 class StudioTest {
     private lateinit var studio: Studio
@@ -26,6 +29,22 @@ class StudioTest {
         val limit = System.currentTimeMillis()+20_000
         do { shadowOf(Looper.getMainLooper()).idle(); Thread.sleep(5) } while (studio.busy && System.currentTimeMillis()<limit)
         assertFalse("still busy",studio.busy)
+    }
+
+    @Test fun exportMessagesTellWhatHappened() {
+        val resources=RuntimeEnvironment.getApplication().resources
+        val file=Uri.EMPTY
+        assertEquals("1 archivo guardado en Pictures/CHROMA.",Exported(listOf(file),0,false,null).message(resources))
+        val mixed=Exported(listOf(file,file),1,false,true)
+        assertEquals("*/*",mixed.mime)
+        assertEquals("2 archivos guardados en Pictures/CHROMA y Movies/CHROMA.\n\nHay una copia editable en Mis posts.",mixed.message(resources))
+        assertEquals("video/mp4",mixed.copy(videos=2).mime)
+        assertEquals("2 archivos guardados en la carpeta elegida.\n\nNo se pudo guardar la copia editable en Mis posts.",
+            mixed.copy(chosenFolder=true,copy=false).message(resources))
+        assertEquals("Páginas vacías: 2, 3.\n\nHay 1 espacio sin foto y no aparecerá en la exportación.",
+            ExportGaps(listOf(2,3),1).message(resources))
+        assertEquals("La página 1 está vacía.\n\nHay 2 espacios sin foto y no aparecerán en la exportación.",
+            ExportGaps(listOf(1),2).message(resources))
     }
 
     @Test fun firstStartIsSaved() {

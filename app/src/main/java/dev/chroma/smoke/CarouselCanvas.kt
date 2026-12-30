@@ -1,6 +1,7 @@
 package dev.chroma.smoke
 
 import android.graphics.Bitmap
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.*
 import androidx.compose.foundation.layout.*
@@ -330,7 +331,7 @@ fun BoxScope.CarouselCanvas(editor:Editor,preview:(Int)->Bitmap,modifier:Modifie
         }
         if(trash>0) Surface(modifier=Modifier.align(Alignment.BottomCenter)
             .size(124.dp,48.dp),shape=CircleShape,color=if(trash==2) Color(0xffbb2340) else Panel) {
-            Box(contentAlignment=Alignment.Center) { Text(if(trash==2) "Soltar para borrar" else "Eliminar",color=Color.White,fontSize=12.sp) }
+            Box(contentAlignment=Alignment.Center) { Text(if(trash==2) stringResource(R.string.release_to_delete) else stringResource(R.string.delete),color=Color.White,fontSize=12.sp) }
         }
     }
 }
