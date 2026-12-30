@@ -31,6 +31,11 @@ Ejecuta las pruebas y lint, y compila. No necesita emulador. En cada PR, GitHub 
 2. Las pruebas y lint pasan. Un error corregido lleva una prueba que falla sin la corrección.
 3. Si cambia lo que se ve, pruébalo en el emulador en los dos idiomas, a 360 dp y con texto al 130 %.
 4. Revisión independiente: otro agente lee el código, sin tu opinión, y dice si está listo. Corrige lo que encuentre y pide que revise la corrección.
+   - Puedes lanzar tú mismo a los agentes revisores, sin pedir permiso, en cuanto abras el PR y mientras corre la comprobación de GitHub.
+   - Si hay varios PR, o partes que no dependen entre sí, lanza un revisor para cada uno a la vez.
+   - Los revisores solo leen: no cambian archivos ni ramas, no comentan en GitHub y no tocan teléfonos ni emuladores.
+   - Pide un veredicto claro («listo» o «corregir antes») y solo problemas comprobados, con archivo y línea. Comprueba lo que digan antes de corregir.
+   - Su veredicto no autoriza a integrar ni a publicar. Eso lo decide una persona.
 5. Si cambia lo que se ve o se toca, prueba en un teléfono real, con permiso de su dueño.
 6. Se integra cuando la revisión, el teléfono y la comprobación de GitHub están bien.
 
