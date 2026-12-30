@@ -1,16 +1,18 @@
 package dev.chroma.smoke
 
-enum class Preset(val title:String,val pages:Int,val slots:Int,val paper:Int) {
-    ATLAS("Atlas de viaje",3,4,0xffefede4.toInt()),
-    NOIR("Nocturno",2,3,0xff171917.toInt()),
-    BLOOM("Herbario",3,5,0xffebe6d3.toInt()),
-    TIDE("Marea",4,5,0xffe6ebed.toInt()),
-    COAST("Costa norte",3,5,0xfffcf4e3.toInt()),
-    NIGHT("Última sesión",3,4,0xff14151b.toInt()),
-    STUDIO("Estudio 01",2,3,0xffd5ec6b.toInt()),
-    POST("Postales",4,7,0xffe6d9c6.toInt()),
-    WINDOW("Ventanas",3,5,0xff633323.toInt()),
-    PRESS("Edición doble",2,4,0xfff2ede5.toInt());
+import androidx.annotation.StringRes
+
+enum class Preset(@param:StringRes val title:Int,val pages:Int,val slots:Int,val paper:Int) {
+    ATLAS(R.string.preset_atlas,3,4,0xffefede4.toInt()),
+    NOIR(R.string.preset_noir,2,3,0xff171917.toInt()),
+    BLOOM(R.string.preset_bloom,3,5,0xffebe6d3.toInt()),
+    TIDE(R.string.preset_tide,4,5,0xffe6ebed.toInt()),
+    COAST(R.string.preset_coast,3,5,0xfffcf4e3.toInt()),
+    NIGHT(R.string.preset_night,3,4,0xff14151b.toInt()),
+    STUDIO(R.string.preset_studio,2,3,0xffd5ec6b.toInt()),
+    POST(R.string.preset_postcards,4,7,0xffe6d9c6.toInt()),
+    WINDOW(R.string.preset_windows,3,5,0xff633323.toInt()),
+    PRESS(R.string.preset_press,2,4,0xfff2ede5.toInt());
 
     fun build(photos:List<Photo>,format:Format):Scene {
         require(photos.isNotEmpty())

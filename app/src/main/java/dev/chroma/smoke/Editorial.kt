@@ -1,18 +1,19 @@
 package dev.chroma.smoke
 
+import androidx.annotation.StringRes
 import kotlin.math.*
 
-enum class Editorial(val title: String, val description: String) {
-    GALLERY("Galería", "Márgenes amplios y ritmo pausado"),
-    CINEMA("Cinemático", "Bandas panorámicas y fondo oscuro"),
-    COLOR("Historia en color", "Retícula asimétrica y fondo de la serie"),
-    JOURNAL("Diario de viaje", "Fotos de fondo e instantáneas superpuestas"),
-    ARCHIVE("Archivo analógico", "Secuencia de negativos y copias impresas"),
-    PANORAMA("Horizonte", "Una panorámica continua con una secuencia de detalles"),
-    POSTER("Cartel", "Retratos en arco sobre bloques de color y fotos a sangre"),
-    SWISS("Retícula suiza", "Columnas desiguales, ritmo vertical y acentos de color"),
-    ZINE("Fanzine", "Copias inclinadas y recortes sobre una franja fotográfica"),
-    FASHION("Moda", "Retrato de apertura y dobles páginas con detalles en contraste");
+enum class Editorial(@param:StringRes val title: Int, @param:StringRes val description: Int) {
+    GALLERY(R.string.style_gallery, R.string.style_gallery_note),
+    CINEMA(R.string.style_cinema, R.string.style_cinema_note),
+    COLOR(R.string.style_color, R.string.style_color_note),
+    JOURNAL(R.string.style_journal, R.string.style_journal_note),
+    ARCHIVE(R.string.style_archive, R.string.style_archive_note),
+    PANORAMA(R.string.style_horizon, R.string.style_horizon_note),
+    POSTER(R.string.style_poster, R.string.style_poster_note),
+    SWISS(R.string.style_swiss, R.string.style_swiss_note),
+    ZINE(R.string.style_zine, R.string.style_zine_note),
+    FASHION(R.string.style_fashion, R.string.style_fashion_note);
 
     val code get() = ordinal + 3
     fun available(count:Int)=count>=when(this) {
@@ -22,7 +23,7 @@ enum class Editorial(val title: String, val description: String) {
     }
 }
 
-data class Brief(val style: Editorial, val reason: String, val palette: List<Int>)
+data class Brief(val style: Editorial, @param:StringRes val reason: Int, val palette: List<Int>)
 
 private fun distance(a: Int,b: Int): Int =
     abs((a shr 16 and 255)-(b shr 16 and 255)) +
@@ -35,16 +36,16 @@ fun direct(photos: List<Photo>): Brief {
     val contrast = photos.map { it.contrast }.average()
     val (style,why) = when {
         photos.size>=3 && photos.count { p -> p.aspect<1f && p.foci.any { it.face } }*2>=photos.size ->
-            Editorial.FASHION to "Predominan los retratos verticales"
+            Editorial.FASHION to R.string.why_portraits
         photos.size>=6 && photos.all { it.aspect in .92f..1.08f } ->
-            Editorial.SWISS to "La serie cuadrada admite un ritmo de columnas"
-        dark -> Editorial.CINEMA to "Predominan los tonos oscuros"
-        wide*2 >= photos.size -> Editorial.CINEMA to "Al menos la mitad de las fotos son horizontales"
-        vivid -> Editorial.COLOR to "La serie tiene colores intensos"
-        photos.size >= 5 && contrast > .22 -> Editorial.ARCHIVE to "Serie extensa con contraste marcado"
+            Editorial.SWISS to R.string.why_square
+        dark -> Editorial.CINEMA to R.string.why_dark
+        wide*2 >= photos.size -> Editorial.CINEMA to R.string.why_wide
+        vivid -> Editorial.COLOR to R.string.why_vivid
+        photos.size >= 5 && contrast > .22 -> Editorial.ARCHIVE to R.string.why_contrast
         photos.size >= 2 && photos.any { it.aspect < .9f } && wide > 0 ->
-            Editorial.JOURNAL to "La serie combina fotos verticales y horizontales"
-        else -> Editorial.GALLERY to "El espacio libre da protagonismo a las fotos"
+            Editorial.JOURNAL to R.string.why_mixed
+        else -> Editorial.GALLERY to R.string.why_space
     }
     val colors = photos.map { it.color }.distinct().toMutableList()
     val lead = colors.minBy { c -> photos.sumOf { distance(it.color,c) } }

@@ -2,6 +2,7 @@ package dev.chroma.smoke
 
 import android.graphics.Bitmap
 import android.graphics.RectF
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.*
 import androidx.compose.foundation.layout.*
@@ -34,11 +35,11 @@ fun MaskStudio(node: Node, bitmap: Bitmap, close: ()->Unit, apply: (List<Vertex>
         Surface(Modifier.fillMaxSize(),color=CanvasBg) {
             Column(Modifier.safeDrawingPadding().padding(16.dp),horizontalAlignment=Alignment.CenterHorizontally) {
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
-                    TextButton(onClick=close){ Text("Cancelar") }
-                    Text("Máscara libre")
-                    TextButton(onClick={apply(path)},enabled=valid && !drawing){ Text("Aplicar") }
+                    TextButton(onClick=close){ Text(stringResource(R.string.cancel)) }
+                    Text(stringResource(R.string.free_mask))
+                    TextButton(onClick={apply(path)},enabled=valid && !drawing){ Text(stringResource(R.string.apply)) }
                 }
-                Text(if(preview) "Vista del recorte" else "Rodea la zona que quieres conservar. El trazo se cierra al levantar el dedo.",
+                Text(if(preview) stringResource(R.string.cutout_preview) else stringResource(R.string.mask_hint),
                     style=MaterialTheme.typography.bodyMedium)
                 Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center) {
                     Canvas(Modifier.aspectRatio(ratio).pointerInput(preview) {
@@ -84,9 +85,9 @@ fun MaskStudio(node: Node, bitmap: Bitmap, close: ()->Unit, apply: (List<Vertex>
                     }
                 }
                 Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                    Tool("Deshacer",enabled=prior!=null && !drawing) { path=prior.orEmpty();prior=null;preview=false }
-                    Tool("Borrar",enabled=path.isNotEmpty() && !drawing) { prior=path;path=emptyList();preview=false }
-                    Tool(if(preview) "Dibujar" else "Vista previa",preview,valid && !drawing){preview=!preview}
+                    Tool(stringResource(R.string.undo),enabled=prior!=null && !drawing) { path=prior.orEmpty();prior=null;preview=false }
+                    Tool(stringResource(R.string.clear),enabled=path.isNotEmpty() && !drawing) { prior=path;path=emptyList();preview=false }
+                    Tool(if(preview) stringResource(R.string.draw) else stringResource(R.string.preview),preview,valid && !drawing){preview=!preview}
                 }
             }
         }

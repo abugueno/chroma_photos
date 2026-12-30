@@ -44,7 +44,7 @@ class ResourceCatalogTest {
 
     @Test fun winterTemplatesAreEmptyAndRerouteOnlyTheWindowTheUserFills() {
         val templates=WinterCollection.entries.filter { it.category==ResourceCategory.TEMPLATE }
-        assertEquals(listOf("Eco","Mirador","Desnivel","Prueba de luz"),templates.map { it.title })
+        assertEquals(listOf(R.string.winter_echo,R.string.winter_lookout,R.string.winter_slope,R.string.winter_contact),templates.map { it.title })
         templates.forEach { template ->
             for(format in template.formats) {
                 val mode=if(format==Format.STORY) ProjectMode.STORY else ProjectMode.CAROUSEL

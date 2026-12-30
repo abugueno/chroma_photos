@@ -29,9 +29,9 @@ fun EffectEditor(scene: Scene, index: Int, page: Int, album: Album, close: () ->
                 horizontalAlignment = Alignment.CenterHorizontally) {
                 Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = close) { Text("Cancelar") }
-                    Text("Efectos",style = MaterialTheme.typography.titleMedium)
-                    TextButton(onClick = { apply(edit) }) { Text("Aplicar") }
+                    TextButton(onClick = close) { Text(stringResource(R.string.cancel)) }
+                    Text(stringResource(R.string.effects),style = MaterialTheme.typography.titleMedium)
+                    TextButton(onClick = { apply(edit) }) { Text(stringResource(R.string.apply)) }
                 }
                 Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment = Alignment.Center) {
                     Canvas(Modifier.aspectRatio(1f/scene.format.height)) {
@@ -40,7 +40,7 @@ fun EffectEditor(scene: Scene, index: Int, page: Int, album: Album, close: () ->
                     }
                 }
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("Filtros","Ajustes","Bordes","Texturas","Marcos","Mis estilos").forEachIndexed { i,name ->
+                    listOf(stringResource(R.string.filters),stringResource(R.string.adjust),stringResource(R.string.borders),stringResource(R.string.textures),stringResource(R.string.frames),stringResource(R.string.my_styles)).forEachIndexed { i,name ->
                         FilterChip(selected = tab == i,onClick = { tab = i },label = { Text(name) })
                     }
                 }
@@ -50,49 +50,49 @@ fun EffectEditor(scene: Scene, index: Int, page: Int, album: Album, close: () ->
                             Choices(Look.entries.map { stringResource(it.label) },edit.look.ordinal) {
                                 edit = edit.copy(look = Look.entries[it])
                             }
-                            if (edit.look != Look.ORIGINAL) Amount("Intensidad",edit.strength) { edit = edit.copy(strength = it) }
+                            if (edit.look != Look.ORIGINAL) Amount(stringResource(R.string.strength),edit.strength) { edit = edit.copy(strength = it) }
                         }
                         1 -> {
-                            Amount("Exposición",edit.finish.exposure,true){edit=edit.copy(finish=edit.finish.copy(exposure=it))}
-                            Amount("Contraste",edit.finish.contrast,true){edit=edit.copy(finish=edit.finish.copy(contrast=it))}
-                            Amount("Calidez",edit.finish.warmth,true){edit=edit.copy(finish=edit.finish.copy(warmth=it))}
+                            Amount(stringResource(R.string.exposure),edit.finish.exposure,true){edit=edit.copy(finish=edit.finish.copy(exposure=it))}
+                            Amount(stringResource(R.string.contrast),edit.finish.contrast,true){edit=edit.copy(finish=edit.finish.copy(contrast=it))}
+                            Amount(stringResource(R.string.warmth),edit.finish.warmth,true){edit=edit.copy(finish=edit.finish.copy(warmth=it))}
                         }
                         2 -> {
-                            Amount("Sombra",edit.finish.shadow){edit=edit.copy(finish=edit.finish.copy(shadow=it))}
-                            Amount("Borde",edit.finish.border){edit=edit.copy(finish=edit.finish.copy(border=it))}
-                            Amount("Esquinas",edit.finish.radius){edit=edit.copy(finish=edit.finish.copy(radius=it))}
+                            Amount(stringResource(R.string.shadow),edit.finish.shadow){edit=edit.copy(finish=edit.finish.copy(shadow=it))}
+                            Amount(stringResource(R.string.border),edit.finish.border){edit=edit.copy(finish=edit.finish.copy(border=it))}
+                            Amount(stringResource(R.string.corners),edit.finish.radius){edit=edit.copy(finish=edit.finish.copy(radius=it))}
                             val colors=listOf(-1,0xff111111.toInt(),0xfff1e4ce.toInt(),0xff9f3c28.toInt(),0xff324637.toInt(),0xff445579.toInt())
-                            Choices(listOf("Blanco","Negro","Crema","Teja","Oliva","Azul"),colors.indexOf(edit.finish.borderColor)) {
+                            Choices(listOf(stringResource(R.string.white),stringResource(R.string.black),stringResource(R.string.cream),stringResource(R.string.terracotta),stringResource(R.string.olive),stringResource(R.string.blue)),colors.indexOf(edit.finish.borderColor)) {
                                 edit=edit.copy(finish=edit.finish.copy(borderColor=colors[it]))
                             }
                         }
                         3 -> {
-                            Amount("Grano",edit.grain) { edit = edit.copy(grain = it) }
-                            Amount("Viñeta",edit.vignette) { edit = edit.copy(vignette = it) }
-                            Amount("Fuga de luz",edit.leak) { edit = edit.copy(leak = it) }
+                            Amount(stringResource(R.string.grain),edit.grain) { edit = edit.copy(grain = it) }
+                            Amount(stringResource(R.string.vignette),edit.vignette) { edit = edit.copy(vignette = it) }
+                            Amount(stringResource(R.string.light_leak),edit.leak) { edit = edit.copy(leak = it) }
                         }
                         5 -> {
-                            Button(onClick={save=true}){Text("Guardar estilo actual")}
+                            Button(onClick={save=true}){Text(stringResource(R.string.save_current_style))}
                             names.forEach { name ->
                                 Row(verticalAlignment=Alignment.CenterVertically) {
                                     TextButton(modifier=Modifier.weight(1f),onClick={edit=store.applyStyle(name,edit)}){Text(name)}
-                                    TextButton(onClick={store.removeSaved("style",name);names=store.savedNames("style")}){Text("Quitar")}
+                                    TextButton(onClick={store.removeSaved("style",name);names=store.savedNames("style")}){Text(stringResource(R.string.remove))}
                                 }
                             }
                         }
-                        else -> if (edit.roll != 0) Text("Este fotograma forma parte de una tira. Usa Collage para elegir marcos individuales.")
-                        else Choices(listOf("Sin marco","Instantánea","Negativo","TV CRT","VHS"),edit.frame.ordinal) {
+                        else -> if (edit.roll != 0) Text(stringResource(R.string.strip_frame_note))
+                        else Choices(listOf(stringResource(R.string.no_frame),stringResource(R.string.frame_print),stringResource(R.string.frame_negative),stringResource(R.string.frame_crt),"VHS"),edit.frame.ordinal) {
                             edit = edit.copy(frame = Frame.entries[it])
                         }
                     }
                 }
-                if(save) NameDialog("Guardar estilo",names,{save=false}) { name ->
+                if(save) NameDialog(stringResource(R.string.save_style),names,{save=false}) { name ->
                     store.saveStyle(name,edit);names=store.savedNames("style")
                 }
                 TextButton(onClick = {
                     edit = original.copy(finish=Finish(),look = Look.ORIGINAL,strength = 1f,grain = 0f,vignette = 0f,leak = 0f,
                         frame = if (original.roll == 0) Frame.NONE else original.frame)
-                }) { Text("Quitar efectos y marco") }
+                }) { Text(stringResource(R.string.remove_effects)) }
             }
         }
     }
@@ -115,6 +115,6 @@ private fun Amount(name: String, value: Float, signed:Boolean=false, change: (Fl
     Row(Modifier.fillMaxWidth(),verticalAlignment = Alignment.CenterVertically) {
         Text(name,Modifier.width(100.dp))
         Slider(value = value,valueRange=if(signed) -1f..1f else 0f..1f,onValueChange = change,modifier = Modifier.weight(1f))
-        Text("${(100*value).roundToInt()} %",Modifier.width(55.dp))
+        Text(stringResource(R.string.percent,(100*value).roundToInt()),Modifier.width(55.dp))
     }
 }

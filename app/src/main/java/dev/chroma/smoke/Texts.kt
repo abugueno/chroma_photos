@@ -9,7 +9,7 @@ import androidx.compose.ui.semantics.semantics
 
 /** Names a control for screen readers when its visible content is only a symbol. */
 @Composable
-fun Modifier.described(@StringRes id:Int):Modifier {
-    val text=stringResource(id)
+fun Modifier.described(@StringRes id:Int,vararg args:Any):Modifier {
+    val text=stringResource(id,*args)
     return semantics { contentDescription=text }
 }

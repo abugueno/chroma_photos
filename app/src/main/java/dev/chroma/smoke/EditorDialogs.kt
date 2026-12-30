@@ -70,7 +70,7 @@ fun editorDialogs(editor:Editor):()->Unit = with(editor) {
     var pendingTemplate by rememberSaveable { mutableStateOf<String?>(null) }
     fun createTemplate(preset:Preset,resources:Album) {
         vm.create(resources,preset.build(resources.photos,scene.format).copy(mode=scene.mode))
-        message(R.string.new_project_named,preset.title)
+        message(R.string.new_project_named,vm.text(preset.title))
     }
     val templatePhotos=rememberLauncherForActivityResult(PickMultipleVisualMedia(24)) { files ->
         val preset=pendingTemplate
@@ -139,7 +139,7 @@ fun editorDialogs(editor:Editor):()->Unit = with(editor) {
                 vm.work {
                     vm.persist()
                     vm.create(album,resource.newTemplate(scene.format,scene.mode))
-                    message(R.string.new_project_named,resource.title)
+                    message(R.string.new_project_named,vm.text(resource.title))
                 }
             } else {
                 val inserted=scene.insertResource(resource,vm.page)
