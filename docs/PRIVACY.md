@@ -27,7 +27,7 @@ The link to this policy opens in your browser, which does use the internet. Andr
 ## Security, retention and deletion
 
 - Android protects the private storage from other apps. Android’s cloud backup is turned off for CHROMA. Some phones may include the app’s data when transferring it directly to a new phone.
-- Drafts and posts moved to the trash can be recovered for 30 days, according to the device’s clock. You can delete them permanently sooner. After that period they are no longer available, and the app deletes the expired files at the next local cleanup, for example when CHROMA starts. Private copies of photos and videos are kept while another project, the trash or the editing session needs them.
+- Drafts and posts moved to the trash can be recovered for 30 days, according to the device’s clock. You can delete them permanently sooner. After that period they are no longer available, and the app deletes the expired files at the next local cleanup, for example when CHROMA starts. Private copies of photos and videos are kept while another project or post, the trash or the editing session needs them.
 - Uninstalling CHROMA, or clearing its data in Android settings, deletes everything it stores privately.
 - Exported files and backups are your own files. You need to delete them separately.
 

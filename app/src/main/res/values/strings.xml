@@ -22,7 +22,7 @@
     <string name="crop">Crop</string>
     <string name="adjust">Adjust</string>
     <string name="unlock">Unlock</string>
-    <string name="swap">Swap</string>
+    <string name="swap">Swap with…</string>
     <string name="editorial_design">Editorial design</string>
     <string name="new_free_studio">New Free Studio</string>
     <string name="editor_gestures">Editor gestures</string>
@@ -54,8 +54,8 @@
     <string name="edit_video">Edit video</string>
     <string name="add_video_short">+ Video</string>
     <string name="preview">Preview</string>
-    <string name="hide_guides">Hide margins</string>
-    <string name="show_guides">Show margins</string>
+    <string name="hide_guides">Hide safe area</string>
+    <string name="show_guides">Show safe area</string>
     <string name="add_page_short">+ Page</string>
     <string name="library">Library</string>
     <string name="reference">Reference</string>
@@ -67,7 +67,7 @@
     <string name="cancel_export">Cancel export</string>
     <string name="reorder_hint">Touch and hold a page, then drag it</string>
     <string name="reorder_locked">Unlock the layers to reorder pages</string>
-    <string name="cutouts_and_stickers">Cutouts and stickers</string>
+    <string name="cutouts_and_stickers">Cutouts</string>
     <string name="shapes">Shapes</string>
     <string name="masks">Masks</string>
     <string name="textures">Textures</string>
@@ -100,7 +100,7 @@
     <string name="style_strip">Strip</string>
     <string name="style_ink">Ink</string>
     <string name="style_chroma">Chroma</string>
-    <string name="new_automatic">New automatic</string>
+    <string name="new_automatic">New automatic project</string>
     <string name="finished">Done</string>
     <string name="zoom_in">Zoom in</string>
     <string name="zoom_out">Zoom out</string>
@@ -123,7 +123,7 @@
     <string name="align">Align</string>
     <string name="to_front">To front</string>
     <string name="to_back">To back</string>
-    <string name="stickers">Stickers</string>
+    <string name="stickers">Cutouts</string>
     <string name="paste">Paste</string>
     <string name="svg_unsupported">This SVG isn’t supported. Use a static SVG of up to 2 MB, with objects converted to paths.</string>
     <string name="add_photos_first">Add your photos to the project first.</string>
@@ -291,7 +291,7 @@
     <string name="save_current_style">Save current style</string>
     <string name="strip_frame_note">This frame is part of a strip. Use Collage to choose individual frames.</string>
     <string name="no_frame">No frame</string>
-    <string name="frame_print">Print</string>
+    <string name="frame_print">Instant photo</string>
     <string name="frame_negative">Negative</string>
     <string name="frame_crt">CRT TV</string>
     <string name="save_style">Save style</string>
@@ -302,7 +302,7 @@
     <string name="font_mono">Mono</string>
     <string name="font_italic">Italic</string>
     <string name="font_light">Light</string>
-    <string name="font_impact">Impact</string>
+    <string name="font_impact">Heavy</string>
     <string name="font_condensed">Condensed</string>
     <string name="font_handwritten">Handwritten</string>
     <string name="font_magazine">Magazine</string>
@@ -333,7 +333,7 @@
     <string name="next">Next</string>
     <string name="page_video">Page video</string>
     <string name="clip_range">Start %1$s · End %2$s</string>
-    <string name="clip_length">Length %1$s of up to 30 s</string>
+    <string name="clip_length">Length %1$s · Maximum 30 s</string>
     <string name="start">Start</string>
     <string name="end">End</string>
     <string name="mute">Mute</string>
@@ -437,9 +437,9 @@
     <string name="winter_echo">Echo</string>
     <string name="winter_lookout">Lookout</string>
     <string name="winter_slope">Slope</string>
-    <string name="winter_contact">Light test</string>
+    <string name="winter_contact">Contact sheet</string>
     <string name="winter_strip">Horizontal negative</string>
-    <string name="winter_prints">Double print</string>
+    <string name="winter_prints">Double instant photo</string>
     <string name="sticker_arrow">Arrow</string>
     <string name="sticker_route">Route</string>
     <string name="sticker_wave">Wave</string>

@@ -37,7 +37,11 @@ android {
         resValues = true
     }
     // Ofrece los idiomas disponibles en los ajustes de la app desde Android 13.
-    androidResources { generateLocaleConfig = true }
+    androidResources {
+        generateLocaleConfig = true
+        // Sin los idiomas de las bibliotecas, que harían elegir el inglés aunque el español sea el segundo idioma del teléfono.
+        localeFilters += listOf("en", "es")
+    }
     testOptions { unitTests.isIncludeAndroidResources = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
