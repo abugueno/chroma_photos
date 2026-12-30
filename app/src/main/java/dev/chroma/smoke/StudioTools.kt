@@ -32,10 +32,10 @@ fun Tools(content: @Composable RowScope.()->Unit) {
 
 @Composable
 // "on" only highlights it. "selected" also tells screen readers, for options that can be on or off.
-fun Tool(label:String,on:Boolean=false,enabled:Boolean=true,selected:Boolean?=null,action:()->Unit) {
+fun Tool(label:String,on:Boolean=false,enabled:Boolean=true,selected:Boolean?=null,spoken:String?=null,action:()->Unit) {
     Surface(onClick=action,enabled=enabled,shape=RoundedCornerShape(12.dp),
         color=if(on) Lime else Color(0xff303135),modifier=Modifier.padding(vertical=4.dp).height(42.dp)
-            .semantics { if(selected!=null) this.selected=selected }) {
+            .semantics { if(selected!=null) this.selected=selected; if(spoken!=null) contentDescription=spoken }) {
         Box(Modifier.padding(horizontal=13.dp),contentAlignment=Alignment.Center) {
             Text(label,color=if(!enabled) Color.Gray else if(on) Color.Black else Color.White,
                 fontSize=13.sp,fontWeight=FontWeight.Medium,maxLines=1)
@@ -55,7 +55,7 @@ fun Colors(initial:Int,title:String,close:()->Unit,accept:(Int)->Unit) {
                     row.forEach { value ->
                         Box(Modifier.padding(4.dp).size(36.dp).background(Color(value.toLong(16) or 0xff000000L),CircleShape)
                             .border(if(hex==value) 3.dp else 1.dp,Color.Gray,CircleShape)
-                            .clickable { hex=value }.described(R.string.color_value,value))
+                            .clickable { hex=value }.described(R.string.color_value,value).semantics { selected=hex==value })
                     }
                 }
             }
@@ -117,7 +117,7 @@ fun TextInput(initial:Node?,close:()->Unit,accept:(String,Int,Float,String)->Uni
                         val i=(pos-keys.size).coerceAtLeast(0)
                         val face=Lettering.entries[i]
                         val selected=typeKey==key && (key.isNotEmpty() || font==i)
-                        Surface(onClick={typeKey=key;font=i;manager.clearFocus()},color=if(selected) Lime else Panel,
+                        Surface(onClick={typeKey=key;font=i;manager.clearFocus()},modifier=Modifier.semantics { this.selected=selected },color=if(selected) Lime else Panel,
                             contentColor=if(selected) Color.Black else Color.White,shape=RoundedCornerShape(14.dp)) {
                             Column(Modifier.padding(12.dp)) {
                                 Text(text.trim().ifBlank { "Aa  Abc" },fontFamily=ImportedFonts[key]?.let { FontFamily(it) } ?: face.compose,fontSize=22.sp,

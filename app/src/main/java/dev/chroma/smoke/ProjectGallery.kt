@@ -122,9 +122,9 @@ fun ProjectGallery(store:Projects,current:Long,close:()->Unit,choose:(ProjectEnt
                         if(chosen.any { !it.post && it.id==current }) Text(stringResource(R.string.includes_open_draft),color=Lime,fontSize=12.sp)
                     } else {
                         Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                            Tool("★",starred){starred=!starred}
-                            Tool(stringResource(R.string.drafts),!posts){posts=false}
-                            Tool(stringResource(R.string.my_posts),posts){posts=true}
+                            Tool("★",starred,selected=starred,spoken=stringResource(R.string.favorites)){starred=!starred}
+                            Tool(stringResource(R.string.drafts),!posts,selected=!posts){posts=false}
+                            Tool(stringResource(R.string.my_posts),posts,selected=posts){posts=true}
                             Tool(stringResource(R.string.trash),enabled=!busy && !saving){trash=true}
                         }
                         if(posts) {

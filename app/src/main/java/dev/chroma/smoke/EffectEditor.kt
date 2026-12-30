@@ -27,6 +27,8 @@ fun EffectEditor(scene: Scene, index: Int, page: Int, album: Album, close: () ->
     var names by remember { mutableStateOf(store.savedNames("style")) }
     var save by rememberSaveable { mutableStateOf(false) }
     val original = scene.nodes[index]
+    // The canvas may have moved to another page since the photo was selected.
+    val shown = (listOf(page)+(0 until scene.pages)).firstOrNull(original::visible) ?: page
     var edit by rememberSaveable(original) { mutableStateOf(original) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -42,11 +44,11 @@ fun EffectEditor(scene: Scene, index: Int, page: Int, album: Album, close: () ->
                 Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment = Alignment.Center) {
                     Canvas(Modifier.aspectRatio(1f/scene.format.height)) {
                         val preview = scene.copy(nodes = scene.nodes.toMutableList().apply { set(index,edit) })
-                        renderer.draw(drawContext.canvas.nativeCanvas,size.width,preview,page,album.images::get)
-                        // With several photos on the page, show which one is being edited.
-                        if(scene.nodes.count { it.kind==Kind.PHOTO && !it.hidden && it.visible(page) }>1) {
+                        renderer.draw(drawContext.canvas.nativeCanvas,size.width,preview,shown,album.images::get)
+                        // With several photos on the page, show which one is being edited. Not in Borders: it would cover thin ones.
+                        if(tab!=2 && !edit.hidden && scene.nodes.count { it.kind==Kind.PHOTO && !it.hidden && it.visible(shown) }>1) {
                             val unit=size.width
-                            val corner=Offset((edit.x-page)*unit,edit.y*unit)
+                            val corner=Offset((edit.x-shown)*unit,edit.y*unit)
                             val area=Size(edit.w*unit,edit.h*unit)
                             clipRect { rotate(edit.tilt,corner+Offset(area.width/2,area.height/2)) {
                                 drawRect(Color(0xff00bfa5),corner,area,style=Stroke(2.dp.toPx()))
