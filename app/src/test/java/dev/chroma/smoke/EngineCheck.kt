@@ -110,6 +110,10 @@ private fun verifyGeometry() {
     val beside = outside.copy(nodes=listOf(upright.copy(x=2f),guide.copy(x=-.7f,w=2f,clipMax=.5f)))
     val kept = beside.sequence(listOf(1,0,1)).nodes
     check(kept==listOf(upright.copy(x=3f),beside.nodes[1]) && kept.none { n -> (0..2).any(n::visible) })
+    val split = Scene(3,0,listOf(guide.copy(x=.5f,w=2f,h=.5f)),1,Format.SQUARE).sequence(listOf(0,2,1))
+    val hiddenByTurning = split.copy(nodes=split.nodes.map { it.copy(tilt=90f) })
+    val piece = hiddenByTurning.nodes.first { n -> (0..2).none(n::visible) }
+    check(piece in hiddenByTurning.sequence(listOf(2,1,0)).nodes)
     val withText = group.copy(nodes=group.nodes+guide.copy(kind=Kind.TEXT,text="a"))
     check(withText.swap(1,3)==withText && withText.swap(3,1)==withText)
     val swapped = group.swap(1,2)

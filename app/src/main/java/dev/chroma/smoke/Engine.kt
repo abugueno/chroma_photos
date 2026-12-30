@@ -368,6 +368,8 @@ fun Scene.sequence(order:List<Int>):Scene {
             val middle=n.x+n.w/2
             if(min(middle+half,n.x+n.clipMax)<=1e-4f) return@map listOf(n)
             if(max(middle-half,n.x+n.clipMin)>=pages-1e-4f) return@map listOf(n.copy(x=n.x+order.size-pages))
+            // A split photo turned until nothing shows: turning it back brings it back.
+            return@map listOf(n)
         }
         runs.mapIndexedNotNull { k,run ->
             val start=order[run.first]
