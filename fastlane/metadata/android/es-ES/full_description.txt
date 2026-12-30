@@ -11,7 +11,7 @@ EDICIÓN LIBRE
 • Texto con 37 estilos de letra, formas, texturas y SVG
 • Biblioteca de plantillas, cuadrículas, marcos y stickers
 • Capas, grupos, guías, alineación y máscaras
-• Gestos con dos dedos para ampliar, encuadrar, girar y deshacer
+• Gestos con dos dedos para ampliar, encuadrar y deshacer
 
 ACABADOS
 • Filtros cálido, frío, cine, lavado y blanco y negro
@@ -20,7 +20,7 @@ ACABADOS
 
 EXPORTACIÓN
 • Una imagen JPG por página, o un MP4 si la página lleva video
-• Clips de hasta 30 segundos con recorte y audio opcional
+• Clips de hasta 30 segundos con recorte y audio opcional. Aún no admite video HDR
 • Formatos 4:5, 1:1, 3:4, 9:16, 4:3 y 16:9
 • Vista previa del carrusel antes de exportar
 

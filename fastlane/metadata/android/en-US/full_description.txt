@@ -9,9 +9,9 @@ AUTOMATIC DESIGN
 FREE EDITING
 • Up to 12 pages and 24 images per project
 • Text in 37 lettering styles, shapes, textures and SVG
-• A library of templates, grids, frames and stickers
+• A library of templates, grids, frames and stickers. The sample text in templates is in Spanish, and you can change it
 • Layers, groups, guides, alignment and masks
-• Two-finger gestures to zoom, frame, rotate and undo
+• Two-finger gestures to zoom, frame and undo
 
 FINISHING TOUCHES
 • Warm, cool, cinema, faded and black and white filters
@@ -20,7 +20,7 @@ FINISHING TOUCHES
 
 EXPORT
 • One JPG image per page, or an MP4 if the page has video
-• Clips of up to 30 seconds with trimming and optional audio
+• Clips of up to 30 seconds with trimming and optional audio. HDR video isn’t supported yet
 • 4:5, 1:1, 3:4, 9:16, 4:3 and 16:9 formats
 • Preview the carousel before exporting
 

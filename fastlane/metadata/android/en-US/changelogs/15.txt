@@ -1,7 +1,7 @@
 • CHROMA is now in English too
 • A clearer editor with a larger canvas
 • 25 new fonts, sorted by category
-• Library: Winter Coast, with templates, grids, frames and stickers
+• Library: grids, frames, stickers and the Winter Coast collection
 • 9:16 Stories and clips of up to 30 seconds, with trimming, optional audio and MP4 export
 • Backups keep photos and videos
 • Opening projects and recovering them from the trash works better

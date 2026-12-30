@@ -82,7 +82,7 @@ vector([(s, "#ffffff", {SKY: .35, SUN: 1, HILL: .6, LIME: 1}[c]) for s, c in fla
 
 STORE.mkdir(parents=True, exist_ok=True)
 unit = 512 / 72
-paint((512, 512), unit, -18 * unit, -18 * unit, icon).convert("RGBA").save(STORE / "icon.png")
+store_icon = paint((512, 512), unit, -18 * unit, -18 * unit, icon).convert("RGBA")
 
 wide = [rounded(x, 8 + (0 if i % 2 else 5), x + 24, 58 - (0 if i % 2 else 5), 3) for i, x in enumerate((62, 88, 114, 140))]
 font = next((f for f in ("/usr/share/fonts/google-noto-vf/NotoSans[wght].ttf", "/System/Library/Fonts/HelveticaNeue.ttc") if Path(f).exists()), None)
@@ -104,4 +104,7 @@ for language, lines in {
     draw.text((52, 172), "CHROMA", LIME, face(72, 900))
     draw.text((54, 268), lines[0], "#ffffff", face(33, 500))
     draw.text((54, 310), lines[1], "#ffffff", face(33, 500))
-    feature.save(STORE.parents[1] / language / "images/featureGraphic.png")
+    images = STORE.parents[1] / language / "images"
+    images.mkdir(parents=True, exist_ok=True)
+    store_icon.save(images / "icon.png")
+    feature.save(images / "featureGraphic.png")
