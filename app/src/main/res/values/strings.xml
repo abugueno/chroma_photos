@@ -26,7 +26,7 @@
     <string name="editorial_design">Editorial design</string>
     <string name="editor_gestures">Editor gestures</string>
     <string name="image_limit">Each project can hold up to 24 images</string>
-    <string name="import_count_invalid">Choose 1 to 12 photos. Your current design is unchanged.</string>
+    <string name="import_count_invalid">Choose 1 to 12 photos.</string>
     <string name="copy_created">Copy created</string>
     <string name="opening_project">Opening project</string>
     <string name="what_to_create">What do you want to create?</string>

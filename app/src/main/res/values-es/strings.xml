@@ -26,7 +26,7 @@
     <string name="editorial_design">Diseño editorial</string>
     <string name="editor_gestures">Gestos del editor</string>
     <string name="image_limit">Límite de 24 imágenes por proyecto</string>
-    <string name="import_count_invalid">Selecciona de 1 a 12 fotos. Se conserva el diseño actual.</string>
+    <string name="import_count_invalid">Selecciona de 1 a 12 fotos.</string>
     <string name="copy_created">Copia creada</string>
     <string name="opening_project">Abriendo proyecto</string>
     <string name="what_to_create">¿Qué quieres crear?</string>

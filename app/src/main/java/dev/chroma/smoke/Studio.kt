@@ -125,7 +125,8 @@ class Studio(app: Application) : AndroidViewModel(app) {
     fun start() {
         if (started) return
         started = true
-        work {
+        // Queued, so that it still runs when something else got in first.
+        work(true) {
             // Whatever fails here, the start screen has to give access to the other projects.
             try {
                 val ids = withContext(Dispatchers.IO) { store.ids() }
@@ -178,7 +179,8 @@ class Studio(app: Application) : AndroidViewModel(app) {
         try {
             persist()
             if (entry.post) {
-                activate(store.newDraft(),withContext(Dispatchers.IO) { store.copyPost(entry) })
+                val copy = withContext(Dispatchers.IO) { store.copyPost(entry) }
+                activate(store.newDraft(),copy)
                 message(R.string.editable_copy_created)
             } else {
                 open(entry.id)
@@ -289,7 +291,8 @@ class Studio(app: Application) : AndroidViewModel(app) {
     }
     fun restore(source: Uri) = work(true) {
         persist()
-        activate(store.newDraft(),withContext(Dispatchers.IO) { store.restore(source) })
+        val restored = withContext(Dispatchers.IO) { store.restore(source) }
+        activate(store.newDraft(),restored)
         message(R.string.restored_as_new)
     }
 
