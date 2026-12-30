@@ -256,7 +256,7 @@ private fun EditorScreen(editor:Editor,snackbar:SnackbarHostState,automatic:()->
                         DropdownMenu(expanded=menu,onDismissRequest={menu=false}) {
                             DropdownMenuItem(text={Text(stringResource(R.string.editor_gestures))},onClick={menu=false;dialog="gestures"})
                             if(!stories) DropdownMenuItem(text={Text(stringResource(R.string.format_value,scene.format.label))},enabled=!fixed,onClick={menu=false;clear();panel="format"})
-                            DropdownMenuItem(text={Text(stringResource(R.string.editorial_design))},onClick={menu=false;clear();panel="auto"})
+                            DropdownMenuItem(text={Text(stringResource(R.string.automatic_design))},onClick={menu=false;clear();panel="auto"})
                             DropdownMenuItem(text={Text(stringResource(R.string.new_canvas))},onClick={menu=false;create()})
                             DropdownMenuItem(text={Text(stringResource(R.string.new_automatic_project))},onClick={
                                 menu=false; automatic()

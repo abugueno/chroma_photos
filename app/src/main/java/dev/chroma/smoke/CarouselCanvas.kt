@@ -1,6 +1,9 @@
 package dev.chroma.smoke
 
 import android.graphics.Bitmap
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.*
@@ -63,7 +66,10 @@ fun BoxScope.CarouselCanvas(editor:Editor,preview:(Int)->Bitmap,modifier:Modifie
         }
         val currentFrame by rememberUpdatedState<()->CarouselFrame> { frame() }
         val key=scene.pages to scene.format
-        Canvas(modifier.fillMaxSize().onGloballyPositioned { canvasOrigin=it.positionInRoot() }.onSizeChanged { viewport=it }
+        val onPage=scene.nodes.count { it.visible(vm.page) && !it.hidden }
+        val description=stringResource(R.string.canvas_description,vm.page+1,scene.pages,
+            pluralStringResource(R.plurals.layer_count,onPage,onPage))
+        Canvas(modifier.fillMaxSize().semantics { contentDescription=description }.onGloballyPositioned { canvasOrigin=it.positionInRoot() }.onSizeChanged { viewport=it }
             .pointerInput(key,album,busy,grid,multi,vm.project,swapping) {
                 if(busy || swapping) return@pointerInput
                 fun hit(p:Offset):Int {

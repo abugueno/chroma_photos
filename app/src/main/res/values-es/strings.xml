@@ -23,7 +23,6 @@
     <string name="crop">Recortar</string>
     <string name="adjust">Ajustes</string>
     <string name="unlock">Desbloquear</string>
-    <string name="editorial_design">Diseño editorial</string>
     <string name="editor_gestures">Gestos del editor</string>
     <string name="image_limit">Límite de 24 imágenes por proyecto</string>
     <string name="import_count_invalid">Selecciona de 1 a 12 fotos.</string>
@@ -448,6 +447,7 @@
     <string name="new_canvas">Nuevo lienzo</string>
     <string name="see_example">Ver un ejemplo</string>
     <string name="draft_number">Borrador %1$d</string>
+    <string name="canvas_description">Lienzo. Página %1$d de %2$d. %3$s.</string>
     <plurals name="import_question">
         <item quantity="one">¿Importar %1$d foto?</item>
         <item quantity="many">¿Importar %1$d fotos?</item>
@@ -497,5 +497,10 @@
         <item quantity="one">Queda %1$d día</item>
         <item quantity="many">Quedan %1$d días</item>
         <item quantity="other">Quedan %1$d días</item>
+    </plurals>
+    <plurals name="layer_count">
+        <item quantity="one">%1$d capa</item>
+        <item quantity="many">%1$d capas</item>
+        <item quantity="other">%1$d capas</item>
     </plurals>
 </resources>

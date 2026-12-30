@@ -66,7 +66,7 @@ fun TemplatePicker(album:Album,draft:Draft,store:Projects,close:()->Unit,insert:
                 Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                     listOf(0 to stringResource(R.string.templates),5 to stringResource(R.string.winter_title),1 to stringResource(R.string.grids),2 to stringResource(R.string.frames),
                         6 to stringResource(R.string.sticker_resources),3 to stringResource(R.string.favorites),4 to stringResource(R.string.my_templates)).forEach { (i,label) ->
-                        Tool(label,tab==i) { tab=i }
+                        Tool(label,tab==i,selected=tab==i) { tab=i }
                     }
                 }
                 val personal=tab==4
