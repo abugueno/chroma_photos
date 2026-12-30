@@ -21,6 +21,8 @@ class EditorUi(panel:MutableState<String>,dialog:MutableState<String>,grid:Mutab
     var stripDrag by mutableStateOf<Pair<Photo,Offset>?>(null)
     var canvasOrigin by mutableStateOf(Offset.Zero)
     var viewport by mutableStateOf(IntSize(1,1))
+    // Height kept free under the design for the floating buttons, in pixels.
+    var inset by mutableIntStateOf(0)
 }
 
 // The scene as of one recomposition, with the operations that the canvas, panels and dialogs share.
@@ -52,7 +54,7 @@ class Editor(val vm:Studio,val ui:EditorUi,val draft:Draft,val album:Album,view:
     fun message(@StringRes id:Int,vararg args:Any)=vm.message(id,*args)
     fun work(action:suspend ()->Unit)=vm.work(action=action)
     fun close() { dialog="" }
-    fun frame()=camera.frame(viewport.width.toFloat(),viewport.height.toFloat(),scene.pages,ratio)
+    fun frame()=camera.frame(viewport.width.toFloat(),(viewport.height-ui.inset).toFloat(),scene.pages,ratio)
     fun jump(page:Int) {
         clear()
         vm.page=page

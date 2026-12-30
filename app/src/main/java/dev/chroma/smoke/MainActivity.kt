@@ -3,6 +3,9 @@ package dev.chroma.smoke
 import android.graphics.Bitmap
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.input.pointer.PointerEventPass
 import android.content.ActivityNotFoundException
 import android.content.ClipData
@@ -32,6 +35,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -247,12 +251,17 @@ private fun EditorScreen(editor:Editor,snackbar:SnackbarHostState,automatic:()->
         }
         Scaffold(containerColor=CanvasBg) { padding ->
             Column(Modifier.padding(padding).fillMaxSize(),horizontalAlignment=Alignment.CenterHorizontally) {
-                Row(Modifier.fillMaxWidth().padding(horizontal=8.dp),verticalAlignment=Alignment.CenterVertically) {
-                    // Only this part scrolls, so Exportar stays on screen with narrow phones or large text.
-                    Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()),verticalAlignment=Alignment.CenterVertically) {
+                BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal=8.dp)) {
+                val slot=if(maxWidth>=390.dp) 48.dp else 44.dp
+                // Exportar shrinks its text before it takes the room of the menu.
+                val exportWidth=maxWidth-slot*5
+                Row(verticalAlignment=Alignment.CenterVertically) {
                     var menu by remember { mutableStateOf(false) }
-                    Box {
-                        TextButton(onClick={menu=true},contentPadding=PaddingValues(horizontal=6.dp)) { Text("CHROMA ▾",color=Lime,fontWeight=FontWeight.Black,letterSpacing=1.sp) }
+                    BoxWithConstraints(Modifier.weight(1f)) {
+                        // The name only appears when it fits. Every button stays on screen with narrow phones or large text.
+                        if(maxWidth>=88.dp*LocalDensity.current.fontScale) TextButton(onClick={menu=true},contentPadding=PaddingValues(horizontal=4.dp)) {
+                            Text("CHROMA ▾",color=Color.White,fontWeight=FontWeight.Black,letterSpacing=1.sp,softWrap=false)
+                        } else IconTool(Glyph.Menu,stringResource(R.string.menu)){menu=true}
                         DropdownMenu(expanded=menu,onDismissRequest={menu=false}) {
                             DropdownMenuItem(text={Text(stringResource(R.string.library))},onClick={menu=false;dialog="templates"})
                             DropdownMenuItem(text={Text(stringResource(R.string.from_reference))},onClick={menu=false;dialog="reference"})
@@ -267,55 +276,25 @@ private fun EditorScreen(editor:Editor,snackbar:SnackbarHostState,automatic:()->
                             DropdownMenuItem(text={Text(stringResource(R.string.privacy_and_licenses))},onClick={menu=false;dialog="about"})
                         }
                     }
-
-                    IconButton(modifier=Modifier.described(R.string.undo),enabled=vm.history.isNotEmpty() && !busy,onClick={
-                        travel(false)
-                    }){Text("↶",fontSize=26.sp)}
-                    IconButton(modifier=Modifier.described(R.string.redo),enabled=vm.redo.isNotEmpty() && !busy,onClick={
-                        travel(true)
-                    }){Text("↷",fontSize=26.sp)}
-                    TextButton(enabled=!busy,onClick=library,contentPadding=PaddingValues(horizontal=6.dp)) { Text(stringResource(R.string.projects),color=Color.White) }
+                    IconTool(Glyph.Undo,stringResource(R.string.undo),vm.history.isNotEmpty() && !busy,slot){travel(false)}
+                    IconTool(Glyph.Redo,stringResource(R.string.redo),vm.redo.isNotEmpty() && !busy,slot){travel(true)}
+                    IconTool(Glyph.Folder,stringResource(R.string.projects),!busy,slot,library)
+                    IconTool(Glyph.Eye,stringResource(R.string.preview),width=slot){dialog="preview"}
+                    Button(modifier=Modifier.widthIn(max=exportWidth),enabled=!busy,
+                        onClick={if(stories && scene.pages>1) showExport=true else request(null)},contentPadding=PaddingValues(horizontal=12.dp)) {
+                        Text(stringResource(R.string.export),maxLines=1,softWrap=false,autoSize=smallText(14))
                     }
-                    Button(enabled=!busy,onClick={if(stories && scene.pages>1) showExport=true else request(null)},
-                        contentPadding=PaddingValues(horizontal=12.dp)) {Text(stringResource(R.string.export),softWrap=false)}
                 }
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal=8.dp),
-                    verticalAlignment=Alignment.CenterVertically) {
-                    TextButton(onClick={dialog="video"}) { Text(if(vm.page in scene.videos) stringResource(R.string.edit_video) else stringResource(R.string.add_video_short)) }
-                    TextButton(onClick={dialog="photos"}) { Text(stringResource(R.string.photos_count,album.images.size),color=Lime) }
-                    TextButton(onClick={dialog="preview"}) { Text(stringResource(R.string.preview)) }
-                    if(stories) TextButton(onClick={ui.storyGuides=!ui.storyGuides}) {
-                        Text(if(ui.storyGuides) stringResource(R.string.hide_guides) else stringResource(R.string.show_guides))
-                    }
-                    TextButton(enabled=scene.pages<12,onClick={appendPage()}) { Text(stringResource(R.string.add_page_short)) }
                 }
                 if(crop) Text(stringResource(R.string.crop_hint),color=Lime,fontSize=13.sp)
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 Box(Modifier.fillMaxWidth().weight(1f).background(Color(0xff191a1d)).clipToBounds()
                     .padding(horizontal=10.dp,vertical=8.dp),contentAlignment=Alignment.Center) {
                     CarouselCanvas(editor,preview)
+                    // Out of the way while a layer moves, which also frees the place to drop it for deletion.
+                    if(!transforming && stripDrag==null) CanvasButtons(editor,Modifier.align(Alignment.BottomCenter))
                     // Over the canvas, so that messages never cover the tools.
-                    SnackbarHost(snackbar,Modifier.align(Alignment.BottomCenter))
-                }
-                Row(Modifier.fillMaxWidth().padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically) {
-                    if(stories && scene.pages==1) Text(stringResource(R.string.stories),color=Lime,modifier=Modifier.padding(end=8.dp))
-                    if(scene.pages==1 && !stories) TextButton(enabled=!fixed,onClick={clear();panel="format"}) {Text(scene.format.label,color=Lime)}
-                    if(scene.pages>1) {
-                    TextButton(enabled=vm.page>0,onClick={jump(vm.page-1)},modifier=Modifier.width(44.dp),contentPadding=PaddingValues(0.dp)) { Text("‹",fontSize=24.sp) }
-                    Text("${vm.page+1} / ${scene.pages}",fontSize=13.sp)
-                    TextButton(enabled=vm.page+1<scene.pages,onClick={jump(vm.page+1)},modifier=Modifier.width(44.dp),contentPadding=PaddingValues(0.dp)) { Text("›",fontSize=24.sp) }
-                    }
-                    // Tight padding keeps every action on one line on 360 dp phones.
-                    val compact=PaddingValues(horizontal=6.dp)
-                    // Takes the space left by the others and shrinks its label if that is not enough.
-                    Box(Modifier.weight(1f),contentAlignment=Alignment.CenterEnd) {
-                        TextButton(onClick={grid=when(grid){0->3;3->4;else->0}},contentPadding=compact) {
-                            Text(if(grid==0) stringResource(R.string.guides) else "${grid}×$grid",maxLines=1,softWrap=false,
-                                autoSize=TextAutoSize.StepBased(minFontSize=9.sp,maxFontSize=14.sp,stepSize=.5.sp))
-                        }
-                    }
-                    TextButton(onClick={camera=CarouselCamera(scene.pages/2f,ratio/2,1f/scene.pages)},contentPadding=compact){Text(stringResource(R.string.fit),softWrap=false)}
-                    TextButton(onClick={dialog="layers"},contentPadding=compact){Text(stringResource(R.string.layers),softWrap=false)}
+                    SnackbarHost(snackbar,Modifier.align(Alignment.BottomCenter).padding(bottom=56.dp))
                 }
                 if(panel=="pages") CarouselStrip(scene,album,vm.page,!fixed,{vm.page=it;camera=camera.copy(x=it+.5f)}) { from,to ->
                     val order=(0 until scene.pages).toMutableList()
@@ -334,6 +313,62 @@ private fun EditorScreen(editor:Editor,snackbar:SnackbarHostState,automatic:()->
             }
         }
     }
+}
+
+// Shrinks a label that does not fit. The minimum does not grow with the system's text size.
+@Composable
+private fun smallText(size:Int)=TextAutoSize.StepBased(minFontSize=(9/LocalDensity.current.fontScale).sp,maxFontSize=size.sp,stepSize=.5.sp)
+
+// Pages on the left and view options on the right, floating over the canvas.
+@Composable
+private fun CanvasButtons(editor:Editor,modifier:Modifier) {
+    with(editor) { BoxWithConstraints(modifier.fillMaxWidth()) {
+        val pill=RoundedCornerShape(24.dp)
+        val slot=if(maxWidth>=380.dp) 48.dp else 44.dp
+        val arrow=slot-4.dp
+        // Very narrow screens add pages from the Pages panel, to leave room for the counter.
+        val narrow=maxWidth<320.dp
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
+            Surface(Modifier.weight(1f,fill=false),shape=pill,color=Panel) {
+                Row(verticalAlignment=Alignment.CenterVertically) {
+                    if(scene.pages>1) IconTool(Glyph.Previous,stringResource(R.string.previous),vm.page>0,arrow){jump(vm.page-1)}
+                    else Spacer(Modifier.width(6.dp))
+                    val open=panel=="pages"
+                    val count="${vm.page+1} / ${scene.pages}"
+                    val name="${stringResource(R.string.pages)}, $count"
+                    fun toggle() { clear();if(!open) panel="pages" }
+                    Box(Modifier.weight(1f,fill=false).height(48.dp).widthIn(min=slot).clip(pill)
+                        .clickable(role=Role.Button,onClick=::toggle)
+                        .semantics {
+                            contentDescription=name
+                            if(open) collapse { toggle();true } else expand { toggle();true }
+                        },contentAlignment=Alignment.Center) {
+                        Box(Modifier.height(32.dp).background(if(open) Lime else Color(0xff3a3b40),CircleShape)
+                            .padding(horizontal=if(slot>44.dp) 11.dp else 6.dp),contentAlignment=Alignment.Center) {
+                            Text(count,Modifier.clearAndSetSemantics { },color=if(open) Color.Black else Color.White,
+                                lineHeight=1.2.em,maxLines=1,softWrap=false,autoSize=smallText(13))
+                        }
+                    }
+                    if(scene.pages>1) IconTool(Glyph.Next,stringResource(R.string.next),vm.page+1<scene.pages,arrow){jump(vm.page+1)}
+                    if(!narrow) IconTool(Glyph.AddPage,stringResource(R.string.add_page_short),scene.pages<12,slot){appendPage()}
+                }
+            }
+            Spacer(Modifier.width(6.dp))
+            Surface(shape=pill,color=Panel) {
+                Row(verticalAlignment=Alignment.CenterVertically) {
+                    val name=stringResource(R.string.guides)
+                    Box(Modifier.size(slot,48.dp).clip(CircleShape).clickable(role=Role.Button) { grid=when(grid){0->3;3->4;else->0} }
+                        .semantics { contentDescription=if(grid==0) name else "$name, ${grid}×$grid" },contentAlignment=Alignment.Center) {
+                        if(grid==0) GlyphIcon(Glyph.Grid,Color.White,22.dp)
+                        else Text("${grid}×$grid",Modifier.clearAndSetSemantics { },color=Lime,fontWeight=FontWeight.Bold,
+                            lineHeight=1.2.em,maxLines=1,softWrap=false,autoSize=smallText(14))
+                    }
+                    IconTool(Glyph.Fit,stringResource(R.string.fit),width=slot){camera=CarouselCamera(scene.pages/2f,ratio/2,1f/scene.pages)}
+                    IconTool(Glyph.Layers,stringResource(R.string.layers),width=slot){dialog="layers"}
+                }
+            }
+        }
+    } }
 }
 
 @Composable

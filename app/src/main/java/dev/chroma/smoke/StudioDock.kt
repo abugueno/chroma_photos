@@ -3,6 +3,7 @@ package dev.chroma.smoke
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -11,6 +12,9 @@ import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.*
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 
@@ -36,7 +40,18 @@ internal enum class Glyph(val data:String) {
     Shapes("M3 3H14V14H3Z M16 10A6 6 0 1 0 16 22A6 6 0 1 0 16 10"),
     Sticker("M12 2C-1 2 -1 22 12 22H14L22 14V12Q22 2 12 2Z M14 22V14H22 M7 10H8 M13 10H14"),
     Vector("M12 2L21 14L16 21H8L3 14Z M12 2V12 M12 12A2 2 0 1 0 12 16A2 2 0 1 0 12 12"),
-    Texture("M3 3H21V21H3Z M3 10L10 3 M3 17L17 3 M7 21L21 7 M14 21L21 14")
+    Texture("M3 3H21V21H3Z M3 10L10 3 M3 17L17 3 M7 21L21 7 M14 21L21 14"),
+    Undo("M9 14L4 9L9 4 M4 9H14A6 6 0 0 1 14 21H11"),
+    Redo("M15 14L20 9L15 4 M20 9H10A6 6 0 0 0 10 21H13"),
+    Menu("M4 6H20 M4 12H20 M4 18H20"),
+    Folder("M3 5H9L11 8H21V19H3Z"),
+    Eye("M2 12Q12 2 22 12Q12 22 2 12Z M12 9A3 3 0 1 0 12 15A3 3 0 1 0 12 9"),
+    Video("M2 9H15V20H2Z M15 13L22 10V19L15 16 M8 1V7 M5 4H11"),
+    Previous("M15 5L8 12L15 19"), Next("M9 5L16 12L9 19"),
+    AddPage("M13 21H4V3H16V11 M18 14V22 M14 18H22"),
+    Grid("M3 3H21V21H3Z M9 3V21 M15 3V21 M3 9H21 M3 15H21"),
+    Fit("M3 8V3H8 M16 3H21V8 M21 16V21H16 M8 21H3V16"),
+    Layers("M12 3L22 8L12 13L2 8Z M2 12.5L12 17.5L22 12.5 M2 17L12 22L22 17")
 }
 
 @Composable
@@ -45,21 +60,36 @@ internal fun Dock(content:@Composable RowScope.()->Unit) {
 }
 
 @Composable
-internal fun RowScope.DockItem(icon:Glyph,title:String,active:Boolean=false,action:()->Unit) {
-    val ink=when { active -> Lime; icon==Glyph.Trash -> Color(0xffff9696); else -> Color.White }
+internal fun GlyphIcon(icon:Glyph,ink:Color,size:Dp=23.dp) {
     val path=remember(icon) { PathParser().parsePathString(icon.data).toPath() }
+    Canvas(Modifier.size(size)) {
+        scale(this.size.width/24f,pivot=androidx.compose.ui.geometry.Offset.Zero) {
+            drawPath(path,ink,style=Stroke(if(icon==Glyph.More) 3.5f else 1.8f,
+                cap=StrokeCap.Round,join=StrokeJoin.Round))
+        }
+    }
+}
+
+// A button without text. Screen readers say its name.
+@Composable
+internal fun IconTool(icon:Glyph,name:String,enabled:Boolean=true,width:Dp=44.dp,action:()->Unit) {
+    Box(Modifier.size(width,48.dp).clip(CircleShape).clickable(enabled,role=Role.Button,onClick=action)
+        .semantics { contentDescription=name },contentAlignment=Alignment.Center) {
+        GlyphIcon(icon,if(enabled) Color.White else Color.Gray,22.dp)
+    }
+}
+
+@Composable
+// "active" is for an open panel. "main" is for the action that finishes the task.
+internal fun RowScope.DockItem(icon:Glyph,title:String,active:Boolean=false,main:Boolean=false,action:()->Unit) {
+    val ink=when { active || main -> Lime; icon==Glyph.Trash -> Color(0xffff9696); else -> Color.White }
     Column(Modifier.weight(1f).heightIn(min=56.dp)
         .background(if(active) Lime.copy(alpha=.10f) else Color.Transparent,RoundedCornerShape(14.dp))
         .clickable(role=Role.Button,onClick=action).padding(vertical=6.dp),
         horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)) {
-        Canvas(Modifier.size(23.dp)) {
-            scale(size.width/24f,pivot=androidx.compose.ui.geometry.Offset.Zero) {
-                drawPath(path,ink,style=Stroke(if(icon==Glyph.More) 3.5f else 1.8f,
-                    cap=StrokeCap.Round,join=StrokeJoin.Round))
-            }
-        }
+        GlyphIcon(icon,ink)
         // With large text a long label shrinks a little instead of being cut off.
         Text(title,color=ink,fontSize=11.sp,lineHeight=15.sp,maxLines=1,overflow=TextOverflow.Ellipsis,
-            autoSize=TextAutoSize.StepBased(minFontSize=8.sp,maxFontSize=11.sp,stepSize=.5.sp))
+            autoSize=TextAutoSize.StepBased(minFontSize=(8/androidx.compose.ui.platform.LocalDensity.current.fontScale).sp,maxFontSize=11.sp,stepSize=.5.sp))
     }
 }
