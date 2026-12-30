@@ -227,8 +227,26 @@ val renderer = RenderEngine { canvas, width, scene, page, image ->
     canvas.restore()
 }
 
+/** Ink that reads well over whatever is already drawn where the layer will go, not only over the page color. */
+internal fun Scene.inkOver(layer:Node,page:Int,image:(Int)->Bitmap):Int {
+    val side=64
+    val sample=Bitmap.createBitmap(side,ceil(side*format.height).toInt(),Bitmap.Config.ARGB_8888)
+    try {
+        renderer.draw(Canvas(sample),side.toFloat(),forOutput(),page,image)
+        val left=((layer.x-page)*side).toInt().coerceIn(0,side-1)
+        val top=(layer.y*side).toInt().coerceIn(0,sample.height-1)
+        val right=((layer.x+layer.w-page)*side).toInt().coerceIn(left+1,side)
+        val bottom=((layer.y+layer.h)*side).toInt().coerceIn(top+1,sample.height)
+        val pixels=IntArray((right-left)*(bottom-top))
+        sample.getPixels(pixels,0,right-left,left,top,right-left,bottom-top)
+        fun mean(shift:Int)=pixels.sumOf { it shr shift and 255 }/pixels.size
+        return readableInk((255 shl 24) or (mean(16) shl 16) or (mean(8) shl 8) or mean(0))
+    } finally { sample.recycle() }
+}
+
+/** Saves the pages and returns their files in page order. */
 @androidx.media3.common.util.UnstableApi
-suspend fun Context.export(design: Scene, folder: Uri?, pageIndex:Int?=null, image: (Int)->Bitmap) {
+suspend fun Context.export(design: Scene, folder: Uri?, pageIndex:Int?=null, image: (Int)->Bitmap):List<Uri> {
     val scene=design.forOutput()
     val pages=scene.exportPages(pageIndex)
     pages.forEach { page -> scene.videos[page]?.let { requireSdrVideo(Uri.parse(it.source)) } }
@@ -283,6 +301,8 @@ suspend fun Context.export(design: Scene, folder: Uri?, pageIndex:Int?=null, ima
         if(Build.VERSION.SDK_INT>=29) created.forEach { uri ->
             check(resolver.update(uri,ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING,0) },null,null)==1)
         }
+        // Pages are written from last to first.
+        return created.reversed()
     } catch(error:Throwable) {
         created.forEach { uri ->
             runCatching { if(folder==null) resolver.delete(uri,null,null) else DocumentsContract.deleteDocument(resolver,uri) }

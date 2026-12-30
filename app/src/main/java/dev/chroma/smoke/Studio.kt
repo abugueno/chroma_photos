@@ -298,30 +298,28 @@ class Studio(app: Application) : AndroidViewModel(app) {
         exportJob?.cancel()
         message("Exportación cancelada")
     }
+    var exported by mutableStateOf<Exported?>(null)
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     fun export(folder: Uri?,pageIndex:Int?=null) = work(true) {
         val resources = album ?: return@work
         val design = draft ?: return@work
         val context = getApplication<Application>()
         exportJob=currentCoroutineContext()[Job]
-        try {
+        val files=try {
             withContext(Dispatchers.IO) {
                 context.export(design.scene,folder,pageIndex,reusing { context.originalPhoto(resources,it) })
             }
         } finally { exportJob=null }
-        if(pageIndex!=null) {
-            message("Página ${pageIndex+1} exportada")
-            return@work
-        }
-        try {
+        val videos=design.scene.exportPages(pageIndex).count { it in design.scene.videos }
+        val copy=if(pageIndex!=null) null else try {
             withContext(Dispatchers.IO) { store.archive(resources,design,true) }
-            val count=design.scene.pages
-            message("${if(count==1) "1 archivo exportado" else "$count archivos exportados"} · Guardado en Mis posts")
+            true
         } catch (e: CancellationException) { throw e }
         catch (e: Exception) {
             Log.e("CHROMA","Archivo fallido",e)
-            message("Archivos exportados. No se pudo guardar la copia en Mis posts.")
+            false
         }
+        exported=Exported(files,videos,folder!=null,copy)
     }
 
     suspend fun compose(pages: Int, style: Int, round: Int, collage: Boolean = draft?.scene?.collage ?: true,
@@ -339,5 +337,23 @@ class Studio(app: Application) : AndroidViewModel(app) {
         save()
         draft = Draft(scene.copy(mode=prior?.mode ?: ProjectMode.CAROUSEL, videos=prior?.videos.orEmpty().filterKeys { it<scene.pages }),style,round)
         page = page.coerceAtMost(pages-1)
+    }
+}
+
+/** A finished export. [copy] tells if Mis posts kept an editable copy, or null when a single page was exported. */
+data class Exported(val files:List<Uri>,val videos:Int,val chosenFolder:Boolean,val copy:Boolean?) {
+    val mime get()=when(videos) { 0 -> "image/jpeg"; files.size -> "video/mp4"; else -> "*/*" }
+    fun message():String {
+        val count=if(files.size==1) "1 archivo guardado" else "${files.size} archivos guardados"
+        val place=if(chosenFolder) "la carpeta elegida" else when(videos) {
+            0 -> "Pictures/CHROMA"
+            files.size -> "Movies/CHROMA"
+            else -> "Pictures/CHROMA y Movies/CHROMA"
+        }
+        return "$count en $place."+when(copy) {
+            true -> "\n\nHay una copia editable en Mis posts."
+            false -> "\n\nNo se pudo guardar la copia editable en Mis posts."
+            null -> ""
+        }
     }
 }

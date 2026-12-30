@@ -73,6 +73,16 @@ class ResourceCatalogTest {
         assertEquals(2,scene.nodes.count { it.kind==Kind.SLOT })
     }
 
+    @Test fun exportResultTellsWhereTheFilesAre() {
+        val file=android.net.Uri.EMPTY
+        assertEquals("1 archivo guardado en Pictures/CHROMA.",Exported(listOf(file),0,false,null).message())
+        val mixed=Exported(listOf(file,file),1,false,true)
+        assertEquals("*/*",mixed.mime)
+        assertEquals("2 archivos guardados en Pictures/CHROMA y Movies/CHROMA.\n\nHay una copia editable en Mis posts.",mixed.message())
+        assertEquals("video/mp4",mixed.copy(videos=2).mime)
+        assertTrue(mixed.copy(chosenFolder=true,copy=false).message().startsWith("2 archivos guardados en la carpeta elegida.\n\nNo se pudo"))
+    }
+
     @Test fun exportGapsReportBlankPagesAndUnfilledWindows() {
         val photo=Node(Photo(0,1f,0),.1f,.1f,.5f,.5f)
         val slot=photo.copy(x=1.1f,kind=Kind.SLOT)

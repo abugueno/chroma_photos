@@ -197,7 +197,8 @@ fun editorDialogs(editor:Editor):()->Unit = with(editor) {
             val base=if(dialog=="edit" && node!=null) node else graphicNode(Kind.TEXT,text=text)
             val updated=base.resized(base.w*scale,base.h*scale).copy(text=text,font=font,typeKey=typeKey,
                 x=base.x+base.w*(1-scale)/2,y=base.y+base.h*(1-scale)/2).move(0f,0f,scene.pages,scene.format)
-            if(dialog=="edit") change(updated) else add(updated)
+            if(dialog=="edit") change(updated)
+            else add(updated.copy(ink=scene.inkOver(updated,vm.page,album.images::get)))
             close()
         }
         "bg","pageColor","ink" -> Colors(when(dialog) {
