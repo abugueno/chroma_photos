@@ -22,7 +22,7 @@ fun EditorPanels(editor:Editor,pick:Pickers) {
                 Row(Modifier.fillMaxWidth().padding(horizontal=15.dp),verticalAlignment=Alignment.CenterVertically) {
                     Text(when(panel) {
                         "decor" -> stringResource(R.string.cutouts_and_stickers); "format" -> stringResource(R.string.format); "shape" -> stringResource(R.string.shapes); "mask" -> stringResource(R.string.masks); "texture" -> stringResource(R.string.textures)
-                        "strip" -> stringResource(R.string.album); "exchange" -> stringResource(R.string.swap); "pages" -> stringResource(R.string.pages); "align" -> stringResource(R.string.align_and_distribute); "size" -> stringResource(R.string.transform)
+                        "strip" -> stringResource(R.string.album); "exchange" -> stringResource(R.string.exchange); "pages" -> stringResource(R.string.pages); "align" -> stringResource(R.string.align_and_distribute); "size" -> stringResource(R.string.transform)
                         "bg" -> stringResource(R.string.background); "auto" -> stringResource(R.string.automatic_design); "add" -> stringResource(R.string.add); else -> stringResource(R.string.studio)
                     },fontWeight=FontWeight.Bold)
                     Spacer(Modifier.weight(1f))
@@ -88,8 +88,12 @@ private fun ToolPanel(editor:Editor,pick:Pickers) {
                     }
                 }
             }
-            "exchange" -> Text(stringResource(R.string.exchange_hint),
-                Modifier.padding(horizontal=16.dp),fontSize=13.sp,lineHeight=17.sp)
+            "exchange" -> {
+                Text(stringResource(R.string.exchange_hint),
+                    Modifier.padding(horizontal=16.dp),fontSize=13.sp,lineHeight=17.sp)
+                // Also reaches photos on other pages and hidden ones.
+                Tools { Tool(stringResource(R.string.choose_from_list),enabled=node?.kind==Kind.PHOTO && !node.locked){dialog="swap"} }
+            }
             "pages" -> Tools {
                 Tool(stringResource(R.string.duplicate),enabled=scene.pages<12 && !fixed) {
                     val order=(0 until scene.pages).toMutableList()
@@ -157,7 +161,7 @@ private fun SelectionTools(editor:Editor,node:Node) {
         var effects by rememberSaveable(vm.project,index){mutableStateOf(false)}
         if(effects) EffectEditor(scene,index,vm.page,album,{effects=false}){change(it);effects=false}
         val singlePhoto=editable && (ids.size==1 || node.isPhotoSlot) && node.kind==Kind.PHOTO
-        val canSwap=singlePhoto && scene.nodes.count { it.kind==Kind.PHOTO && !it.hidden && !it.locked }>1
+        val canSwap=singlePhoto && scene.nodes.count { it.kind==Kind.PHOTO && !it.locked }>1
         Dock {
             DockItem(Glyph.Done,if(crop) stringResource(R.string.finished) else stringResource(R.string.done),true){if(crop) cropTarget=-1 else clear()}
             if(crop) {
@@ -168,6 +172,7 @@ private fun SelectionTools(editor:Editor,node:Node) {
                 if(editable && node.isPhotoSlot && !multi) {
                     DockItem(Glyph.Photo,if(singlePhoto) stringResource(R.string.change_photo) else stringResource(R.string.place_photo)){dialog="slot"}
                     if(singlePhoto) DockItem(Glyph.Crop,stringResource(R.string.crop)){cropTarget=index;panel=""}
+                    if(canSwap) DockItem(Glyph.Swap,stringResource(R.string.exchange)){panel="exchange"}
                 } else if(singlePhoto) {
                     DockItem(Glyph.Crop,stringResource(R.string.crop)){cropTarget=index;panel=""}
                     DockItem(Glyph.Adjust,stringResource(R.string.effects)){effects=true}
@@ -178,7 +183,7 @@ private fun SelectionTools(editor:Editor,node:Node) {
                         if(node.kind==Kind.TEXT) DockItem(Glyph.Type,stringResource(R.string.edit)){dialog="edit"}
                         DockItem(Glyph.Color,stringResource(R.string.color)){dialog="ink"}
                     }
-                    DockItem(Glyph.Move,stringResource(R.string.adjust)){panel="size"}
+                    DockItem(Glyph.Move,stringResource(R.string.transform)){panel="size"}
                 } else DockItem(Glyph.Unlock,stringResource(R.string.unlock)){
                     commit(scene.copy(nodes=scene.nodes.mapIndexed { i,n -> if(i in ids) n.copy(locked=false) else n }),index)
                 }
@@ -192,7 +197,7 @@ private fun SelectionTools(editor:Editor,node:Node) {
             if(singlePhoto) {
                 if(canSwap && !node.isPhotoSlot) DockItem(Glyph.Rotate,stringResource(R.string.rotate)){change(node.copy(turns=(node.turns+1)%4))}
                 DockItem(Glyph.Mask,stringResource(R.string.mask)){panel="mask"}
-                DockItem(Glyph.Move,stringResource(R.string.adjust)){panel="size"}
+                DockItem(Glyph.Move,stringResource(R.string.transform)){panel="size"}
             }
             DockItem(Glyph.Copy,stringResource(R.string.duplicate)){paste(scene.nodes.filterIndexed { i,_ -> i in ids },album,true)}
             DockItem(Glyph.Trash,stringResource(R.string.delete)){commit(scene.withoutLayers(ids).copy(free=true))}
@@ -219,7 +224,6 @@ private fun SelectionTools(editor:Editor,node:Node) {
         if(editable) FlowRow(Modifier.padding(horizontal=8.dp),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
             if((ids.size==1 || node.isPhotoSlot && !multi) && node.kind==Kind.PHOTO) {
                 Tool(stringResource(R.string.focal_point)){dialog="focus"}
-                Tool(stringResource(R.string.swap),enabled=scene.nodes.count { it.kind==Kind.PHOTO && !it.locked }>1){dialog="swap"}
             } else if(ids.size==1 && !node.isPhotoSlot) {
                 Tool(stringResource(R.string.color)){dialog="ink"}
                 if(node.kind==Kind.SHAPE) Tool(stringResource(R.string.shape)){panel="mask"}
@@ -236,7 +240,7 @@ private fun SelectionTools(editor:Editor,node:Node) {
 private fun CreateTools(editor:Editor,pick:Pickers) {
     with(editor) {
         Dock {
-            DockItem(Glyph.Photo,stringResource(R.string.photo),true){
+            DockItem(Glyph.Photo,stringResource(R.string.add_photo),true){
                 if(album.images.size>=24) message(R.string.image_limit)
                 else pick.photo()
             }

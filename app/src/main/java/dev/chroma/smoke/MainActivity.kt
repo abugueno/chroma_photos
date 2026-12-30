@@ -18,6 +18,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts.*
 import androidx.activity.viewModels
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.*
 
@@ -304,10 +305,15 @@ private fun EditorScreen(editor:Editor,snackbar:SnackbarHostState,automatic:()->
                     Text("${vm.page+1} / ${scene.pages}",fontSize=13.sp)
                     TextButton(enabled=vm.page+1<scene.pages,onClick={jump(vm.page+1)},modifier=Modifier.width(44.dp),contentPadding=PaddingValues(0.dp)) { Text("›",fontSize=24.sp) }
                     }
-                    Spacer(Modifier.weight(1f))
                     // Tight padding keeps every action on one line on 360 dp phones.
                     val compact=PaddingValues(horizontal=6.dp)
-                    TextButton(onClick={grid=when(grid){0->3;3->4;else->0}},contentPadding=compact) {Text(if(grid==0) stringResource(R.string.guides) else "${grid}×$grid",softWrap=false)}
+                    // Takes the space left by the others and shrinks its label if that is not enough.
+                    Box(Modifier.weight(1f),contentAlignment=Alignment.CenterEnd) {
+                        TextButton(onClick={grid=when(grid){0->3;3->4;else->0}},contentPadding=compact) {
+                            Text(if(grid==0) stringResource(R.string.guides) else "${grid}×$grid",maxLines=1,softWrap=false,
+                                autoSize=TextAutoSize.StepBased(minFontSize=9.sp,maxFontSize=14.sp,stepSize=.5.sp))
+                        }
+                    }
                     TextButton(onClick={camera=CarouselCamera(scene.pages/2f,ratio/2,1f/scene.pages)},contentPadding=compact){Text(stringResource(R.string.fit),softWrap=false)}
                     TextButton(onClick={dialog="layers"},contentPadding=compact){Text(stringResource(R.string.layers),softWrap=false)}
                 }

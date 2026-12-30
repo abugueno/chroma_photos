@@ -99,6 +99,8 @@ private fun verifyGeometry() {
     check(kotlin.math.abs(thirds.node.x-1f/3)<1e-5 && kotlin.math.abs(thirds.node.y-2f/3)<1e-5)
     check(single.align(0,guide.copy(x=.248f),0,4,.01f).vertical==.25f)
     check(group.swap(0,1)==group && group.varyUnlocked(2).nodes.first()==pinned)
+    val withText = group.copy(nodes=group.nodes+guide.copy(kind=Kind.TEXT,text="a"))
+    check(withText.swap(1,3)==withText && withText.swap(3,1)==withText)
     val swapped = group.swap(1,2)
     check(swapped.nodes[2].photo==freeA.photo && swapped.nodes[2].manual==freeA.manual)
     check(swapped.nodes[2].frame==freeB.frame && swapped.nodes[1].x==freeA.x)

@@ -13,10 +13,10 @@ Descarga el APK de la [última versión](https://github.com/abugueno/chroma_phot
 Al abrir la app se recupera el último proyecto. Si no queda ninguna composición, puedes elegir fotos, empezar con un lienzo en blanco, ver un ejemplo o entrar en **Proyectos y papelera**. Los borradores se numeran hasta que les pones un nombre. Si tu selección muestra herramientas de capa, pulsa **Listo** para volver al menú de creación.
 
 1. **CHROMA ▾ → Nuevo lienzo** crea un lienzo vacío. Elige uno de seis formatos y entre 1 y 12 páginas. **CHROMA ▾ → Nuevo proyecto automático** crea un diseño con hasta 12 fotos.
-2. **Foto** añade una imagen del selector de Android al proyecto actual, incluidos PNG transparentes. **Fotos** muestra las del proyecto y permite añadir varias, colocarlas o quitarlas. El límite es de 24 imágenes distintas por proyecto.
+2. **+ Foto** añade una imagen del selector de Android al proyecto actual, incluidos PNG transparentes. **Fotos** muestra las del proyecto y permite añadir varias, colocarlas o quitarlas. El límite es de 24 imágenes distintas por proyecto.
 3. **Texto** permite añadir títulos y párrafos con saltos manuales. Elige entre 12 estilos de letra o importa una fuente TTF u OTF de hasta 8 MB.
-4. **Más** reúne **Stickers**, **Forma** (13 geometrías), **Fondo**, **Textura** y **SVG**. El fondo se aplica a una página o a todo el carrusel, con una muestra o un valor hexadecimal. Las texturas son papel, rayado y arañazos. Los SVG deben ser estáticos y de hasta 2 MB.
-5. Toca una capa y arrástrala para moverla. La esquina la gira y la escala. **Ajustes** cambia ancho, alto, inclinación y opacidad. **Más → Máscara** recorta la foto con una forma o un trazo libre sin cambiar el original.
+4. **Más** reúne **Adornos**, **Forma** (13 geometrías), **Fondo**, **Textura** y **SVG**. El fondo se aplica a una página o a todo el carrusel, con una muestra o un valor hexadecimal. Las texturas son papel, rayado y arañazos. Los SVG deben ser estáticos y de hasta 2 MB.
+5. Toca una capa y arrástrala para moverla. La esquina la gira y la escala. **Transformar** cambia ancho, alto, inclinación y opacidad. **Más → Máscara** recorta la foto con una forma o un trazo libre sin cambiar el original.
 6. Usa dos dedos para recorrer o ampliar el lienzo y **Ajustar** para ver el carrusel completo. Un toque breve con dos dedos deshace y con tres rehace. **CHROMA ▾ → Gestos del editor** los resume.
 7. Mantén pulsada una capa para abrir **Más**. Activa **Selección** y toca otras capas para agruparlas, alinearlas o moverlas juntas. También puedes duplicar, copiar, bloquear, ocultar, reordenar o eliminar. **Alinear** incluye distribución para tres o más elementos. **Copiar** y **Pegar** funcionan entre proyectos durante la misma sesión, sin usar el portapapeles del sistema.
 8. **Páginas** permite duplicar, añadir al final o eliminar la página actual. Mantén pulsada una miniatura y arrástrala para cambiar el orden. **CHROMA ▾ → Formato** conserva la posición relativa de los elementos.
@@ -26,7 +26,7 @@ El historial de deshacer y rehacer conserva hasta 40 estados durante la sesión.
 
 ## Plantillas y referencias
 
-**Biblioteca** reúne plantillas, cuadrículas, marcos, calcomanías, favoritos y tus diseños guardados. En **Costa de invierno**, abre una plantilla y rellena cada espacio con una foto propia. Las plantillas completas y las propuestas de **Referencia** crean un proyecto nuevo. Las cuadrículas añaden una página, y los marcos y las calcomanías se insertan en la página activa.
+**Biblioteca** reúne plantillas, cuadrículas, marcos, stickers, favoritos y tus diseños guardados. En **Costa de invierno**, abre una plantilla y rellena cada espacio con una foto propia. Las plantillas completas y las propuestas de **Referencia** crean un proyecto nuevo. Las cuadrículas añaden una página, y los marcos y los stickers se insertan en la página activa.
 
 ## Diseño editorial
 
@@ -37,11 +37,11 @@ Abre **CHROMA ▾ → Diseño editorial** para recomponer las fotos del proyecto
 - **Retícula** separa las fotos. **Collage** usa fotos de fondo a sangre y coloca encima instantáneas y negativos según la cantidad de imágenes. **Tira** genera negativos numerados.
 - **Papel**, **Tinta** y **Croma** cambian el fondo y los márgenes, y regeneran la composición.
 
-En una foto, **Recortar** mueve o amplía la imagen dentro del marco entre 100 y 400 %. Si no hay margen para moverla, amplía primero. **Girar** avanza en pasos de 90° y **Cambiar** intercambia dos fotos.
+En una foto, **Recortar** mueve o amplía la imagen dentro del marco entre 100 y 400 %. Si no hay margen para moverla, amplía primero. **Girar** avanza en pasos de 90°. **Intercambiar** hace que dos fotos cambien de sitio.
 
 ## Tira de película
 
-Con tres o más fotos, elige **Diseño editorial → Tira** para generar negativos numerados sobre un fondo continuo. Desde cuatro fotos se añade una instantánea inclinada. Arrastra un fotograma para mover toda su tira y usa **Recortar** para ajustar únicamente la imagen seleccionada. La tira se mantiene dentro del lienzo. Las capas sueltas se inclinan en pasos de 5° con **Ajustes** o arrastrando la esquina. Los proyectos anteriores conservan su composición hasta que cambies de modo o generes otra versión.
+Con tres o más fotos, elige **Diseño editorial → Tira** para generar negativos numerados sobre un fondo continuo. Desde cuatro fotos se añade una instantánea inclinada. Arrastra un fotograma para mover toda su tira y usa **Recortar** para ajustar únicamente la imagen seleccionada. La tira se mantiene dentro del lienzo. Las capas sueltas se inclinan en pasos de 5° con **Transformar** o arrastrando la esquina. Los proyectos anteriores conservan su composición hasta que cambies de modo o generes otra versión.
 
 ## Efectos por fotografía
 
@@ -71,8 +71,8 @@ Al arrastrar, el marco se alinea a menos de 7 dp de los bordes y divisiones. Sig
 
 ## Alineación, capas y foco manual
 
-- **Guías** alterna entre apagada, tercios y cuartos. Mientras mueves una foto se muestran guías rosas. El imán de 7 dp compara los bordes y centros del marco con los de las demás fotos visibles, el centro y los límites de página y la cuadrícula activa. Sigue arrastrando para soltarlo. Las líneas son ayudas del editor y quedan fuera del JPG.
-- **Capas** permite seleccionar incluso una foto tapada o de otra página. **Intercambiar** abre las miniaturas disponibles. Se cambian las fotos con sus tratamientos y puntos focales, manteniendo los marcos en su posición.
+- **Cuadrícula** alterna entre apagada, tercios y cuartos. Mientras mueves una foto se muestran guías rosas. El imán de 7 dp compara los bordes y centros del marco con los de las demás fotos visibles, el centro y los límites de página y la cuadrícula activa. Sigue arrastrando para soltarlo. Las líneas son ayudas del editor y quedan fuera del JPG.
+- **Capas** permite seleccionar incluso una foto tapada o de otra página. **Intercambiar → Elegir de la lista** abre las miniaturas disponibles. Se cambian las fotos con sus tratamientos y puntos focales, manteniendo los marcos en su posición.
 - **Punto focal** abre la imagen completa. Toca el detalle importante y pulsa Aplicar. Se centra hasta donde permite el recorte sin dejar huecos. El foco elegido sustituye la detección automática de esa foto en nuevas propuestas. Usa **Usar enfoque automático** para quitarlo.
 - **Bloquear** protege la capa y evita mover su tira completa. Mientras haya bloqueos, se conserva la estructura del diseño. En los diseños automáticos, Otra versión redistribuye las fotos libres si hay al menos dos. Desbloquea desde Capas para habilitar cambios de formato, páginas, estilo y orden de capas.
 - Los bloqueos y focos manuales se guardan en el proyecto. La cuadrícula es una preferencia temporal de edición.
@@ -104,7 +104,7 @@ Los proyectos ocupan espacio local y se pierden al desinstalar o borrar datos. E
 
 ## Historias
 
-Elige **Historia** en **Nuevo lienzo** para abrir una página de 1080 × 1920. Añade o reordena páginas en el editor. Activa **Mostrar guías** para dejar espacio en los bordes superior e inferior. Las guías solo aparecen en el editor. En **Vista previa**, toca a la izquierda o derecha para pasar de una historia a otra. **Exportar** guarda un JPG por historia y permite elegir solo la página activa.
+Elige **Historia** en **Nuevo lienzo** para abrir una página de 1080 × 1920. Añade o reordena páginas en el editor. Activa **Mostrar zona segura** para dejar espacio en los bordes superior e inferior. La zona segura solo aparece en el editor. En **Vista previa**, toca a la izquierda o derecha para pasar de una historia a otra. **Exportar** guarda un JPG por historia y permite elegir solo la página activa.
 
 ### Video
 
