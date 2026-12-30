@@ -12,7 +12,7 @@ Descarga el APK de la [última versión](https://github.com/abugueno/chroma_phot
 
 Al abrir la app se recupera el último proyecto. Si no queda ninguna composición, puedes elegir fotos, empezar con un lienzo en blanco, ver un ejemplo o entrar en **Proyectos y papelera**. Los borradores se numeran hasta que les pones un nombre. Si tu selección muestra herramientas de capa, pulsa **Listo** para volver al menú de creación.
 
-1. **CHROMA ▾ → Nuevo lienzo** crea un lienzo vacío. Elige uno de seis formatos y entre 1 y 12 páginas. **CHROMA ▾ → Nuevo proyecto automático** crea un diseño con hasta 12 fotos.
+1. **CHROMA ▾ → Nuevo lienzo** crea un lienzo vacío. En pantallas estrechas o con texto grande, este menú aparece como **☰**. Elige uno de seis formatos y entre 1 y 12 páginas. **CHROMA ▾ → Nuevo proyecto automático** crea un diseño con hasta 12 fotos.
 2. **+ Foto** añade una imagen del selector de Android al proyecto actual, incluidos PNG transparentes. **Bandeja** muestra las del proyecto para tocarlas o arrastrarlas al lienzo, y su botón **Fotos** permite añadir varias, colocarlas o quitarlas. El límite es de 24 imágenes distintas por proyecto.
 3. **Texto** permite añadir títulos y párrafos con saltos manuales. Elige entre 12 estilos de letra o importa una fuente TTF u OTF de hasta 8 MB.
 4. **Más** reúne **Adornos**, **Forma** (13 geometrías), **Fondo**, **Textura** y **SVG**. El fondo se aplica a una página o a todo el carrusel, con una muestra o un valor hexadecimal. Las texturas son papel, rayado y arañazos. Los SVG deben ser estáticos y de hasta 2 MB.

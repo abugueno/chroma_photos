@@ -73,7 +73,7 @@ internal fun GlyphIcon(icon:Glyph,ink:Color,size:Dp=23.dp) {
 // A button without text. Screen readers say its name.
 @Composable
 internal fun IconTool(icon:Glyph,name:String,enabled:Boolean=true,width:Dp=44.dp,action:()->Unit) {
-    Box(Modifier.size(width,44.dp).clip(CircleShape).clickable(enabled,role=Role.Button,onClick=action)
+    Box(Modifier.size(width,48.dp).clip(CircleShape).clickable(enabled,role=Role.Button,onClick=action)
         .semantics { contentDescription=name },contentAlignment=Alignment.Center) {
         GlyphIcon(icon,if(enabled) Color.White else Color.Gray,22.dp)
     }
@@ -90,6 +90,6 @@ internal fun RowScope.DockItem(icon:Glyph,title:String,active:Boolean=false,main
         GlyphIcon(icon,ink)
         // With large text a long label shrinks a little instead of being cut off.
         Text(title,color=ink,fontSize=11.sp,lineHeight=15.sp,maxLines=1,overflow=TextOverflow.Ellipsis,
-            autoSize=TextAutoSize.StepBased(minFontSize=8.sp,maxFontSize=11.sp,stepSize=.5.sp))
+            autoSize=TextAutoSize.StepBased(minFontSize=(8/androidx.compose.ui.platform.LocalDensity.current.fontScale).sp,maxFontSize=11.sp,stepSize=.5.sp))
     }
 }

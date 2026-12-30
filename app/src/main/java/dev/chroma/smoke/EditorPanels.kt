@@ -216,6 +216,7 @@ private fun SelectionTools(editor:Editor,node:Node) {
                     multi=false; extras=emptySet()
                 }
             }
+            SafeArea(editor)
             Tool(if(!editable) stringResource(R.string.unlock) else stringResource(R.string.lock)){
                 val layers=scene.nodes.mapIndexed { i,n -> if(i in ids) n.copy(locked=editable) else n }
                 commit(scene.copy(nodes=layers),index)
@@ -237,6 +238,14 @@ private fun SelectionTools(editor:Editor,node:Node) {
             Tool(stringResource(R.string.to_back),enabled=!fixed){commit(scene.moveLayers(ids,toFront=false))}
         }
         }
+    }
+}
+
+// Stories only. Also offered with a layer selected, which is when it helps to place it.
+@Composable
+private fun SafeArea(editor:Editor) {
+    if(editor.scene.mode==ProjectMode.STORY) Tool(stringResource(if(editor.ui.storyGuides) R.string.hide_guides else R.string.show_guides)) {
+        editor.ui.storyGuides=!editor.ui.storyGuides
     }
 }
 
@@ -268,9 +277,7 @@ private fun CreateTools(editor:Editor,pick:Pickers) {
             }
             Tools {
                 Tool(stringResource(R.string.automatic_design)){panel="auto"}
-                if(scene.mode==ProjectMode.STORY) Tool(stringResource(if(ui.storyGuides) R.string.hide_guides else R.string.show_guides)) {
-                    ui.storyGuides=!ui.storyGuides
-                }
+                SafeArea(editor)
                 vm.clipboard?.let { clip -> Tool(stringResource(R.string.paste)){paste(clip.first,clip.second,false)} }
             }
         }
