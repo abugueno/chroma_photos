@@ -315,7 +315,8 @@ class Studio(app: Application) : AndroidViewModel(app) {
         }
         try {
             withContext(Dispatchers.IO) { store.archive(resources,design,true) }
-            message("${design.scene.pages} archivos exportados · Guardado en Mis posts")
+            val count=design.scene.pages
+            message("${if(count==1) "1 archivo exportado" else "$count archivos exportados"} · Guardado en Mis posts")
         } catch (e: CancellationException) { throw e }
         catch (e: Exception) {
             Log.e("CHROMA","Archivo fallido",e)
