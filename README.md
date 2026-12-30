@@ -10,9 +10,9 @@ Descarga el APK de la [última versión](https://github.com/abugueno/chroma_phot
 
 ## Free Studio
 
-Al abrir la app se recupera el último proyecto. Si no queda ninguna composición, puedes elegir fotos, crear un lienzo o entrar en **Proyectos y papelera**. Si tu selección muestra herramientas de capa, pulsa **Listo** para volver al menú de creación.
+Al abrir la app se recupera el último proyecto. Si no queda ninguna composición, puedes elegir fotos, empezar con un lienzo en blanco, ver un ejemplo o entrar en **Proyectos y papelera**. Los borradores se numeran hasta que les pones un nombre. Si tu selección muestra herramientas de capa, pulsa **Listo** para volver al menú de creación.
 
-1. **CHROMA ▾ → Nuevo Free Studio** crea un lienzo vacío. Elige uno de seis formatos y entre 1 y 12 páginas. **CHROMA ▾ → Nuevo proyecto automático** crea un diseño con hasta 12 fotos.
+1. **CHROMA ▾ → Nuevo lienzo** crea un lienzo vacío. Elige uno de seis formatos y entre 1 y 12 páginas. **CHROMA ▾ → Nuevo proyecto automático** crea un diseño con hasta 12 fotos.
 2. **Foto** añade una imagen del selector de Android al proyecto actual, incluidos PNG transparentes. **Fotos** muestra las del proyecto y permite añadir varias, colocarlas o quitarlas. El límite es de 24 imágenes distintas por proyecto.
 3. **Texto** permite añadir títulos y párrafos con saltos manuales. Elige entre 12 estilos de letra o importa una fuente TTF u OTF de hasta 8 MB.
 4. **Más** reúne **Stickers**, **Forma** (13 geometrías), **Fondo**, **Textura** y **SVG**. El fondo se aplica a una página o a todo el carrusel, con una muestra o un valor hexadecimal. Las texturas son papel, rayado y arañazos. Los SVG deben ser estáticos y de hasta 2 MB.
@@ -104,7 +104,7 @@ Los proyectos ocupan espacio local y se pierden al desinstalar o borrar datos. E
 
 ## Historias
 
-Elige **Historia** en **Nuevo Free Studio** para abrir una página de 1080 × 1920. Añade o reordena páginas en el editor. Activa **Mostrar guías** para dejar espacio en los bordes superior e inferior. Las guías solo aparecen en el editor. En **Vista previa**, toca a la izquierda o derecha para pasar de una historia a otra. **Exportar** guarda un JPG por historia y permite elegir solo la página activa.
+Elige **Historia** en **Nuevo lienzo** para abrir una página de 1080 × 1920. Añade o reordena páginas en el editor. Activa **Mostrar guías** para dejar espacio en los bordes superior e inferior. Las guías solo aparecen en el editor. En **Vista previa**, toca a la izquierda o derecha para pasar de una historia a otra. **Exportar** guarda un JPG por historia y permite elegir solo la página activa.
 
 ### Video
 

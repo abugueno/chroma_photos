@@ -24,10 +24,9 @@
     <string name="unlock">Unlock</string>
     <string name="swap">Swap with…</string>
     <string name="editorial_design">Editorial design</string>
-    <string name="new_free_studio">New Free Studio</string>
     <string name="editor_gestures">Editor gestures</string>
     <string name="image_limit">Each project can hold up to 24 images</string>
-    <string name="import_count_invalid">Choose 1 to 12 photos. Your current design is unchanged.</string>
+    <string name="import_count_invalid">Choose 1 to 12 photos.</string>
     <string name="copy_created">Copy created</string>
     <string name="opening_project">Opening project</string>
     <string name="what_to_create">What do you want to create?</string>
@@ -444,6 +443,11 @@
     <string name="sticker_route">Route</string>
     <string name="sticker_wave">Wave</string>
     <string name="sticker_stamp">Stamp</string>
+    <string name="choose_photos_note">CHROMA makes a design with them. You can change it afterwards.</string>
+    <string name="blank_canvas">Blank canvas</string>
+    <string name="new_canvas">New canvas</string>
+    <string name="see_example">See an example</string>
+    <string name="draft_number">Draft %1$d</string>
     <plurals name="import_question">
         <item quantity="one">Import %1$d photo?</item>
         <item quantity="other">Import %1$d photos?</item>

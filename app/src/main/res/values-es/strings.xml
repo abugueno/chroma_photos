@@ -24,10 +24,9 @@
     <string name="unlock">Desbloquear</string>
     <string name="swap">Intercambiar</string>
     <string name="editorial_design">Diseño editorial</string>
-    <string name="new_free_studio">Nuevo Free Studio</string>
     <string name="editor_gestures">Gestos del editor</string>
     <string name="image_limit">Límite de 24 imágenes por proyecto</string>
-    <string name="import_count_invalid">Selecciona de 1 a 12 fotos. Se conserva el diseño actual.</string>
+    <string name="import_count_invalid">Selecciona de 1 a 12 fotos.</string>
     <string name="copy_created">Copia creada</string>
     <string name="opening_project">Abriendo proyecto</string>
     <string name="what_to_create">¿Qué quieres crear?</string>
@@ -444,6 +443,11 @@
     <string name="sticker_route">Ruta</string>
     <string name="sticker_wave">Ola</string>
     <string name="sticker_stamp">Sello</string>
+    <string name="choose_photos_note">CHROMA crea un diseño con ellas. Puedes cambiarlo después.</string>
+    <string name="blank_canvas">Lienzo en blanco</string>
+    <string name="new_canvas">Nuevo lienzo</string>
+    <string name="see_example">Ver un ejemplo</string>
+    <string name="draft_number">Borrador %1$d</string>
     <plurals name="import_question">
         <item quantity="one">¿Importar %1$d foto?</item>
         <item quantity="many">¿Importar %1$d fotos?</item>

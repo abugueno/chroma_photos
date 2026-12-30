@@ -24,6 +24,9 @@ class StudioTest {
         studio = Studio(RuntimeEnvironment.getApplication())
         studio.start()
         settle()
+        assertNull("the first start asks what to create",studio.draft)
+        studio.example()
+        settle()
     }
     private fun settle() {
         val limit = System.currentTimeMillis()+20_000
@@ -54,7 +57,43 @@ class StudioTest {
             ExportGaps(listOf(2,3),2).message(resources))
     }
 
-    @Test fun firstStartIsSaved() {
+    @Test fun draftsAreNumberedUntilTheyGetAName() {
+        val resources=RuntimeEnvironment.getApplication().resources
+        fun titles()=studio.store.entries(false).sortedBy { it.id }.map { it.title(resources) }
+        studio.create(studio.album!!,studio.draft!!.scene)
+        studio.work { studio.persist() }
+        settle()
+        assertEquals(listOf("Borrador 1","Borrador 2"),titles())
+        // A backup that cannot be read must not use up a number.
+        val broken=File(RuntimeEnvironment.getApplication().cacheDir,"broken.zip").apply { writeText("no") }
+        studio.restore(Uri.fromFile(broken))
+        settle()
+        assertEquals(2,titles().size)
+        studio.store.describe(studio.store.entries(false).minBy { it.id },"Lisboa",false)
+        studio.create(studio.album!!,studio.draft!!.scene)
+        studio.work { studio.persist() }
+        settle()
+        assertEquals(listOf("Lisboa","Borrador 2","Borrador 3"),titles())
+        // Drafts from earlier versions have no number.
+        studio.store.save(5,studio.album!!,studio.draft!!,0)
+        assertNull(studio.store.entries(false).first { it.id==5L }.title(resources))
+        studio.store.archive(studio.album!!,studio.draft!!,true)
+        assertNull(studio.store.entries(true).single().title(resources))
+    }
+
+    @Test fun startupRunsEvenIfAPickerResultGetsAhead() {
+        val late=Studio(RuntimeEnvironment.getApplication())
+        late.import(listOf(Uri.fromFile(File("/missing.jpg"))))
+        assertTrue(late.busy)
+        late.start()
+        val limit=System.currentTimeMillis()+20_000
+        do { shadowOf(Looper.getMainLooper()).idle(); Thread.sleep(5) } while(late.busy && System.currentTimeMillis()<limit)
+        assertTrue(late.ready)
+        assertEquals(studio.project,late.project)
+        assertNotNull(late.draft)
+    }
+
+    @Test fun exampleIsSaved() {
         assertNotNull(studio.draft)
         assertTrue(studio.project in studio.store.ids())
     }
