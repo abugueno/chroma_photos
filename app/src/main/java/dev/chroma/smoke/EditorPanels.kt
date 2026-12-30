@@ -8,6 +8,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 
@@ -26,6 +27,7 @@ fun EditorPanels(editor:Editor,pick:Pickers) {
                         "bg" -> stringResource(R.string.background); "auto" -> stringResource(R.string.automatic_design); "add" -> stringResource(R.string.add); else -> stringResource(R.string.studio)
                     },fontWeight=FontWeight.Bold)
                     Spacer(Modifier.weight(1f))
+                    if(panel=="strip") TextButton(onClick={dialog="photos"}){Text(stringResource(R.string.photos_count,album.images.size),color=Color.White)}
                     TextButton(onClick={panel=""}){Text(stringResource(R.string.done))}
                 }
                 ToolPanel(editor,pick)
@@ -83,7 +85,7 @@ private fun ToolPanel(editor:Editor,pick:Pickers) {
                     val p=current.second-canvasOrigin
                     val f=frame()
                     val at=Offset(f.worldX(p.x),f.worldY(p.y))
-                    if(p.x in 0f..f.w && p.y in 0f..f.h && at.x in 0f..scene.pages.toFloat() && at.y in 0f..ratio) {
+                    if(p.x in 0f..f.w && p.y in 0f..viewport.height.toFloat() && at.x in 0f..scene.pages.toFloat() && at.y in 0f..ratio) {
                         vm.page=f.page(p.x)
                         placePhoto(current.first,at)
                         tick()
@@ -165,7 +167,7 @@ private fun SelectionTools(editor:Editor,node:Node) {
         val singlePhoto=editable && (ids.size==1 || node.isPhotoSlot) && node.kind==Kind.PHOTO
         val canSwap=singlePhoto && scene.nodes.count { it.kind==Kind.PHOTO && !it.locked }>1
         Dock {
-            DockItem(Glyph.Done,if(crop) stringResource(R.string.finished) else stringResource(R.string.done),true){if(crop) cropTarget=-1 else clear()}
+            DockItem(Glyph.Done,if(crop) stringResource(R.string.finished) else stringResource(R.string.done),main=true){if(crop) cropTarget=-1 else clear()}
             if(crop) {
                 DockItem(Glyph.Plus,stringResource(R.string.zoom_in)){change(node.copy(zoom=(node.zoom+.25f).coerceAtMost(4f)));cropTarget=index}
                 DockItem(Glyph.Minus,stringResource(R.string.zoom_out)){change(node.copy(zoom=(node.zoom-.25f).coerceAtLeast(1f)));cropTarget=index}
@@ -242,13 +244,13 @@ private fun SelectionTools(editor:Editor,node:Node) {
 private fun CreateTools(editor:Editor,pick:Pickers) {
     with(editor) {
         Dock {
-            DockItem(Glyph.Photo,stringResource(R.string.add_photo),true){
+            DockItem(Glyph.Photo,stringResource(R.string.add_photo)){
                 if(album.images.size>=24) message(R.string.image_limit)
                 else pick.photo()
             }
-            if(album.images.isNotEmpty()) DockItem(Glyph.Album,stringResource(R.string.album)){panel="strip"}
+            DockItem(Glyph.Video,if(vm.page in scene.videos) stringResource(R.string.edit_video) else stringResource(R.string.add_video_short)){dialog="video"}
             DockItem(Glyph.Type,stringResource(R.string.text)){dialog="text"}
-            DockItem(Glyph.Pages,stringResource(R.string.pages)){panel="pages"}
+            DockItem(Glyph.Album,stringResource(R.string.album)){if(album.images.isEmpty()) dialog="photos" else panel="strip"}
             DockItem(Glyph.More,if(panel=="more") stringResource(R.string.less) else stringResource(R.string.more),panel=="more"){
                 panel=if(panel=="more") "" else "more"
             }
@@ -266,6 +268,9 @@ private fun CreateTools(editor:Editor,pick:Pickers) {
             }
             Tools {
                 Tool(stringResource(R.string.automatic_design)){panel="auto"}
+                if(scene.mode==ProjectMode.STORY) Tool(stringResource(if(ui.storyGuides) R.string.hide_guides else R.string.show_guides)) {
+                    ui.storyGuides=!ui.storyGuides
+                }
                 vm.clipboard?.let { clip -> Tool(stringResource(R.string.paste)){paste(clip.first,clip.second,false)} }
             }
         }

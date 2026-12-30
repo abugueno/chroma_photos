@@ -69,7 +69,8 @@ fun BoxScope.CarouselCanvas(editor:Editor,preview:(Int)->Bitmap,modifier:Modifie
         val onPage=scene.nodes.count { it.visible(vm.page) && !it.hidden }
         val description=stringResource(R.string.canvas_description,vm.page+1,scene.pages,
             pluralStringResource(R.plurals.layer_count,onPage,onPage))
-        Canvas(modifier.fillMaxSize().semantics { contentDescription=description }.onGloballyPositioned { canvasOrigin=it.positionInRoot() }.onSizeChanged { viewport=it }
+        val inset=with(androidx.compose.ui.platform.LocalDensity.current) { 56.dp.roundToPx() }
+        Canvas(modifier.fillMaxSize().semantics { contentDescription=description }.onGloballyPositioned { canvasOrigin=it.positionInRoot() }.onSizeChanged { viewport=it;ui.inset=min(inset,it.height/3) }
             .pointerInput(key,album,busy,grid,multi,vm.project,swapping) {
                 if(busy || swapping) return@pointerInput
                 fun hit(p:Offset):Int {
