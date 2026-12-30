@@ -35,6 +35,30 @@ internal fun Scene.forOutput():Scene {
     return withRetainedLayers(nodes.withIndex().filterNot { it.value.kind==Kind.SLOT })
 }
 
+/** What an export would leave out: pages without content, numbered from 1, and windows without a photo. */
+internal data class ExportGaps(val blank:List<Int>,val windows:Int) {
+    val any get()=blank.isNotEmpty() || windows>0
+    fun message()=listOfNotNull(
+        when(blank.size) {
+            0 -> null
+            1 -> "La página ${blank.single()} está vacía."
+            else -> "Páginas vacías: ${blank.joinToString(", ")}."
+        },
+        when(windows) {
+            0 -> null
+            1 -> "Hay 1 espacio sin foto y no aparecerá en la exportación."
+            else -> "Hay $windows espacios sin foto y no aparecerán en la exportación."
+        }).joinToString("\n\n")
+}
+
+internal fun Scene.exportGaps(pageIndex:Int?):ExportGaps {
+    val exported=exportPages(pageIndex).sorted()
+    val shown=nodes.filter { !it.hidden && it.opacity>0f }
+    return ExportGaps(
+        exported.filter { page -> page !in videos && shown.none { it.kind!=Kind.SLOT && it.visible(page) } }.map { it+1 },
+        shown.count { node -> node.kind==Kind.SLOT && exported.any(node::visible) })
+}
+
 internal fun Scene.fillSlot(index:Int,photo:Photo):Scene {
     val window = nodes.getOrNull(index) ?: return this
     if (!window.isPhotoSlot || window.locked ||

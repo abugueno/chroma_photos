@@ -73,6 +73,21 @@ class ResourceCatalogTest {
         assertEquals(2,scene.nodes.count { it.kind==Kind.SLOT })
     }
 
+    @Test fun exportGapsReportBlankPagesAndUnfilledWindows() {
+        val photo=Node(Photo(0,1f,0),.1f,.1f,.5f,.5f)
+        val slot=photo.copy(x=1.1f,kind=Kind.SLOT)
+        val scene=Scene(4,0,listOf(photo,slot,photo.copy(x=2.1f,hidden=true)),0,Format.STORY,mode=ProjectMode.STORY,
+            videos=mapOf(3 to VideoClip("file:///sample",2000,1f,false,layer=0)))
+        assertEquals(ExportGaps(listOf(2,3),1),scene.exportGaps(null))
+        assertEquals("Páginas vacías: 2, 3.\n\nHay 1 espacio sin foto y no aparecerá en la exportación.",
+            scene.exportGaps(null).message())
+        assertFalse(scene.exportGaps(0).any)
+        assertEquals(ExportGaps(listOf(2),1),scene.exportGaps(1))
+        assertFalse(scene.exportGaps(3).any)
+        // A photo crossing the seam fills both pages; a hidden window was left out on purpose.
+        assertFalse(Scene(2,0,listOf(photo.copy(x=.7f),slot.copy(hidden=true)),0,Format.PORTRAIT).exportGaps(null).any)
+    }
+
     @Test fun gridAddsAPageWithinTheLimitWithoutChangingExistingLayers() {
         val grid=ResourceCatalog.entries.first { it.category==ResourceCategory.GRID }
         val existing=Node(Photo(0,1f,0),.8f,.2f,.4f,.3f)

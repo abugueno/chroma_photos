@@ -164,16 +164,34 @@ private fun ImportDialog(vm:Studio) {
     )
 }
 
+private const val NO_GAPS=-2
+private const val ALL_PAGES=-1
+
 @Composable
 private fun EditorScreen(editor:Editor,snackbar:SnackbarHostState,automatic:()->Unit,create:()->Unit,library:()->Unit,export:(Int?)->Unit) {
     with(editor) {
         val stories=scene.mode==ProjectMode.STORY
         var showExport by rememberSaveable { mutableStateOf(false) }
+        var gapsPage by rememberSaveable { mutableIntStateOf(NO_GAPS) }
+        // Blank pages and unfilled windows are easy to miss, so they are confirmed first.
+        fun request(page:Int?) {
+            if(scene.exportGaps(page).any) gapsPage=page ?: ALL_PAGES else export(page)
+        }
+        if(gapsPage!=NO_GAPS) {
+            val page=gapsPage.takeIf { it>=0 }
+            AlertDialog(onDismissRequest={gapsPage=NO_GAPS},title={Text("Falta contenido")},
+                text={Text(scene.exportGaps(page).message())},
+                confirmButton={TextButton(onClick={gapsPage=NO_GAPS;export(page)}) { Text("Exportar igual") }},
+                dismissButton={TextButton(onClick={gapsPage=NO_GAPS}) { Text("Volver al editor") }})
+        }
         if(showExport && stories) AlertDialog(
             onDismissRequest={showExport=false},title={Text("Exportar historias")},
             text={Text("Cada página se guarda por separado como JPG o MP4.")},
-            confirmButton={TextButton(onClick={showExport=false;export(null)}) { Text("Todas") }},
-            dismissButton={TextButton(onClick={showExport=false;export(vm.page)}) { Text("Solo esta página") }})
+            confirmButton={TextButton(onClick={showExport=false;request(null)}) { Text("Todas") }},
+            dismissButton={
+                TextButton(onClick={showExport=false}) { Text("Cancelar") }
+                TextButton(onClick={showExport=false;request(vm.page)}) { Text("Solo esta página") }
+            })
         val insert=rememberLauncherForActivityResult(PickVisualMedia()) { insertResource(it,false) }
         val vectorPicker=rememberLauncherForActivityResult(OpenDocument()) { insertResource(it,true) }
         val chooseReference=editorDialogs(editor)
@@ -189,11 +207,12 @@ private fun EditorScreen(editor:Editor,snackbar:SnackbarHostState,automatic:()->
         }
         Scaffold(snackbarHost = { SnackbarHost(snackbar) },containerColor=CanvasBg) { padding ->
             Column(Modifier.padding(padding).fillMaxSize(),horizontalAlignment=Alignment.CenterHorizontally) {
-                Row(Modifier.fillMaxWidth().padding(horizontal=8.dp).horizontalScroll(rememberScrollState()),
-                    verticalAlignment=Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().padding(horizontal=8.dp),verticalAlignment=Alignment.CenterVertically) {
+                    // Only this part scrolls, so Exportar stays on screen with narrow phones or large text.
+                    Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()),verticalAlignment=Alignment.CenterVertically) {
                     var menu by remember { mutableStateOf(false) }
                     Box {
-                        TextButton(onClick={menu=true}) { Text("CHROMA ▾",color=Lime,fontWeight=FontWeight.Black,letterSpacing=1.sp) }
+                        TextButton(onClick={menu=true},contentPadding=PaddingValues(horizontal=6.dp)) { Text("CHROMA ▾",color=Lime,fontWeight=FontWeight.Black,letterSpacing=1.sp) }
                         DropdownMenu(expanded=menu,onDismissRequest={menu=false}) {
                             DropdownMenuItem(text={Text("Gestos del editor")},onClick={menu=false;dialog="gestures"})
                             if(!stories) DropdownMenuItem(text={Text("Formato · ${scene.format.label}")},enabled=!fixed,onClick={menu=false;clear();panel="format"})
@@ -213,9 +232,10 @@ private fun EditorScreen(editor:Editor,snackbar:SnackbarHostState,automatic:()->
                     IconButton(modifier=Modifier.semantics { contentDescription="Rehacer" },enabled=vm.redo.isNotEmpty() && !busy,onClick={
                         travel(true)
                     }){Text("↷",fontSize=26.sp)}
-                    TextButton(enabled=!busy,onClick=library) { Text("Proyectos",color=Color.White) }
-                    Button(enabled=!busy,onClick={if(stories && scene.pages>1) showExport=true else export(null)},
-                        contentPadding=PaddingValues(horizontal=12.dp)) {Text("Exportar")}
+                    TextButton(enabled=!busy,onClick=library,contentPadding=PaddingValues(horizontal=6.dp)) { Text("Proyectos",color=Color.White) }
+                    }
+                    Button(enabled=!busy,onClick={if(stories && scene.pages>1) showExport=true else request(null)},
+                        contentPadding=PaddingValues(horizontal=12.dp)) {Text("Exportar",softWrap=false)}
                 }
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal=8.dp),
                     verticalAlignment=Alignment.CenterVertically) {

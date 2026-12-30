@@ -18,7 +18,7 @@ Al abrir la app se recupera el último proyecto. Si no queda ninguna composició
 6. Usa dos dedos para recorrer o ampliar el lienzo y **Ajustar** para ver el carrusel completo. Un toque breve con dos dedos deshace y con tres rehace. **CHROMA ▾ → Gestos del editor** los resume.
 7. Mantén pulsada una capa para abrir **Más**. Activa **Selección** y toca otras capas para agruparlas, alinearlas o moverlas juntas. También puedes duplicar, copiar, bloquear, ocultar, reordenar o eliminar. **Alinear** incluye distribución para tres o más elementos. **Copiar** y **Pegar** funcionan entre proyectos durante la misma sesión, sin usar el portapapeles del sistema.
 8. **Páginas** permite duplicar, añadir al final o eliminar la página actual. Mantén pulsada una miniatura y arrástrala para cambiar el orden. **CHROMA ▾ → Formato** conserva la posición relativa de los elementos.
-9. **Vista previa** simula la publicación sin subir nada. **Exportar** guarda un JPG por página en Pictures/CHROMA desde Android 10 y una copia editable en **Mis posts**. En versiones anteriores de Android se solicita una carpeta. Las guías y el zoom de la vista no afectan a la salida.
+9. **Vista previa** simula la publicación sin subir nada. **Exportar** guarda un JPG por página en Pictures/CHROMA desde Android 10 y una copia editable en **Mis posts**. Si hay páginas vacías o espacios sin foto, CHROMA avisa antes de exportar. En versiones anteriores de Android se solicita una carpeta. Las guías y el zoom de la vista no afectan a la salida.
 
 El historial de deshacer y rehacer conserva hasta 40 estados durante la sesión. Los cambios se guardan automáticamente.
 
