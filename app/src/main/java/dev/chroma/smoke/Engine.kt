@@ -362,12 +362,17 @@ fun Scene.sequence(order:List<Int>):Scene {
     val maxRoll=nodes.maxOfOrNull { it.roll } ?: 0
     val pieces=nodes.map { n ->
         val extra=abs(sin(n.tilt*PI/180)).toFloat()*n.h/2
-        // A layer left outside every page stays with the nearest one instead of being deleted.
-        val home=if((0 until pages).none(n::visible)) (n.x+n.w/2).toInt().coerceIn(0,pages-1) else -1
+        // A layer left outside the canvas stays beside it, whole, so that it can be dragged back.
+        if((0 until pages).none(n::visible)) {
+            val half=(abs(cos(n.tilt*PI/180))*n.w/2+abs(sin(n.tilt*PI/180))*n.h/2).toFloat()
+            val middle=n.x+n.w/2
+            if(min(middle+half,n.x+n.clipMax)<=1e-4f) return@map listOf(n)
+            if(max(middle-half,n.x+n.clipMin)>=pages-1e-4f) return@map listOf(n.copy(x=n.x+order.size-pages))
+        }
         runs.mapIndexedNotNull { k,run ->
             val start=order[run.first]
             val end=order[run.last]+1
-            if(home !in start until end && (start until end).none(n::visible)) return@mapIndexedNotNull null
+            if((start until end).none(n::visible)) return@mapIndexedNotNull null
             val l=if(n.x-extra<start && run.first>0) max(n.clipMin,start-n.x) else n.clipMin
             val r=if(n.x+n.w+extra>end && run.last<order.lastIndex) min(n.clipMax,end-n.x) else n.clipMax
             n.copy(x=n.x+(run.first-start),clipMin=l,clipMax=r,

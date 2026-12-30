@@ -105,7 +105,11 @@ private fun verifyGeometry() {
     check(!upright.copy(x=1.2f).visible(0) && upright.copy(x=.75f).visible(0))
     check(guide.copy(x=.6f,w=.3f,h=1f,tilt=90f).visible(1) && !guide.copy(x=1f,w=1f,tilt=0f).visible(0))
     val outside = Scene(2,0,listOf(guide,upright.copy(x=-.765f)),1,Format.SQUARE)
-    check(outside.sequence(listOf(1,0)).nodes.any { it.tilt==90f } && outside.sequence(listOf(1)).nodes.none { it.tilt==90f })
+    for(order in listOf(listOf(1,0),listOf(1),listOf(0,0,1))) check(outside.sequence(order).nodes.count { it==outside.nodes[1] }==1)
+    // Also on the right, and for a photo already split by an earlier change of pages.
+    val beside = outside.copy(nodes=listOf(upright.copy(x=2f),guide.copy(x=-.7f,w=2f,clipMax=.5f)))
+    val kept = beside.sequence(listOf(1,0,1)).nodes
+    check(kept==listOf(upright.copy(x=3f),beside.nodes[1]) && kept.none { n -> (0..2).any(n::visible) })
     val withText = group.copy(nodes=group.nodes+guide.copy(kind=Kind.TEXT,text="a"))
     check(withText.swap(1,3)==withText && withText.swap(3,1)==withText)
     val swapped = group.swap(1,2)
