@@ -94,7 +94,7 @@ val renderer = RenderEngine { canvas, width, scene, page, image ->
     canvas.save()
     canvas.clipRect(0f,0f,width,width*scene.format.height)
     canvas.drawColor(scene.backgrounds[page] ?: scene.background)
-    for (n in scene.nodes.filter { !it.hidden && (it.visible(page) || ((it.frame != Frame.NONE || it.finish.shadow>0f) && it.x < page+1.08f && it.x+it.w > page-.08f)) }) {
+    for (n in scene.nodes.filter { !it.hidden && it.visible(page,if(it.frame != Frame.NONE || it.finish.shadow>0f) max(.08f,.02f*(it.w+it.h)+.05f*min(it.w,it.h)) else 0f) }) {
         val x = (n.x-page)*width
         val y = n.y*width
         val w = n.w*width

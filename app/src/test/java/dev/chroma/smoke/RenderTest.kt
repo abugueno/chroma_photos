@@ -136,4 +136,14 @@ class RenderTest {
         cached(3); cached(1)
         assertEquals("the oldest is evicted",4,loads)
     }
+
+    @Test fun shadowOfATiltedLayerReachesTheNextPage() {
+        val red=Bitmap.createBitmap(10,10,Bitmap.Config.ARGB_8888).apply { eraseColor(Color.RED) }
+        // Turned on its side, the photo starts exactly where the second page does.
+        val node=Node(Photo(0,1f,0),1.125f,.125f,.5f,.75f,tilt=90f,finish=Finish(shadow=1f))
+        val out=Bitmap.createBitmap(200,200,Bitmap.Config.ARGB_8888)
+        renderer.draw(Canvas(out),200f,Scene(2,Color.WHITE,listOf(node),0,Format.SQUARE),0) { red }
+        assertTrue((0 until 200).any { Color.red(out.getPixel(199,it))<240 })
+        assertEquals(Color.WHITE,out.getPixel(100,100))
+    }
 }

@@ -99,6 +99,21 @@ private fun verifyGeometry() {
     check(kotlin.math.abs(thirds.node.x-1f/3)<1e-5 && kotlin.math.abs(thirds.node.y-2f/3)<1e-5)
     check(single.align(0,guide.copy(x=.248f),0,4,.01f).vertical==.25f)
     check(group.swap(0,1)==group && group.varyUnlocked(2).nodes.first()==pinned)
+    // Upright, this layer takes up .25 to .75 of the first page.
+    val upright = guide.copy(x=.05f,y=.2f,w=.9f,h=.5f,tilt=90f)
+    check(upright.visible(0) && !upright.visible(1) && !upright.copy(x=.25f).visible(1) && upright.copy(x=.35f).visible(1))
+    check(!upright.copy(x=1.2f).visible(0) && upright.copy(x=.75f).visible(0))
+    check(guide.copy(x=.6f,w=.3f,h=1f,tilt=90f).visible(1) && !guide.copy(x=1f,w=1f,tilt=0f).visible(0))
+    val outside = Scene(2,0,listOf(guide,upright.copy(x=-.765f)),1,Format.SQUARE)
+    for(order in listOf(listOf(1,0),listOf(1),listOf(0,0,1))) check(outside.sequence(order).nodes.count { it==outside.nodes[1] }==1)
+    // Also on the right, and for a photo already split by an earlier change of pages.
+    val beside = outside.copy(nodes=listOf(upright.copy(x=2f),guide.copy(x=-.7f,w=2f,clipMax=.5f)))
+    val kept = beside.sequence(listOf(1,0,1)).nodes
+    check(kept==listOf(upright.copy(x=3f),beside.nodes[1]) && kept.none { n -> (0..2).any(n::visible) })
+    val split = Scene(3,0,listOf(guide.copy(x=.5f,w=2f,h=.5f)),1,Format.SQUARE).sequence(listOf(0,2,1))
+    val hiddenByTurning = split.copy(nodes=split.nodes.map { it.copy(tilt=90f) })
+    val piece = hiddenByTurning.nodes.first { n -> (0..2).none(n::visible) }
+    check(piece in hiddenByTurning.sequence(listOf(2,1,0)).nodes)
     val withText = group.copy(nodes=group.nodes+guide.copy(kind=Kind.TEXT,text="a"))
     check(withText.swap(1,3)==withText && withText.swap(3,1)==withText)
     val swapped = group.swap(1,2)
