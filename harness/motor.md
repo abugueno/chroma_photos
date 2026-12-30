@@ -4,17 +4,19 @@
 - El mismo código dibuja el editor, la vista previa y la exportación. Lo que ayuda a editar (selección, cuadrícula, marcas) se dibuja aparte y nunca llega al archivo.
 - `Node.visible(page)` decide qué se dibuja y qué se exporta. Un error ahí hace desaparecer contenido.
 - Sombras y marcos se dibujan un poco fuera de la capa. Prueba con capas giradas, junto al borde de una página y divididas.
-- Cambiar, duplicar o borrar páginas no puede borrar una capa que la persona no ha borrado.
+- Reordenar o duplicar páginas no pierde capas. Eliminar una página quita solo lo que está únicamente en ella: lo que ocupa otras páginas o quedó fuera del lienzo se conserva.
 
 ## Si cambias el dibujo o la geometría
 
-Compara con `main`:
+Compara con el punto de `main` del que salió tu rama:
 
 ```sh
 bash tools/compare-render.sh
 ```
 
-Dibuja 500 capas al azar con las dos versiones y dice qué imágenes cambian. Que cambie alguna no es un error, pero explica cada diferencia en el PR.
+Dibuja 500 capas al azar con las dos versiones, incluidos tus cambios sin confirmar, y dice qué imágenes cambian. Que cambie alguna no es un error, pero explica cada diferencia en el PR.
+
+No cubre reordenar páginas, cambiar de formato ni los diseños automáticos. Eso necesita sus propias pruebas.
 
 ## Proyectos guardados
 

@@ -132,4 +132,4 @@ El script ejecuta las pruebas y lint, y funciona en macOS y Linux. Respeta JAVA_
 
 CHROMA se distribuye con la [licencia MIT](LICENSE). Las bibliotecas de terceros, incluido ML Kit de Google, conservan sus propias condiciones.
 
-[Prueba de la 0.15 en Android](docs/versions/V0.15-PRUEBA.md) · [Plan 0.15](docs/versions/V0.15.md) · [Referencias creativas](docs/research/REFERENCIAS.md) · [Guía para continuar](docs/MODEL_HANDOFF.md)
+[Prueba de la 0.15 en Android](docs/versions/V0.15-PRUEBA.md) · [Plan 0.15](docs/versions/V0.15.md) · [Referencias creativas](docs/research/REFERENCIAS.md)

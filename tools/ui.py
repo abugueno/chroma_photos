@@ -9,15 +9,18 @@ import xml.etree.ElementTree as ET
 LIMIT = 12
 
 
-def adb(*args):
-    return subprocess.run(["adb", *args], capture_output=True, timeout=30).stdout
+def adb(*args, check=True):
+    done = subprocess.run(["adb", *args], capture_output=True, timeout=30)
+    if check and done.returncode:
+        sys.exit(f"adb {' '.join(args)}: {done.stderr.decode(errors='replace').strip()}")
+    return done.stdout
 
 
 def screen():
     adb("shell", "rm", "-f", "/data/local/tmp/ui.xml")
-    adb("shell", "uiautomator", "dump", "/data/local/tmp/ui.xml")
+    adb("shell", "uiautomator", "dump", "/data/local/tmp/ui.xml", check=False)
     try:
-        root = ET.fromstring(adb("exec-out", "cat", "/data/local/tmp/ui.xml"))
+        root = ET.fromstring(adb("exec-out", "cat", "/data/local/tmp/ui.xml", check=False))
     except ET.ParseError:
         return []
     found = []
@@ -30,12 +33,15 @@ def screen():
 
 
 def wait(start):
+    """El texto exacto o, si no está, el único que empieza así."""
     end = time.time() + LIMIT
     while True:
         now = screen()
-        for item in now:
-            if item[0].startswith(start):
-                return item
+        found = [item for item in now if item[0] == start] or [item for item in now if item[0].startswith(start)]
+        if len({text for text, _, _ in found}) > 1:
+            sys.exit(f"{start!r} puede ser {sorted({text for text, _, _ in found})}. Escribe más texto.")
+        if found:
+            return found[0]
         if time.time() > end:
             sys.exit(f"No aparece {start!r}. En pantalla: {[text for text, _, _ in now]}")
 

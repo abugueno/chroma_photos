@@ -1,5 +1,7 @@
 # Relevo para implementar 0.15
 
+> Registro histórico del plan 0.15. Para trabajar hoy, empieza por [AGENTS.md](../AGENTS.md).
+
 Pega este encargo en una conversación nueva desde el repositorio que contiene el plan.
 
 > Lee docs/versions/V0.15.md y ejecuta únicamente A. Revisa git status y el estado de main, conserva cambios ajenos y trabaja en una rama propia desde main actualizado. Si el plan sigue en un PR, léelo en esa rama antes de cambiar de base. Inspecciona Engine.kt, Presets.kt y las pruebas relacionadas. Implementa el catálogo y sus pruebas sin modificar el editor ni el almacenamiento. Corre bash tests/check.sh :app:assembleDebug --console=plain. Resume archivos, resultados comprobados, pendientes y próxima tarea. Recomienda un modelo y nivel de razonamiento para la conversación siguiente. No publiques versiones ni instales en el teléfono.

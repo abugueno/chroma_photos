@@ -8,7 +8,7 @@
 - Los plurales muestran siempre `%1$d`, también en `one`. El español lleva además `many`.
 - Los textos de las plantillas («Diario de viaje») son parte del diseño y hoy solo están en español.
 
-`TextsTest` comprueba lo que se puede comprobar solo: las mismas claves y datos en los dos idiomas, textos en el código y rótulos repetidos en una misma pantalla. Si añades un botón a una barra o al menú, añade su clave a la lista de esa prueba.
+`TextsTest` comprueba las mismas claves y datos en los dos idiomas y los rótulos repetidos en una misma pantalla. También busca textos escritos en el código, aunque no reconoce todos los casos. Si añades un botón a una barra o al menú, añade su clave a la lista de esa prueba.
 
 ## Nombres acordados
 
@@ -31,7 +31,7 @@ Antes de proponer un nombre, mira qué usan otras apps y si choca con otro de la
 
 - Tienen que funcionar a 360 dp de ancho y con texto al 130 %. Lo importante no puede quedar fuera de la pantalla en una fila que se desplaza.
 - La barra inferior lleva como máximo cinco botones por fila.
-- Resalta solo lo que está elegido o la acción principal, nunca las dos cosas en el mismo grupo.
+- En los paneles nuevos resalta lo elegido o la acción principal, no las dos cosas a la vez. La barra inferior aún lo hace: no la cambies sin proponerlo.
 - Lo que sustituye o borra algo se puede deshacer o pide confirmación.
 
 ## Lectores de pantalla

@@ -15,7 +15,7 @@ CHROMA es una app de Android (Kotlin, Compose) para crear carruseles de fotos. T
 bash tests/check.sh :app:assembleDebug
 ```
 
-Ejecuta las pruebas y lint, y compila. No necesita emulador. GitHub hace lo mismo en cada PR.
+Ejecuta las pruebas y lint, y compila. No necesita emulador. En cada PR, GitHub compila además la versión publicable: añade `:app:assembleRelease` si cambias dependencias o reglas de ProGuard.
 
 ## Lo que decide una persona
 
@@ -38,7 +38,7 @@ En el PR separa lo que se comprobó de lo que no. Actualiza el README si cambia 
 
 ## Escribir
 
-- Documentos, commits, PR y comentarios del código en español, con palabras sencillas.
+- Documentos, commits, PR y comentarios de scripts en español; comentarios de Kotlin en inglés. Siempre con palabras sencillas.
 - El repositorio es público: nada de datos personales, números de serie ni material de otros proyectos.
 - Un `@nombre` en GitHub avisa a esa persona. Úsalo solo si quieres avisarla.
 - Estos archivos describen cómo se trabaja hoy. Si algo cambia, corrígelos en el mismo PR y borra lo que ya no valga.

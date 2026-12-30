@@ -34,13 +34,13 @@ class TextsTest {
 
     @Test fun visibleTextsAreNotWrittenInTheCode() {
         val accent=Regex("\"[^\"]*[áéíóúñÁÉÍÓÚÑ¿¡][^\"]*\"")
-        val label=Regex("""\b(?:Text|Tool)\("[^"$]*\p{L}{3}""")
-        val names=listOf("CHROMA","chroma.studio","+ TTF / OTF")
+        val label=Regex("""(?:\b(?:Text|Tool)\((?:text=)?|\bDockItem\([\w.]+,|contentDescription ?= ?)"[^"$]*\p{L}{3}""")
+        val names=listOf("CHROMA","CHROMA ▾","chroma.studio","+ TTF / OTF","SVG")
         val found=File("src/main/java").walk().filter { it.extension=="kt" }.flatMap { file ->
             file.readLines().mapIndexedNotNull { i,line ->
                 val code=line.substringBefore(" //")
                 // Logs are for developers, and the texts inside templates are part of the design.
-                val allowed=code.trimStart().startsWith("//") || "Log." in code || file.name=="Presets.kt" || names.any { "\"$it" in code }
+                val allowed=code.trimStart().startsWith("//") || "Log." in code || file.name=="Presets.kt" || names.any { "\"$it\"" in code }
                 if(!allowed && (accent.containsMatchIn(code) || label.containsMatchIn(code))) "${file.name}:${i+1} ${line.trim()}" else null
             }
         }.toList()
@@ -49,12 +49,16 @@ class TextsTest {
 
     @Test fun labelsOnTheSameScreenAreDifferent() {
         val always=listOf("projects","export","preview","add_video_short","add_page_short","guides","fit","layers")
+        // Buttons that change their name, such as lock and unlock, count with both.
+        val selected=always+listOf("done","more","less","transform","duplicate","delete","selection","group","ungroup",
+            "lock","unlock","hide","show","copy","align","to_front","to_back")
         val screens=mapOf(
-            "create" to always+listOf("add_photo","album","text","pages","more","less","stickers","shape","background","texture","automatic_design"),
-            "photo" to always+listOf("done","crop","effects","exchange","more","less","rotate","mask","transform","duplicate","delete",
-                "selection","lock","hide","copy","focal_point","align","to_front","to_back"),
-            "slot" to always+listOf("done","change_photo","crop","exchange","more","less"),
-            "effects" to listOf("filters","adjust","borders","textures","frames"),
+            "create" to always+listOf("add_photo","album","text","pages","more","less","stickers","shape","background","texture","automatic_design","paste"),
+            "photo" to selected+listOf("crop","effects","exchange","rotate","mask","focal_point"),
+            "slot" to selected+listOf("change_photo","crop","exchange","mask","focal_point"),
+            "empty slot" to selected+"place_photo",
+            "text or shape" to selected+listOf("edit","color","shape"),
+            "effects" to listOf("filters","adjust","borders","textures","frames","my_styles"),
             "menu" to listOf("library","from_reference","editor_gestures","automatic_design","new_canvas","new_automatic_project",
                 "edit_in_free_studio","privacy_and_licenses"))
         for((language,all) in mapOf("en" to english,"es" to spanish)) for((screen,keys) in screens) {

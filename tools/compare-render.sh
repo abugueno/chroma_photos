@@ -1,10 +1,11 @@
 #!/bin/bash
 # Dibuja las mismas capas al azar con esta copia y con otra versión, y compara las imágenes.
-# Uso: bash tools/compare-render.sh [versión]   (por defecto, origin/main)
+# Uso: bash tools/compare-render.sh [versión]   (por defecto, el punto de origin/main del que salió esta rama)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 root=$PWD
-base=${1:-origin/main}
+base=$(git rev-parse --verify "${1:-$(git merge-base HEAD origin/main)}^{commit}")
+echo "Comparo con $(git log -1 --format='%h %s' "$base")"
 source ./android-env.sh
 work=$(mktemp -d)
 trap 'git -C "$root" worktree remove --force "$work/base" 2>/dev/null || true; rm -rf "$work"' EXIT

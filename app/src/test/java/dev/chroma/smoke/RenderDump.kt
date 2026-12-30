@@ -35,8 +35,12 @@ class RenderDump {
                 val x=(if(random.nextBoolean()) edge+half else edge-half)-w/2
                 val node=Node(Photo(0,1f,0),x,(1-h)/2,w,h,tilt=tilt,kind=kind,text="Hola",
                     frame=if(kind==Kind.PHOTO) Frame.entries[random.nextInt(Frame.entries.size)] else Frame.NONE,
-                    cut=if(kind==Kind.SHAPE) Cut.entries[random.nextInt(Cut.entries.size)] else Cut.RECT,
-                    finish=Finish(shadow=if(random.nextBoolean()) 1f else 0f,border=if(random.nextBoolean()) .5f else 0f))
+                    cut=if(kind==Kind.SHAPE || random.nextInt(4)==0) Cut.entries[random.nextInt(Cut.entries.size)] else Cut.RECT,
+                    finish=Finish(shadow=if(random.nextBoolean()) 1f else 0f,border=if(random.nextBoolean()) .5f else 0f),
+                    opacity=if(random.nextInt(4)==0) .5f else 1f,
+                    contour=if(kind==Kind.PHOTO && random.nextInt(8)==0) listOf(Vertex(.1f,.1f),Vertex(.9f,.2f),Vertex(.5f,.9f)) else emptyList(),
+                    // A photo split where the pages meet, as when they are reordered.
+                    clipMin=if(random.nextInt(8)==0) 1-x else -100f,clipMax=if(random.nextInt(8)==0) 1-x else 100f)
                 for(page in 0..1) {
                     val out=Bitmap.createBitmap(side,side,Bitmap.Config.ARGB_8888)
                     renderer.draw(Canvas(out),side.toFloat(),Scene(2,Color.WHITE,listOf(node),0,Format.SQUARE),page) { red }
