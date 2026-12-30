@@ -35,7 +35,7 @@ class TextsTest {
     @Test fun visibleTextsAreNotWrittenInTheCode() {
         val accent=Regex("\"[^\"]*[áéíóúñÁÉÍÓÚÑ¿¡][^\"]*\"")
         val label=Regex("""(?:\b(?:Text|Tool)\((?:text=)?|\bDockItem\([\w.]+,|contentDescription ?= ?)"[^"$]*\p{L}{3}""")
-        val names=listOf("CHROMA","CHROMA ▾","chroma.studio","+ TTF / OTF","SVG")
+        val names=listOf("CHROMA","CHROMA ▾","chroma.studio","SVG")
         val found=File("src/main/java").walk().filter { it.extension=="kt" }.flatMap { file ->
             file.readLines().mapIndexedNotNull { i,line ->
                 val code=line.substringBefore(" //")
@@ -48,16 +48,19 @@ class TextsTest {
     }
 
     @Test fun labelsOnTheSameScreenAreDifferent() {
-        val always=listOf("projects","export","preview","add_video_short","add_page_short","guides","fit","layers")
+        val always=listOf("menu","undo","redo","projects","preview","export","previous","pages","next","add_page_short","guides","fit","layers")
         // Buttons that change their name, such as lock and unlock, count with both.
         val selected=always+listOf("done","more","less","transform","duplicate","delete","selection","group","ungroup",
             "lock","unlock","hide","show","copy","align","to_front","to_back")
         val screens=mapOf(
-            "create" to always+listOf("add_photo","album","text","pages","more","less","stickers","shape","background","texture","automatic_design","paste"),
+            "create" to always+listOf("add_photo","add_video_short","album","text","more","less","stickers","shape","background","texture","automatic_design","paste"),
             "photo" to selected+listOf("crop","effects","exchange","rotate","mask","focal_point"),
             "slot" to selected+listOf("change_photo","crop","exchange","mask","focal_point"),
             "empty slot" to selected+"place_photo",
             "text or shape" to selected+listOf("edit","color","shape"),
+            "fonts" to listOf("fonts_basic","fonts_elegant","fonts_modern","fonts_poster","fonts_hand","fonts_retro","fonts_gothic","fonts_imported",
+                "font_bold","font_serif","font_mono","font_italic","font_light","font_impact","font_condensed","font_handwritten",
+                "font_magazine","font_casual","font_dynamic","font_typewriter"),
             "effects" to listOf("filters","adjust","borders","textures","frames","my_styles"),
             "menu" to listOf("library","from_reference","editor_gestures","automatic_design","new_canvas","new_automatic_project",
                 "edit_in_free_studio","privacy_and_licenses"))

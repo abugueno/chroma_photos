@@ -72,22 +72,11 @@ fun TextInput(initial:Node?,close:()->Unit,accept:(String,Int,Float,String)->Uni
     var font by rememberSaveable { mutableIntStateOf(initial?.font ?: 0) }
     var scale by rememberSaveable { mutableFloatStateOf(1f) }
     val focus=remember { FocusRequester() }
-    val context=androidx.compose.ui.platform.LocalContext.current
-    val scope=rememberCoroutineScope()
     var typeKey by rememberSaveable { mutableStateOf(initial?.typeKey.orEmpty()) }
-    var keys by remember { mutableStateOf(ImportedFonts.keys) }
-    var invalid by remember { mutableStateOf(false) }
-    val picker=androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
-        if(uri!=null) scope.launch {
-            try {
-                typeKey=withContext(Dispatchers.IO) {
-                    requireNotNull(context.contentResolver.openInputStream(uri)).use { ImportedFonts.install(it) }
-                }
-                keys=ImportedFonts.keys
-                invalid=false
-            } catch(e:Exception) { if(e is CancellationException) throw e;invalid=true }
-        }
-    }
+    // Fonts imported with earlier versions have their own category, only if there are any.
+    val keys=remember { ImportedFonts.keys }
+    var imported by rememberSaveable { mutableStateOf(typeKey in keys) }
+    var group by rememberSaveable { mutableStateOf(Lettering.entries[font].group) }
     androidx.compose.ui.window.Dialog(close,androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth=false)) {
         Surface(Modifier.fillMaxSize(),color=CanvasBg) {
             Column(Modifier.safeDrawingPadding().imePadding().padding(horizontal=16.dp)) {
@@ -104,25 +93,29 @@ fun TextInput(initial:Node?,close:()->Unit,accept:(String,Int,Float,String)->Uni
                     Text(stringResource(R.string.size_value,(scale*100).toInt()),fontSize=13.sp)
                     Slider(scale,{scale=it},Modifier.weight(1f).padding(start=12.dp),valueRange=.5f..2f)
                 }
-                Row(verticalAlignment=Alignment.CenterVertically) {
-                    Text(if(typeKey.isEmpty()) stringResource(Lettering.entries[font].title) else stringResource(R.string.imported),Modifier.weight(1f),color=Lime)
-                    TextButton(onClick={picker.launch(arrayOf("*/*"))}){Text("+ TTF / OTF")}
-                }
-                if(invalid) Text(stringResource(R.string.invalid_font))
+                // Choosing a category or a font closes the keyboard, to leave room for the list.
                 val manager=androidx.compose.ui.platform.LocalFocusManager.current
+                FlowRow(Modifier.padding(bottom=6.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                    FontGroup.entries.forEach { g ->
+                        val on=!imported && group==g
+                        Tool(stringResource(g.title),on,selected=on) { imported=false;group=g;manager.clearFocus() }
+                    }
+                    if(keys.isNotEmpty()) Tool(stringResource(R.string.fonts_imported),imported,selected=imported) { imported=true;manager.clearFocus() }
+                }
                 LazyVerticalGrid(GridCells.Fixed(2),Modifier.weight(1f),horizontalArrangement=Arrangement.spacedBy(8.dp),
                     verticalArrangement=Arrangement.spacedBy(8.dp),contentPadding=PaddingValues(bottom=16.dp)) {
-                    items(Lettering.entries.size+keys.size) { pos ->
-                        val key=keys.getOrNull(pos).orEmpty()
-                        val i=(pos-keys.size).coerceAtLeast(0)
-                        val face=Lettering.entries[i]
+                    val faces=if(imported) emptyList() else Lettering.entries.filter { it.group==group }
+                    items(if(imported) keys.size else faces.size) { pos ->
+                        val key=if(imported) keys[pos] else ""
+                        val face=faces.getOrNull(pos)
+                        val i=face?.ordinal ?: 0
                         val selected=typeKey==key && (key.isNotEmpty() || font==i)
                         Surface(onClick={typeKey=key;font=i;manager.clearFocus()},modifier=Modifier.semantics { this.selected=selected },color=if(selected) Lime else Panel,
                             contentColor=if(selected) Color.Black else Color.White,shape=RoundedCornerShape(14.dp)) {
                             Column(Modifier.padding(12.dp)) {
-                                Text(text.trim().ifBlank { "Aa  Abc" },fontFamily=ImportedFonts[key]?.let { FontFamily(it) } ?: face.compose,fontSize=22.sp,
+                                Text(text.trim().ifBlank { "Aa  Abc" },fontFamily=face?.compose ?: ImportedFonts[key]?.let { FontFamily(it) },fontSize=22.sp,
                                     maxLines=1,overflow=TextOverflow.Ellipsis)
-                                Text(if(key.isEmpty()) stringResource(face.title) else stringResource(R.string.imported_number,pos+1),fontSize=12.sp)
+                                Text(if(face==null) stringResource(R.string.imported_number,pos+1) else face.brand ?: stringResource(face.title),fontSize=12.sp)
                             }
                         }
                     }

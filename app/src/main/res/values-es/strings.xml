@@ -307,6 +307,14 @@
     <string name="font_casual">Casual</string>
     <string name="font_dynamic">Dinámica</string>
     <string name="font_typewriter">Máquina</string>
+    <string name="fonts_basic">Básicas</string>
+    <string name="fonts_elegant">Elegantes</string>
+    <string name="fonts_modern">Modernas</string>
+    <string name="fonts_poster">Cartel</string>
+    <string name="fonts_hand">A mano</string>
+    <string name="fonts_retro">Retro</string>
+    <string name="fonts_gothic">Góticas</string>
+    <string name="fonts_imported">Importadas</string>
     <string name="focal_hint">Toca la zona que quieres conservar en el encuadre.</string>
     <string name="full_photo">Foto completa</string>
     <string name="use_auto_focus">Usar enfoque automático</string>
@@ -394,9 +402,7 @@
     <string name="hex_color">Color HEX</string>
     <string name="write_title">Escribe tu título</string>
     <string name="size_value">"Tamaño  %1$d %%"</string>
-    <string name="imported">Importada</string>
     <string name="imported_number">Importada · %1$d</string>
-    <string name="invalid_font">Elige una fuente TTF u OTF válida de hasta 8 MB.</string>
     <string name="carousel">Carrusel</string>
     <string name="canvas_format">Formato del lienzo</string>
     <string name="create_canvas">Crear lienzo</string>

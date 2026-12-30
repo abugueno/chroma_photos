@@ -1,6 +1,6 @@
 # Política de privacidad de CHROMA
 
-Última actualización: 28 de diciembre de 2026
+Última actualización: 30 de diciembre de 2026
 
 Esta política se aplica a la app para Android CHROMA (`dev.chroma.photos`), publicada por el responsable del repositorio [abugueno/chroma_photos](https://github.com/abugueno/chroma_photos).
 
@@ -10,7 +10,7 @@ CHROMA trabaja en tu dispositivo. No tiene permiso de acceso a Internet y no inc
 
 ## Qué datos usa la app
 
-- **Fotos, videos, SVG y fuentes que eliges.** Se abren con los selectores de Android, sin acceso al resto de la galería o de tus archivos. CHROMA guarda una copia en su almacenamiento privado para que el proyecto siga funcionando.
+- **Fotos, videos y SVG que eliges, y fuentes importadas con versiones anteriores.** Se abren con los selectores de Android, sin acceso al resto de la galería o de tus archivos. CHROMA guarda una copia en su almacenamiento privado para que el proyecto siga funcionando.
 - **Proyectos y posts.** Las composiciones, textos y ajustes se guardan en el mismo almacenamiento privado.
 - **Caras.** La app busca la posición de las caras para no cortarlas al encuadrar. Usa un modelo de Google ML Kit incluido en la app, que se ejecuta en el teléfono. No identifica a las personas y la app no guarda las posiciones detectadas.
 

@@ -307,6 +307,14 @@
     <string name="font_casual">Casual</string>
     <string name="font_dynamic">Dynamic</string>
     <string name="font_typewriter">Typewriter</string>
+    <string name="fonts_basic">Basic</string>
+    <string name="fonts_elegant">Elegant</string>
+    <string name="fonts_modern">Modern</string>
+    <string name="fonts_poster">Poster</string>
+    <string name="fonts_hand">Script</string>
+    <string name="fonts_retro">Retro</string>
+    <string name="fonts_gothic">Gothic</string>
+    <string name="fonts_imported">Imported</string>
     <string name="focal_hint">Tap the area you want to keep in the frame.</string>
     <string name="full_photo">Full photo</string>
     <string name="use_auto_focus">Use automatic focal point</string>
@@ -394,9 +402,7 @@
     <string name="hex_color">HEX color</string>
     <string name="write_title">Write your title</string>
     <string name="size_value">"Size  %1$d%%"</string>
-    <string name="imported">Imported</string>
     <string name="imported_number">Imported · %1$d</string>
-    <string name="invalid_font">Choose a valid TTF or OTF font of up to 8 MB.</string>
     <string name="carousel">Carousel</string>
     <string name="canvas_format">Canvas format</string>
     <string name="create_canvas">Create canvas</string>
