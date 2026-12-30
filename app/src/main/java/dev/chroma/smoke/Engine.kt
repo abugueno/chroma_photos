@@ -49,7 +49,9 @@ data class Node(val photo: Photo, val x: Float, val y: Float, val w: Float, val 
     }
     fun visible(page: Int): Boolean {
         if(x+clipMin>=page+1 || x+clipMax<=page) return false
-        val extra = abs(sin(tilt*PI/180))*h/2
+        // How much wider (or narrower, when negative) the tilted layer is on each side. Exactly 0 without tilt.
+        val a = tilt * PI / 180
+        val extra = (abs(cos(a))-1)*w/2 + abs(sin(a))*h/2
         return x-extra < page+1 && x+w+extra > page
     }
     fun move(dx: Float, dy: Float, pages: Int, format: Format) = copy(

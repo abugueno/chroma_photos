@@ -99,6 +99,11 @@ private fun verifyGeometry() {
     check(kotlin.math.abs(thirds.node.x-1f/3)<1e-5 && kotlin.math.abs(thirds.node.y-2f/3)<1e-5)
     check(single.align(0,guide.copy(x=.248f),0,4,.01f).vertical==.25f)
     check(group.swap(0,1)==group && group.varyUnlocked(2).nodes.first()==pinned)
+    // Upright, this layer takes up .25 to .75 of the first page.
+    val upright = guide.copy(x=.05f,y=.2f,w=.9f,h=.5f,tilt=90f)
+    check(upright.visible(0) && !upright.visible(1) && !upright.copy(x=.25f).visible(1) && upright.copy(x=.35f).visible(1))
+    check(!upright.copy(x=1.2f).visible(0) && upright.copy(x=.75f).visible(0))
+    check(guide.copy(x=.6f,w=.3f,h=1f,tilt=90f).visible(1) && !guide.copy(x=1f,w=1f,tilt=0f).visible(0))
     val withText = group.copy(nodes=group.nodes+guide.copy(kind=Kind.TEXT,text="a"))
     check(withText.swap(1,3)==withText && withText.swap(3,1)==withText)
     val swapped = group.swap(1,2)
