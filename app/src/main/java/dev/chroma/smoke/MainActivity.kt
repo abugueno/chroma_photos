@@ -236,17 +236,19 @@ private fun EditorScreen(editor:Editor,snackbar:SnackbarHostState,automatic:()->
                     CarouselCanvas(editor,preview)
                 }
                 Row(Modifier.fillMaxWidth().padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically) {
-                    if(stories) Text("Historias",color=Lime,modifier=Modifier.padding(end=8.dp))
+                    if(stories && scene.pages==1) Text("Historias",color=Lime,modifier=Modifier.padding(end=8.dp))
                     if(scene.pages==1 && !stories) TextButton(enabled=!fixed,onClick={clear();panel="format"}) {Text(scene.format.label,color=Lime)}
                     if(scene.pages>1) {
-                    TextButton(enabled=vm.page>0,onClick={jump(vm.page-1)}) { Text("‹",fontSize=24.sp) }
+                    TextButton(enabled=vm.page>0,onClick={jump(vm.page-1)},modifier=Modifier.width(44.dp),contentPadding=PaddingValues(0.dp)) { Text("‹",fontSize=24.sp) }
                     Text("${vm.page+1} / ${scene.pages}",fontSize=13.sp)
-                    TextButton(enabled=vm.page+1<scene.pages,onClick={jump(vm.page+1)}) { Text("›",fontSize=24.sp) }
+                    TextButton(enabled=vm.page+1<scene.pages,onClick={jump(vm.page+1)},modifier=Modifier.width(44.dp),contentPadding=PaddingValues(0.dp)) { Text("›",fontSize=24.sp) }
                     }
                     Spacer(Modifier.weight(1f))
-                    TextButton(onClick={grid=when(grid){0->3;3->4;else->0}}) {Text(if(grid==0) "Guías" else "${grid}×$grid")}
-                    TextButton(onClick={camera=CarouselCamera(scene.pages/2f,ratio/2,1f/scene.pages)}){Text("Ajustar")}
-                    TextButton(onClick={dialog="layers"}){Text("Capas")}
+                    // Tight padding keeps every action on one line on 360 dp phones.
+                    val compact=PaddingValues(horizontal=6.dp)
+                    TextButton(onClick={grid=when(grid){0->3;3->4;else->0}},contentPadding=compact) {Text(if(grid==0) "Guías" else "${grid}×$grid",softWrap=false)}
+                    TextButton(onClick={camera=CarouselCamera(scene.pages/2f,ratio/2,1f/scene.pages)},contentPadding=compact){Text("Ajustar",softWrap=false)}
+                    TextButton(onClick={dialog="layers"},contentPadding=compact){Text("Capas",softWrap=false)}
                 }
                 if(panel=="pages") CarouselStrip(scene,album,vm.page,!fixed,{vm.page=it;camera=camera.copy(x=it+.5f)}) { from,to ->
                     val order=(0 until scene.pages).toMutableList()
