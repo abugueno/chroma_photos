@@ -323,7 +323,7 @@ private fun AppearanceChoice() {
     HorizontalDivider()
     Column(Modifier.padding(horizontal=12.dp,vertical=8.dp)) {
         Text(stringResource(R.string.appearance),style=MaterialTheme.typography.labelLarge)
-        Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+        FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
             Appearance.entries.forEach { mode ->
                 val on=Appearance.current==mode
                 Tool(stringResource(mode.label),on,selected=on) { Appearance.choose(context,mode) }

@@ -177,7 +177,7 @@ Compilación verificada con `source ./android-env.sh && ./gradlew --offline :app
 
 ## 0.10 · Cambio de proyectos y herramientas contextuales
 
-En Proyectos, el borde verde identifica el borrador activo. Toca una portada, revisa las páginas y pulsa **Abrir proyecto**. En Mis posts, **Editar copia** conserva el post guardado. Al cambiar de borrador, el editor reinicia la selección, los paneles, el zoom y el historial de deshacer. Abrir un borrador existente solo actualiza el identificador activo hasta que se modifica su contenido o su página.
+En Proyectos, el borde naranja identifica el borrador activo. Toca una portada, revisa las páginas y pulsa **Abrir proyecto**. En Mis posts, **Editar copia** conserva el post guardado. Al cambiar de borrador, el editor reinicia la selección, los paneles, el zoom y el historial de deshacer. Abrir un borrador existente solo actualiza el identificador activo hasta que se modifica su contenido o su página.
 
 Toca una foto desbloqueada para recortarla o aplicar efectos. **Cambiar** permite arrastrarla a otra foto disponible. Con una sola foto aparece **Girar**. **Más** despliega máscara, ajustes, duplicar, eliminar y otras acciones. Desliza el panel hacia arriba para ver el resto.
 

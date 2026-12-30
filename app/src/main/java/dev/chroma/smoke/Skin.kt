@@ -3,6 +3,8 @@ package dev.chroma.smoke
 import android.app.UiModeManager
 import android.content.Context
 import android.os.Build
+import android.view.Window
+import android.view.WindowManager
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -16,6 +18,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.graphics.drawable.toDrawable
 import androidx.core.view.WindowInsetsControllerCompat
 
 // Drawn over photos, so it is the same in both modes.
@@ -54,6 +57,16 @@ private val LocalSkin=staticCompositionLocalOf { DarkSkin }
 
 internal val skin:Skin @Composable @ReadOnlyComposable get()=LocalSkin.current
 
+internal class ToolColors(val back:Color,val text:Color)
+
+// "on" alone marks the main action. With "selected" it is an option.
+internal fun Skin.tool(on:Boolean,option:Boolean,enabled:Boolean)=when {
+    on && option -> ToolColors(picked,onPicked)
+    !enabled -> ToolColors(soft,off)
+    on -> ToolColors(main,onMain)
+    else -> ToolColors(soft,ink)
+}
+
 // The names are saved in the phone.
 internal enum class Appearance(val label:Int) {
     AUTO(R.string.appearance_auto), LIGHT(R.string.light), DARK(R.string.dark);
@@ -66,13 +79,19 @@ internal enum class Appearance(val label:Int) {
         fun init(context:Context) {
             val name=saved(context).getString("appearance",null)
             current=entries.find { it.name==name } ?: AUTO
+            // Android does not know the choice yet if the phone was updated from Android 11.
+            if(current!=AUTO) tellAndroid(context)
         }
 
         fun choose(context:Context,mode:Appearance) {
             current=mode
             saved(context).edit().putString("appearance",mode.name).apply()
-            // Android 12 and later also use it for the launch screen.
-            if(Build.VERSION.SDK_INT>=31) context.getSystemService(UiModeManager::class.java).setApplicationNightMode(when(mode) {
+            tellAndroid(context)
+        }
+
+        // Android 12 and later also use it for the launch screen.
+        private fun tellAndroid(context:Context) {
+            if(Build.VERSION.SDK_INT>=31) context.getSystemService(UiModeManager::class.java).setApplicationNightMode(when(current) {
                 AUTO -> UiModeManager.MODE_NIGHT_AUTO
                 LIGHT -> UiModeManager.MODE_NIGHT_NO
                 DARK -> UiModeManager.MODE_NIGHT_YES
@@ -89,30 +108,42 @@ internal fun ChromaTheme(content:@Composable ()->Unit) {
         Appearance.DARK -> true
     }
     val skin=if(dark) DarkSkin else LightSkin
-    val base=if(dark) darkColorScheme() else lightColorScheme()
-    val scheme=remember(dark) {
-        base.copy(primary=skin.accent,onPrimary=if(dark) skin.onMain else Color.White,
-            background=skin.bg,onBackground=skin.ink,surface=skin.panel,onSurface=skin.ink,
-            surfaceVariant=skin.soft,onSurfaceVariant=skin.ink.copy(alpha=.78f),surfaceTint=Color.Transparent,
-            surfaceContainerLowest=skin.panel,surfaceContainerLow=skin.panel,surfaceContainer=skin.panel,
-            surfaceContainerHigh=skin.panel,surfaceContainerHighest=skin.panel,
-            // Also the empty part of sliders and progress bars.
-            secondaryContainer=skin.soft,onSecondaryContainer=skin.ink,
-            outline=skin.off,outlineVariant=skin.line,error=skin.danger,
-            inverseSurface=skin.ink,inverseOnSurface=skin.bg,inversePrimary=skin.main)
-    }
     val window=LocalActivity.current?.window
     if(window!=null) SideEffect {
-        WindowInsetsControllerCompat(window,window.decorView).apply {
-            isAppearanceLightStatusBars=!dark
-            isAppearanceLightNavigationBars=!dark
-        }
+        window.setBackgroundDrawable(skin.bg.toArgb().toDrawable())
+        window.bars(dark)
         // From Android 15 the app draws behind the bars and these do nothing.
         @Suppress("DEPRECATION")
         if(Build.VERSION.SDK_INT<35) {
             window.statusBarColor=skin.bg.toArgb()
             window.navigationBarColor=skin.panel.toArgb()
         }
+    }
+    SkinTheme(skin,content)
+}
+
+private fun Window.bars(dark:Boolean) {
+    WindowInsetsControllerCompat(this,decorView).apply {
+        isAppearanceLightStatusBars=!dark
+        isAppearanceLightNavigationBars=!dark
+    }
+}
+
+/** Fixes one of the two skins, for a screen that is always dark. */
+@Composable
+internal fun SkinTheme(skin:Skin,content:@Composable ()->Unit) {
+    val dark=skin.dark
+    val base=if(dark) darkColorScheme() else lightColorScheme()
+    val scheme=remember(skin) {
+        base.copy(primary=skin.accent,onPrimary=if(dark) skin.onMain else Color.White,
+            background=skin.bg,onBackground=skin.ink,surface=skin.panel,onSurface=skin.ink,
+            surfaceVariant=skin.soft,onSurfaceVariant=skin.ink.copy(alpha=.78f),surfaceTint=Color.Transparent,
+            surfaceContainerLowest=skin.panel,surfaceContainerLow=skin.panel,surfaceContainer=skin.panel,
+            surfaceContainerHigh=skin.panel,surfaceContainerHighest=skin.panel,
+            // Also the empty part of sliders and progress bars.
+            secondaryContainer=skin.line,onSecondaryContainer=skin.ink,
+            outline=skin.off,outlineVariant=skin.line,error=skin.danger,
+            inverseSurface=skin.ink,inverseOnSurface=skin.bg,inversePrimary=skin.main)
     }
     CompositionLocalProvider(LocalSkin provides skin) { MaterialTheme(colorScheme=scheme,content=content) }
 }
@@ -125,9 +156,13 @@ internal fun FullScreen(close:()->Unit,content:@Composable ()->Unit) {
         val dark=skin.dark
         if(window!=null) SideEffect {
             window.setDimAmount(0f)
-            WindowInsetsControllerCompat(window,window.decorView).apply {
-                isAppearanceLightStatusBars=!dark
-                isAppearanceLightNavigationBars=!dark
+            window.bars(dark)
+            // Before Android 15 a dialog only draws behind the bars if it asks to.
+            @Suppress("DEPRECATION")
+            if(Build.VERSION.SDK_INT<35) {
+                window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
+                window.statusBarColor=android.graphics.Color.TRANSPARENT
+                window.navigationBarColor=android.graphics.Color.TRANSPARENT
             }
         }
         Box(Modifier.fillMaxSize().background(skin.bg).safeDrawingPadding()) { content() }

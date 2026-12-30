@@ -173,7 +173,8 @@ internal fun StoryPreview(scene:Scene,album:Album,start:Int,close:()->Unit) {
     var page by androidx.compose.runtime.saveable.rememberSaveable {
         mutableIntStateOf(start.coerceIn(0,scene.pages-1))
     }
-    Dialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)) {
+    // Always black, like the apps that show stories.
+    SkinTheme(DarkSkin) { FullScreen(close) {
         Surface(Modifier.fillMaxSize(),color=Color.Black,contentColor=Color.White) {
             Column(Modifier.safeDrawingPadding().padding(horizontal=12.dp),
                 horizontalAlignment=Alignment.CenterHorizontally) {
@@ -208,5 +209,5 @@ internal fun StoryPreview(scene:Scene,album:Album,start:Int,close:()->Unit) {
                 }
             }
         }
-    }
+    } }
 }

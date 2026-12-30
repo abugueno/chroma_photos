@@ -29,12 +29,12 @@ fun Tools(content: @Composable RowScope.()->Unit) {
 @Composable
 // "on" alone marks the main action. With "selected" it is an option, and screen readers say if it is on.
 fun Tool(label:String,on:Boolean=false,enabled:Boolean=true,selected:Boolean?=null,spoken:String?=null,action:()->Unit) {
-    val main=on && selected==null
+    val colors=skin.tool(on,selected!=null,enabled)
     Surface(onClick=action,enabled=enabled,shape=RoundedCornerShape(12.dp),
-        color=if(main) skin.main else if(on) skin.picked else skin.soft,modifier=Modifier.padding(vertical=4.dp).height(42.dp)
+        color=colors.back,modifier=Modifier.padding(vertical=4.dp).height(42.dp)
             .semantics { if(selected!=null) this.selected=selected; if(spoken!=null) contentDescription=spoken }) {
         Box(Modifier.padding(horizontal=13.dp),contentAlignment=Alignment.Center) {
-            Text(label,color=if(main) skin.onMain else if(on) skin.onPicked else if(!enabled) skin.off else skin.ink,
+            Text(label,color=colors.text,
                 fontSize=13.sp,fontWeight=FontWeight.Medium,maxLines=1)
         }
     }

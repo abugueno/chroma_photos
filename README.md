@@ -30,7 +30,7 @@ El historial de deshacer y rehacer conserva hasta 40 estados durante la sesión.
 
 ## Aspecto claro y oscuro
 
-En **CHROMA ▾ → Aspecto** elige **Claro**, **Oscuro** o **Automático**, que sigue el ajuste del teléfono. Solo cambia la interfaz: tus proyectos y lo que exportas quedan igual.
+Con un proyecto abierto, en **CHROMA ▾ → Aspecto** elige **Claro**, **Oscuro** o **Automático**, que sigue el ajuste del teléfono. Solo cambia la interfaz: tus proyectos y lo que exportas quedan igual.
 
 ## Diseño automático
 

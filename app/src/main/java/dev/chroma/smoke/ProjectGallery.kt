@@ -177,7 +177,7 @@ fun ProjectGallery(store:Projects,current:Long,close:()->Unit,choose:(ProjectEnt
                                             if(selecting) {
                                                 if(active || marked) Box(Modifier.matchParentSize().background(
                                                     if(active) Color.Black.copy(.65f) else Mark.copy(.18f)))
-                                                if(active) Text(stringResource(R.string.being_edited),Modifier.align(Alignment.Center),color=Mark)
+                                                if(active) Text(stringResource(R.string.being_edited),Modifier.align(Alignment.Center),color=Color.White)
                                                 Checkbox(checked=marked,onCheckedChange=null,modifier=Modifier
                                                     .align(Alignment.TopEnd).padding(10.dp)
                                                     .background(skin.bg,RoundedCornerShape(5.dp)))

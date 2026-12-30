@@ -25,6 +25,22 @@ class SkinTest {
     }
 
     @Test
+    fun aDisabledButtonNeverLooksLikeTheMainOne() {
+        for(skin in listOf(DarkSkin,LightSkin)) {
+            assertEquals(skin.main,skin.tool(on=true,option=false,enabled=true).back)
+            assertNotEquals(skin.main,skin.tool(on=true,option=false,enabled=false).back)
+            assertEquals(skin.picked,skin.tool(on=true,option=true,enabled=false).back)
+        }
+    }
+
+    @Test
+    fun fullScreensShareOneDialog() {
+        val direct=java.io.File("src/main/java").walk().filter { it.extension=="kt" && it.name!="Skin.kt" }
+            .filter { "usePlatformDefaultWidth" in it.readText() }.map { it.name }.toList()
+        assertEquals("Use FullScreen",emptyList<String>(),direct)
+    }
+
+    @Test
     fun theWorkspaceDoesNotTintPhotos() {
         for(skin in listOf(DarkSkin,LightSkin)) {
             assertEquals(skin.work.red,skin.work.green,0f)
