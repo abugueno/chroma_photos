@@ -17,7 +17,6 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-const val PRIVACY_URL = "https://github.com/abugueno/chroma_photos/blob/main/docs/PRIVACIDAD.md"
 
 /** Google Play exige que la política de privacidad se pueda consultar dentro de la app. */
 @Composable
@@ -26,6 +25,7 @@ fun AboutDialog(close:()->Unit) {
     val links=LocalUriHandler.current
     var licenses by rememberSaveable { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
+    val policy=stringResource(R.string.privacy_url)
     val version=remember { context.packageManager.getPackageInfo(context.packageName,0).versionName }
     AlertDialog(onDismissRequest=close,
         title={Text(if(licenses) stringResource(R.string.licenses) else stringResource(R.string.about_version,version.orEmpty()))},
@@ -35,8 +35,8 @@ fun AboutDialog(close:()->Unit) {
                 Text(stringResource(R.string.privacy_local))
                 Text(stringResource(R.string.privacy_photos))
                 Text(stringResource(R.string.privacy_trash))
-                TextButton(onClick={failed=runCatching { links.openUri(PRIVACY_URL) }.isFailure}) { Text(stringResource(R.string.read_full_policy)) }
-                if(failed) Text(PRIVACY_URL,fontSize=12.sp)
+                TextButton(onClick={failed=runCatching { links.openUri(policy) }.isFailure}) { Text(stringResource(R.string.read_full_policy)) }
+                if(failed) Text(policy,fontSize=12.sp)
                 TextButton(onClick={licenses=true}) { Text(stringResource(R.string.third_party_licenses)) }
             }
         },
