@@ -24,7 +24,7 @@ fun NameDialog(title:String,existing:List<String>,close:()->Unit,save:(String)->
     var name by rememberSaveable { mutableStateOf("") }
     AlertDialog(onDismissRequest=close,title={Text(title)},text={
         OutlinedTextField(name,{name=it.take(48)},singleLine=true,label={Text(stringResource(R.string.name))},isError=name.trim() in existing)
-    },confirmButton={Button(enabled=name.isNotBlank() && name.trim() !in existing,onClick={save(name.trim());close()}){Text(stringResource(R.string.save))}},
+    },confirmButton={MainButton(enabled=name.isNotBlank() && name.trim() !in existing,onClick={save(name.trim());close()}){Text(stringResource(R.string.save))}},
         dismissButton={TextButton(onClick=close){Text(stringResource(R.string.cancel))}})
 }
 
@@ -56,8 +56,8 @@ fun TemplatePicker(album:Album,draft:Draft,store:Projects,close:()->Unit,insert:
         }
     }
     val previewAlbum=reduced?.takeIf { it.first === album }?.second
-    Dialog(close,DialogProperties(usePlatformDefaultWidth=false)) {
-        Surface(Modifier.fillMaxSize(),color=CanvasBg) {
+    FullScreen(close) {
+        Surface(Modifier.fillMaxSize(),color=skin.bg) {
             Column(Modifier.safeDrawingPadding().padding(horizontal=14.dp)) {
                 Row(verticalAlignment=Alignment.CenterVertically) {
                     Text(stringResource(R.string.library),Modifier.weight(1f),style=MaterialTheme.typography.headlineSmall)
@@ -70,7 +70,7 @@ fun TemplatePicker(album:Album,draft:Draft,store:Projects,close:()->Unit,insert:
                     }
                 }
                 val personal=tab==4
-                if(personal) Button(enabled=draft.scene.nodes.isNotEmpty(),onClick={save=true},
+                if(personal) MainButton(enabled=draft.scene.nodes.isNotEmpty(),onClick={save=true},
                     modifier=Modifier.fillMaxWidth()) { Text(stringResource(R.string.save_current_design)) }
                 if(tab==5 && format !in setOf(Format.PORTRAIT,Format.STORY)) {
                     Text(stringResource(R.string.winter_formats),
@@ -123,9 +123,9 @@ fun TemplatePicker(album:Album,draft:Draft,store:Projects,close:()->Unit,insert:
                 if(resource?.category==ResourceCategory.GRID && draft.scene.pages>=12)
                     Text(stringResource(R.string.page_limit))
             },confirmButton={
-                if(choice!=null) Button(onClick={choose(choice)}) {
+                if(choice!=null) MainButton(onClick={choose(choice)}) {
                     Text(if(empty) stringResource(R.string.choose_photos) else stringResource(R.string.create_project))
-                } else if(resource!=null) Button(onClick={preview=null;insert(resource)},
+                } else if(resource!=null) MainButton(onClick={preview=null;insert(resource)},
                     enabled=resource.category!=ResourceCategory.GRID || draft.scene.pages<12) {
                     Text(when(resource.category) {
                         ResourceCategory.GRID -> stringResource(R.string.add_page)
@@ -142,7 +142,7 @@ fun TemplatePicker(album:Album,draft:Draft,store:Projects,close:()->Unit,insert:
         }
         remove?.let { name -> AlertDialog(onDismissRequest={remove=null},title={Text(stringResource(R.string.remove_named,name))},
             text={Text(stringResource(R.string.remove_template_note))},
-            confirmButton={Button(onClick={store.removeSaved("layout",name);names=store.savedNames("layout");remove=null}){Text(stringResource(R.string.remove))}},
+            confirmButton={MainButton(onClick={store.removeSaved("layout",name);names=store.savedNames("layout");remove=null}){Text(stringResource(R.string.remove))}},
             dismissButton={TextButton(onClick={remove=null}){Text(stringResource(R.string.cancel))}}) }
     }
 }
@@ -150,7 +150,7 @@ fun TemplatePicker(album:Album,draft:Draft,store:Projects,close:()->Unit,insert:
 @Composable
 private fun LibraryCard(title:String,album:Album?,format:Format,
     build:((Album)->Scene)?,resource:CreativeResource?,open:()->Unit,action:@Composable ()->Unit) {
-    Surface(color=Panel,shape=RoundedCornerShape(14.dp)) {
+    Surface(color=skin.panel,shape=RoundedCornerShape(14.dp)) {
         Column {
             Column(Modifier.clickable(onClickLabel=stringResource(R.string.preview_named,title),onClick=open)) {
                 ResourcePreview(album,format,resource,build)

@@ -62,7 +62,7 @@ class TextsTest {
                 "font_bold","font_serif","font_mono","font_italic","font_light","font_impact","font_condensed","font_handwritten",
                 "font_magazine","font_casual","font_dynamic","font_typewriter"),
             "effects" to listOf("filters","adjust","borders","textures","frames","my_styles"),
-            "menu" to listOf("library","from_reference","editor_gestures","automatic_design","new_canvas","new_automatic_project",
+            "menu" to listOf("appearance","appearance_auto","light","dark","library","from_reference","editor_gestures","automatic_design","new_canvas","new_automatic_project",
                 "edit_in_free_studio","privacy_and_licenses"))
         for((language,all) in mapOf("en" to english,"es" to spanish)) for((screen,keys) in screens) {
             val repeated=keys.groupBy { all.getValue(it).lowercase() }.filterValues { it.size>1 }

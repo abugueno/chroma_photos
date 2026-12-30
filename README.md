@@ -28,6 +28,10 @@ El historial de deshacer y rehacer conserva hasta 40 estados durante la sesión.
 
 **CHROMA ▾ → Biblioteca** reúne plantillas, cuadrículas, marcos, stickers, favoritos y tus diseños guardados. En **Costa de invierno**, abre una plantilla y rellena cada espacio con una foto propia. Las plantillas completas y las propuestas de **CHROMA ▾ → Desde una referencia** crean un proyecto nuevo. Las cuadrículas añaden una página, y los marcos y los stickers se insertan en la página activa.
 
+## Aspecto claro y oscuro
+
+Con un proyecto abierto, en **CHROMA ▾ → Aspecto** elige **Claro**, **Oscuro** o **Automático**, que sigue el ajuste del teléfono. Solo cambia la interfaz: tus proyectos y lo que exportas quedan igual.
+
 ## Diseño automático
 
 Abre **CHROMA ▾ → Diseño automático** para recomponer las fotos del proyecto. Sustituye el diseño y los gráficos. Usa Deshacer para recuperarlos o duplica antes de experimentar.

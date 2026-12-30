@@ -39,8 +39,8 @@ fun ReferencePicker(bitmap:Bitmap,original:Reference,album:Album,format:Format,i
         val n=pages
         value=withContext(Dispatchers.Default) { List(3) { ref.compose(album.photos,format,n,it) } }
     }
-    Dialog(close,DialogProperties(usePlatformDefaultWidth=false)) {
-        Surface(Modifier.fillMaxSize(),color=CanvasBg) {
+    FullScreen(close) {
+        Surface(Modifier.fillMaxSize(),color=skin.bg) {
             Column(Modifier.safeDrawingPadding().padding(horizontal=16.dp)) {
                 Row(verticalAlignment=Alignment.CenterVertically) {
                     Text(stringResource(R.string.from_reference),Modifier.weight(1f),style=MaterialTheme.typography.titleLarge)
@@ -76,8 +76,8 @@ fun ReferencePicker(bitmap:Bitmap,original:Reference,album:Album,format:Format,i
             var b by remember { mutableStateOf(Offset(1f,1f)) }
             val l=minOf(a.x,b.x);val t=minOf(a.y,b.y)
             val w=kotlin.math.abs(a.x-b.x);val h=kotlin.math.abs(a.y-b.y)
-            Dialog({crop=false},DialogProperties(usePlatformDefaultWidth=false)) {
-                Surface(Modifier.fillMaxSize(),color=CanvasBg) {
+            FullScreen({crop=false}) {
+                Surface(Modifier.fillMaxSize(),color=skin.bg) {
                     Column(Modifier.safeDrawingPadding().padding(16.dp),horizontalAlignment=Alignment.CenterHorizontally) {
                         Text(stringResource(R.string.reference_crop_hint))
                         Box(Modifier.weight(1f),contentAlignment=Alignment.Center) {
@@ -91,14 +91,14 @@ fun ReferencePicker(bitmap:Bitmap,original:Reference,album:Album,format:Format,i
                                 }) {
                                     val start=Offset(l*size.width,t*size.height)
                                     val area=Size(w*size.width,h*size.height)
-                                    drawRect(Lime.copy(alpha=.12f),start,area)
-                                    drawRect(Lime,start,area,style=Stroke(2.dp.toPx()))
+                                    drawRect(Mark.copy(alpha=.12f),start,area)
+                                    drawRect(Mark,start,area,style=Stroke(2.dp.toPx()))
                                 }
                             }
                         }
                         Row {
                             TextButton(onClick={working=bitmap;ref=original;crop=false}){Text(stringResource(R.string.look_original))}
-                            Button(enabled=w>.05f && h>.05f,onClick={
+                            MainButton(enabled=w>.05f && h>.05f,onClick={
                                 val x=(l*bitmap.width).toInt();val y=(t*bitmap.height).toInt()
                                 val part=Bitmap.createBitmap(bitmap,x,y,(w*bitmap.width).toInt().coerceIn(1,bitmap.width-x),
                                     (h*bitmap.height).toInt().coerceIn(1,bitmap.height-y))

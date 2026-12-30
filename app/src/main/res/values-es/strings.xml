@@ -511,4 +511,6 @@
         <item quantity="many">%1$d capas</item>
         <item quantity="other">%1$d capas</item>
     </plurals>
+    <string name="appearance">Aspecto</string>
+    <string name="appearance_auto">Automático</string>
 </resources>

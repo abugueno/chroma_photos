@@ -500,4 +500,6 @@
         <item quantity="one">%1$d layer</item>
         <item quantity="other">%1$d layers</item>
     </plurals>
+    <string name="appearance">Appearance</string>
+    <string name="appearance_auto">Automatic</string>
 </resources>

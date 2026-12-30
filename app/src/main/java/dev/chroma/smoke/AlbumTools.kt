@@ -41,22 +41,22 @@ fun Album.without(ids:Set<Int>, scene:Scene): Pair<Album,Scene> {
 fun ProjectPhotos(album:Album,scene:Scene,page:Int,close:()->Unit,add:()->Unit,place:(Photo)->Unit,window:Boolean=false,remove:(Int)->Unit={}) {
     var deleting by remember { mutableIntStateOf(-1) }
     val uses=scene.nodes.filter { it.kind==Kind.PHOTO }.groupBy { it.photo.id }
-    Dialog(close,DialogProperties(usePlatformDefaultWidth=false)) {
-        Surface(Modifier.fillMaxSize(),color=CanvasBg) {
+    FullScreen(close) {
+        Surface(Modifier.fillMaxSize(),color=skin.bg) {
             Column(Modifier.safeDrawingPadding().padding(horizontal=16.dp)) {
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                     Text(if(window) stringResource(R.string.choose_for_slot) else stringResource(R.string.project_photos),style=MaterialTheme.typography.titleLarge,modifier=Modifier.weight(1f))
                     TextButton(onClick=close){Text(stringResource(R.string.done))}
                 }
                 if(!window) Text(stringResource(R.string.project_photos_note,page+1),fontSize=14.sp)
-                Button(onClick=add,enabled=album.images.size<24,modifier=Modifier.fillMaxWidth().padding(vertical=12.dp)) {
+                MainButton(onClick=add,enabled=album.images.size<24,modifier=Modifier.fillMaxWidth().padding(vertical=12.dp)) {
                     Text(if(window) stringResource(R.string.choose_from_phone,album.images.size) else stringResource(R.string.add_photos_count,album.images.size))
                 }
                 LazyVerticalGrid(GridCells.Adaptive(135.dp),horizontalArrangement=Arrangement.spacedBy(12.dp),
                     verticalArrangement=Arrangement.spacedBy(12.dp)) {
                     items(album.images.size) { i ->
                         val copies=uses[i].orEmpty()
-                        Column(Modifier.clip(RoundedCornerShape(14.dp)).background(Panel)) {
+                        Column(Modifier.clip(RoundedCornerShape(14.dp)).background(skin.panel)) {
                             Image(album.images[i].asImageBitmap(),stringResource(R.string.place_photo_number,i+1),Modifier.fillMaxWidth().aspectRatio(1f)
                                 .clickable { place(album.photos[i]) },contentScale=ContentScale.Crop)
                             if(!window) Row(verticalAlignment=Alignment.CenterVertically) {
@@ -72,7 +72,7 @@ fun ProjectPhotos(album:Album,scene:Scene,page:Int,close:()->Unit,add:()->Unit,p
         }
         if(deleting>=0) AlertDialog(onDismissRequest={deleting=-1},title={Text(stringResource(R.string.remove_photo_title))},
             text={Text(stringResource(R.string.remove_photo_note,uses[deleting].orEmpty().size))},
-            confirmButton={Button(onClick={val id=deleting;deleting=-1;remove(id)}){Text(stringResource(R.string.remove))}},
+            confirmButton={MainButton(onClick={val id=deleting;deleting=-1;remove(id)}){Text(stringResource(R.string.remove))}},
             dismissButton={TextButton(onClick={deleting=-1}){Text(stringResource(R.string.cancel))}})
     }
 }

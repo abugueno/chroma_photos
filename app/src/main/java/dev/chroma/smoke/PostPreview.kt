@@ -64,7 +64,7 @@ private fun Slide(scene: Scene, album: Album, page: Int) {
 
 @Composable
 internal fun PostPreview(scene: Scene, album: Album, close: () -> Unit, start:Int=0) {
-    Dialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)) {
+    FullScreen(close) {
         var dark by remember { mutableStateOf(false) }
         var liked by remember { mutableStateOf(false) }
         var saved by remember { mutableStateOf(false) }
@@ -86,7 +86,7 @@ internal fun PostPreview(scene: Scene, album: Album, close: () -> Unit, start:In
                             Color(0xffff3264),Color(0xffffbe39))),CircleShape).padding(2.dp)
                             .background(paper,CircleShape).padding(2.dp).background(Color.Black,CircleShape),
                             contentAlignment=Alignment.Center) {
-                            Text("C",color=Color(0xffcaff4a),fontWeight=FontWeight.Black)
+                            Text("C",color=Mark,fontWeight=FontWeight.Black)
                         }
                         Text("chroma.studio",Modifier.padding(start=10.dp).weight(1f),fontWeight=FontWeight.Bold,fontSize=14.sp)
                         Text("•••",letterSpacing=2.sp)
@@ -173,7 +173,8 @@ internal fun StoryPreview(scene:Scene,album:Album,start:Int,close:()->Unit) {
     var page by androidx.compose.runtime.saveable.rememberSaveable {
         mutableIntStateOf(start.coerceIn(0,scene.pages-1))
     }
-    Dialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)) {
+    // Always black, like the apps that show stories.
+    SkinTheme(DarkSkin) { FullScreen(close) {
         Surface(Modifier.fillMaxSize(),color=Color.Black,contentColor=Color.White) {
             Column(Modifier.safeDrawingPadding().padding(horizontal=12.dp),
                 horizontalAlignment=Alignment.CenterHorizontally) {
@@ -208,5 +209,5 @@ internal fun StoryPreview(scene:Scene,album:Album,start:Int,close:()->Unit) {
                 }
             }
         }
-    }
+    } }
 }
