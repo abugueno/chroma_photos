@@ -234,7 +234,7 @@ private fun EditorScreen(editor:Editor,snackbar:SnackbarHostState,automatic:()->
             })
         val insert=rememberLauncherForActivityResult(PickVisualMedia()) { insertResource(it,false) }
         val vectorPicker=rememberLauncherForActivityResult(OpenDocument()) { insertResource(it,true) }
-        val chooseReference=editorDialogs(editor)
+        EditorDialogs(editor)
         BackHandler(enabled=panel!="" || node!=null) {
             if(panel!="") panel="" else if(crop) cropTarget=-1 else clear()
         }
@@ -255,7 +255,7 @@ private fun EditorScreen(editor:Editor,snackbar:SnackbarHostState,automatic:()->
                         TextButton(onClick={menu=true},contentPadding=PaddingValues(horizontal=6.dp)) { Text("CHROMA ▾",color=Lime,fontWeight=FontWeight.Black,letterSpacing=1.sp) }
                         DropdownMenu(expanded=menu,onDismissRequest={menu=false}) {
                             DropdownMenuItem(text={Text(stringResource(R.string.library))},onClick={menu=false;dialog="templates"})
-                            DropdownMenuItem(text={Text(stringResource(R.string.from_reference))},onClick={menu=false;chooseReference()})
+                            DropdownMenuItem(text={Text(stringResource(R.string.from_reference))},onClick={menu=false;dialog="reference"})
                             DropdownMenuItem(text={Text(stringResource(R.string.editor_gestures))},onClick={menu=false;dialog="gestures"})
                             if(!stories) DropdownMenuItem(text={Text(stringResource(R.string.format_value,scene.format.label))},enabled=!fixed,onClick={menu=false;clear();panel="format"})
                             DropdownMenuItem(text={Text(stringResource(R.string.automatic_design))},onClick={menu=false;clear();panel="auto"})
