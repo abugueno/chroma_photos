@@ -16,7 +16,7 @@ bash tools/compare-render.sh
 
 Dibuja 500 capas al azar con las dos versiones, incluidos tus cambios sin confirmar, y dice qué imágenes cambian. Que cambie alguna no es un error, pero explica cada diferencia en el PR.
 
-No cubre reordenar páginas, cambiar de formato ni los diseños automáticos. Eso necesita sus propias pruebas.
+No cubre los espacios vacíos de las plantillas, reordenar páginas, cambiar de formato ni los diseños automáticos. Eso necesita sus propias pruebas.
 
 ## Proyectos guardados
 

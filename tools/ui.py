@@ -6,7 +6,7 @@ import sys
 import time
 import xml.etree.ElementTree as ET
 
-LIMIT = 12
+LIMIT = 20
 
 
 def adb(*args, check=True):
@@ -32,17 +32,18 @@ def screen():
     return found
 
 
-def wait(start):
+def wait(start, unique=True):
     """El texto exacto o, si no está, el único que empieza así."""
     end = time.time() + LIMIT
     while True:
         now = screen()
         found = [item for item in now if item[0] == start] or [item for item in now if item[0].startswith(start)]
-        if len({text for text, _, _ in found}) > 1:
-            sys.exit(f"{start!r} puede ser {sorted({text for text, _, _ in found})}. Escribe más texto.")
-        if found:
+        texts = sorted({text for text, _, _ in found})
+        if len(texts) == 1 or texts and not unique:
             return found[0]
         if time.time() > end:
+            if texts:
+                sys.exit(f"{start!r} puede ser {texts}. Escribe más texto.")
             sys.exit(f"No aparece {start!r}. En pantalla: {[text for text, _, _ in now]}")
 
 
@@ -55,7 +56,7 @@ def main(args):
         _, x, y = wait(args[1])
         adb("shell", "input", "tap", str(x), str(y))
         if len(args) == 3:
-            wait(args[2])
+            wait(args[2], unique=False)
     elif args[:1] == ["shot"] and len(args) == 2:
         with open(args[1], "wb") as out:
             out.write(adb("exec-out", "screencap", "-p"))
