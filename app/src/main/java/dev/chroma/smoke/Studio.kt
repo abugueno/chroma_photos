@@ -43,7 +43,7 @@ class Studio(app: Application) : AndroidViewModel(app) {
     private val inbox = Channel<String>(Channel.UNLIMITED)
     val messages = inbox.receiveAsFlow()
     fun message(@StringRes id: Int,vararg args: Any) { inbox.trySend(text(id,*args)) }
-    private fun text(@StringRes id: Int,vararg args: Any) = getApplication<Application>().getString(id,*args)
+    fun text(@StringRes id: Int,vararg args: Any) = getApplication<Application>().getString(id,*args)
 
     private val turn = Mutex()
     private var jobs by mutableIntStateOf(0)

@@ -1,5 +1,6 @@
 package dev.chroma.smoke
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -40,17 +41,17 @@ fun DirectionPicker(album: Album, draft: Draft, close: () -> Unit, choose: (Draf
             Column(Modifier.safeDrawingPadding().padding(horizontal = 18.dp)) {
                 Row(Modifier.fillMaxWidth(),verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Dirección artística",style = MaterialTheme.typography.titleLarge)
-                    TextButton(onClick = close) { Text("Cerrar") }
+                    Text(stringResource(R.string.art_direction),style = MaterialTheme.typography.titleLarge)
+                    TextButton(onClick = close) { Text(stringResource(R.string.close)) }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     brief.palette.forEach { Box(Modifier.padding(end=5.dp).size(20.dp).background(Color(it),CircleShape)) }
-                    Text("Paleta de la serie",style = MaterialTheme.typography.labelMedium)
+                    Text(stringResource(R.string.series_palette),style = MaterialTheme.typography.labelMedium)
                 }
                 val faces = album.photos.sumOf { photo -> photo.foci.count { it.face } }
-                Text(if (faces == 0) "Encuadre por detalle local" else "Rostros detectados · $faces",
+                Text(if (faces == 0) stringResource(R.string.framing_by_detail) else stringResource(R.string.faces_found,faces),
                     style = MaterialTheme.typography.labelMedium)
-                Text(brief.reason+".",Modifier.padding(vertical=8.dp))
+                Text(stringResource(brief.reason)+".",Modifier.padding(vertical=8.dp))
                 if (options.size<styles.size) LinearProgressIndicator(Modifier.fillMaxWidth())
                 LazyColumn(Modifier.weight(1f),state=scroll) {
                     itemsIndexed(options,key={_,d -> d.style}) { index, candidate ->
@@ -58,9 +59,9 @@ fun DirectionPicker(album: Album, draft: Draft, close: () -> Unit, choose: (Draf
                         val scene = candidate.scene
                         Card(onClick = { choose(candidate) },modifier = Modifier.padding(vertical=6.dp).fillMaxWidth()) {
                             Column(Modifier.padding(12.dp)) {
-                                Text(style.title+if (index==0) "  ·  Recomendada" else "",
+                                Text(stringResource(style.title).let { if (index==0) stringResource(R.string.recommended,it) else it },
                                     style = MaterialTheme.typography.titleMedium)
-                                Text(style.description,style = MaterialTheme.typography.bodySmall)
+                                Text(stringResource(style.description),style = MaterialTheme.typography.bodySmall)
                                 Row(Modifier.padding(top=10.dp).widthIn(max=(175f*scene.pages/scene.format.height).dp)
                                     .fillMaxWidth().align(Alignment.CenterHorizontally)) {
                                     repeat(scene.pages) { page ->
@@ -73,10 +74,10 @@ fun DirectionPicker(album: Album, draft: Draft, close: () -> Unit, choose: (Draf
                         }
                     }
                 }
-                Text("Toca una propuesta para aplicarla. Puedes deshacer el cambio.",
+                Text(stringResource(R.string.direction_hint),
                     style = MaterialTheme.typography.bodySmall)
                 TextButton(enabled = options.isNotEmpty(),onClick = { round++ }) {
-                    Text("Generar otras propuestas")
+                    Text(stringResource(R.string.more_suggestions))
                 }
             }
         }

@@ -1,5 +1,6 @@
 package dev.chroma.smoke
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -27,19 +28,19 @@ fun AboutDialog(close:()->Unit) {
     var failed by remember { mutableStateOf(false) }
     val version=remember { context.packageManager.getPackageInfo(context.packageName,0).versionName }
     AlertDialog(onDismissRequest=close,
-        title={Text(if(licenses) "Licencias" else "CHROMA $version")},
+        title={Text(if(licenses) stringResource(R.string.licenses) else stringResource(R.string.about_version,version.orEmpty()))},
         text={
             if(licenses) Licenses() else Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-                Text("Política de privacidad",color=Lime)
-                Text("CHROMA trabaja en tu dispositivo. No tiene acceso a Internet, cuentas, anuncios ni analítica.")
-                Text("Las fotos que eliges se copian al almacenamiento privado de la app. La detección de caras se hace en el teléfono, no identifica a nadie y no guarda su posición.")
-                Text("La papelera permite recuperar trabajos durante 30 días. Al vencer el plazo, la siguiente limpieza borra los trabajos y las fotos privadas sin uso. Puedes eliminarlos definitivamente antes. Al desinstalar la app se borra todo, menos lo que hayas exportado o respaldado.")
-                TextButton(onClick={failed=runCatching { links.openUri(PRIVACY_URL) }.isFailure}) { Text("Leer la política completa") }
+                Text(stringResource(R.string.privacy_policy),color=Lime)
+                Text(stringResource(R.string.privacy_local))
+                Text(stringResource(R.string.privacy_photos))
+                Text(stringResource(R.string.privacy_trash))
+                TextButton(onClick={failed=runCatching { links.openUri(PRIVACY_URL) }.isFailure}) { Text(stringResource(R.string.read_full_policy)) }
                 if(failed) Text(PRIVACY_URL,fontSize=12.sp)
-                TextButton(onClick={licenses=true}) { Text("Licencias de terceros") }
+                TextButton(onClick={licenses=true}) { Text(stringResource(R.string.third_party_licenses)) }
             }
         },
-        confirmButton={TextButton(onClick={if(licenses) licenses=false else close()}) { Text(if(licenses) "Volver" else "Listo") }})
+        confirmButton={TextButton(onClick={if(licenses) licenses=false else close()}) { Text(if(licenses) stringResource(R.string.back) else stringResource(R.string.done)) }})
 }
 
 @Composable

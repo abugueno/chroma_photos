@@ -1,6 +1,7 @@
 package dev.chroma.smoke
 
 import android.graphics.Bitmap
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
@@ -55,8 +56,8 @@ private fun Slide(scene: Scene, album: Album, page: Int) {
             Canvas(Modifier.fillMaxSize()) {
                 renderer.draw(drawContext.canvas.nativeCanvas,size.width,scene,page,album.images::get)
             }
-        } else Image(image,"Página ${page+1}",Modifier.fillMaxSize(),contentScale=ContentScale.FillBounds)
-        if (reduced) Text("Calidad reducida",Modifier.align(Alignment.BottomStart)
+        } else Image(image,stringResource(R.string.page_number,page+1),Modifier.fillMaxSize(),contentScale=ContentScale.FillBounds)
+        if (reduced) Text(stringResource(R.string.reduced_quality),Modifier.align(Alignment.BottomStart)
             .padding(8.dp).background(Color.Black.copy(.7f),CircleShape).padding(8.dp),color=Color.White)
     }
 }
@@ -74,9 +75,9 @@ internal fun PostPreview(scene: Scene, album: Album, close: () -> Unit, start:In
         Surface(Modifier.fillMaxSize(),color=paper,contentColor=ink) {
             Column(Modifier.safeDrawingPadding()) {
                 Row(Modifier.fillMaxWidth().padding(horizontal=6.dp),verticalAlignment=Alignment.CenterVertically) {
-                    TextButton(onClick=close) { Text("‹ Editor",color=ink,fontSize=16.sp) }
-                    Text("Vista previa",Modifier.weight(1f).wrapContentWidth(),fontWeight=FontWeight.Bold)
-                    TextButton(onClick={dark=!dark}) { Text(if(dark) "Claro" else "Oscuro",color=ink) }
+                    TextButton(onClick=close) { Text(stringResource(R.string.back_editor_short),color=ink,fontSize=16.sp) }
+                    Text(stringResource(R.string.preview),Modifier.weight(1f).wrapContentWidth(),fontWeight=FontWeight.Bold)
+                    TextButton(onClick={dark=!dark}) { Text(if(dark) stringResource(R.string.light) else stringResource(R.string.dark),color=ink) }
                 }
                 HorizontalDivider(color=ink.copy(.12f))
                 Column(Modifier.verticalScroll(rememberScrollState())) {
@@ -108,14 +109,14 @@ internal fun PostPreview(scene: Scene, album: Album, close: () -> Unit, start:In
                     }
                     Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center) {
                         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                            IconToggleButton(liked,{liked=it},Modifier.semantics { contentDescription="Me gusta de prueba" }) {
+                            IconToggleButton(liked,{liked=it},Modifier.described(R.string.sample_like)) {
                                 PostIcon(0,if(liked) Color(0xffff3040) else ink,liked)
                             }
                             PostIcon(1,ink)
                             Spacer(Modifier.width(16.dp))
                             PostIcon(2,ink)
                             Spacer(Modifier.weight(1f))
-                            IconToggleButton(saved,{saved=it},Modifier.semantics { contentDescription="Guardado de prueba" }) {
+                            IconToggleButton(saved,{saved=it},Modifier.described(R.string.sample_save)) {
                                 PostIcon(3,ink,saved)
                             }
                         }
@@ -129,7 +130,7 @@ internal fun PostPreview(scene: Scene, album: Album, close: () -> Unit, start:In
                             }
                         }
                     }
-                    Text("Simulación local · No se publica nada",Modifier.padding(horizontal=14.dp,vertical=6.dp),
+                    Text(stringResource(R.string.simulation_note),Modifier.padding(horizontal=14.dp,vertical=6.dp),
                         fontSize=13.sp,color=ink.copy(.66f))
                     Spacer(Modifier.height(24.dp))
                 }
@@ -177,8 +178,8 @@ internal fun StoryPreview(scene:Scene,album:Album,start:Int,close:()->Unit) {
             Column(Modifier.safeDrawingPadding().padding(horizontal=12.dp),
                 horizontalAlignment=Alignment.CenterHorizontally) {
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                    TextButton(onClick=close) { Text("Volver al editor") }
-                    Text("Historia ${page+1} de ${scene.pages}",Modifier.weight(1f).wrapContentWidth(Alignment.End))
+                    TextButton(onClick=close) { Text(stringResource(R.string.back_to_editor)) }
+                    Text(stringResource(R.string.story_position,page+1,scene.pages),Modifier.weight(1f).wrapContentWidth(Alignment.End))
                 }
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
                     repeat(scene.pages) { index ->
@@ -195,15 +196,15 @@ internal fun StoryPreview(scene:Scene,album:Album,start:Int,close:()->Unit) {
                         }
                         if(page !in scene.videos) Row(Modifier.fillMaxSize()) {
                             Box(Modifier.weight(1f).fillMaxHeight().clickable(enabled=page>0,
-                                onClickLabel="Historia anterior") { page-- })
+                                onClickLabel=stringResource(R.string.previous_story)) { page-- })
                             Box(Modifier.weight(1f).fillMaxHeight().clickable(enabled=page<scene.pages-1,
-                                onClickLabel="Historia siguiente") { page++ })
+                                onClickLabel=stringResource(R.string.next_story)) { page++ })
                         }
                     }
                 }
                 Row(horizontalArrangement=Arrangement.spacedBy(16.dp)) {
-                    TextButton(enabled=page>0,onClick={page--}) { Text("Anterior") }
-                    TextButton(enabled=page<scene.pages-1,onClick={page++}) { Text("Siguiente") }
+                    TextButton(enabled=page>0,onClick={page--}) { Text(stringResource(R.string.previous)) }
+                    TextButton(enabled=page<scene.pages-1,onClick={page++}) { Text(stringResource(R.string.next)) }
                 }
             }
         }

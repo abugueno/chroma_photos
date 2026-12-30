@@ -1,6 +1,7 @@
 package dev.chroma.smoke
 
 import android.graphics.Bitmap
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -30,40 +31,40 @@ internal fun ClipEditor(clip:VideoClip,layerStops:List<Int>,existing:Boolean,clo
     val layers=layerStops.lastIndex
     var layer by remember(clip,layerStops) { mutableIntStateOf(layerStops.indexOfLast { it<=clip.layer }.coerceAtLeast(0)) }
     val duration=clip.durationMs
-    AlertDialog(onDismissRequest=close,title={Text("Video de la página")},text={
+    AlertDialog(onDismissRequest=close,title={Text(stringResource(R.string.page_video))},text={
         Column(Modifier.verticalScroll(rememberScrollState())) {
-            Text("Inicio ${milliseconds(start)} · Fin ${milliseconds(end)}")
-            Text("Duración ${milliseconds(end-start)} de un máximo de 30 s")
+            Text(stringResource(R.string.clip_range,milliseconds(start),milliseconds(end)))
+            Text(stringResource(R.string.clip_length,milliseconds(end-start)))
             if(duration>1) {
-                Text("Inicio")
+                Text(stringResource(R.string.start))
                 Slider(start.toFloat(),{
                     val length=end-start
                     start=it.toLong().coerceIn(0,duration-1)
                     end=minOf(start+length,duration)
                 },valueRange=0f..(duration-1).toFloat())
-                Text("Fin")
+                Text(stringResource(R.string.end))
                 val limit=minOf(duration,start+MAX_CLIP_MS)
                 if(limit>start+1) Slider(end.toFloat(),{
                     end=it.toLong().coerceIn(start+1,limit)
                 },valueRange=(start+1).toFloat()..limit.toFloat())
             }
             if(clip.hasAudio) Row(verticalAlignment=Alignment.CenterVertically) {
-                Text("Silenciar",Modifier.weight(1f))
+                Text(stringResource(R.string.mute),Modifier.weight(1f))
                 Switch(muted,{muted=it})
             }
             if(layers>0) {
-                Text("Capas debajo del video · $layer de $layers")
+                Text(stringResource(R.string.layers_below,layer,layers))
                 Slider(layer.toFloat(),{layer=kotlin.math.round(it).toInt()},
                     valueRange=0f..layers.toFloat(),steps=maxOf(0,layers-1))
             }
             if(existing) Row {
-                TextButton(onClick=replace) { Text("Cambiar video") }
-                TextButton(onClick=remove) { Text("Quitar video") }
+                TextButton(onClick=replace) { Text(stringResource(R.string.change_video)) }
+                TextButton(onClick=remove) { Text(stringResource(R.string.remove_video)) }
             }
         }
     },confirmButton={ Button(onClick={save(clip.copy(startMs=start,endMs=end,muted=muted,layer=layerStops[layer]))}) {
-        Text("Aplicar")
-    } },dismissButton={ TextButton(onClick=close) { Text("Cancelar") } })
+        Text(stringResource(R.string.apply))
+    } },dismissButton={ TextButton(onClick=close) { Text(stringResource(R.string.cancel)) } })
 }
 
 @Composable
@@ -86,7 +87,7 @@ internal fun ClipPreview(scene:Scene,album:Album,page:Int,modifier:Modifier=Modi
     val context=LocalContext.current
     val clip=scene.videos.getValue(page)
     val player=remember(context,scene,page) { context.videoPlayer() }
-    var failure by remember(player) { mutableStateOf<String?>(null) }
+    var failure by remember(player) { mutableStateOf<Int?>(null) }
     val lifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     DisposableEffect(player,lifecycle) {
         val observer=androidx.lifecycle.LifecycleEventObserver { _,event ->
@@ -94,7 +95,7 @@ internal fun ClipPreview(scene:Scene,album:Album,page:Int,modifier:Modifier=Modi
         }
         lifecycle.addObserver(observer)
         player.addListener(object:Player.Listener {
-            override fun onPlayerError(error:PlaybackException) { failure="No se pudo reproducir este video." }
+            override fun onPlayerError(error:PlaybackException) { failure=R.string.video_unplayable }
         })
         onDispose { lifecycle.removeObserver(observer);player.release() }
     }
@@ -110,13 +111,12 @@ internal fun ClipPreview(scene:Scene,album:Album,page:Int,modifier:Modifier=Modi
             player.prepare()
         } catch(error:Exception) {
             if(error is kotlinx.coroutines.CancellationException) throw error
-            failure=if(error is UnsupportedHdrVideo) "El video HDR aún no es compatible. Elige una copia SDR."
-                else "No se pudo reproducir este video."
+            failure=if(error is UnsupportedHdrVideo) R.string.hdr_unsupported else R.string.video_unplayable
         }
     }
     Box(modifier.fillMaxSize(),contentAlignment=Alignment.Center) {
         val error=failure
-        if(error!=null) Text(error)
+        if(error!=null) Text(stringResource(error))
         else AndroidView(factory={ PlayerView(it).apply { useController=true } },
             modifier=Modifier.fillMaxSize(),update={ it.player=player },onRelease={ it.player=null })
     }

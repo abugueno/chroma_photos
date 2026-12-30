@@ -1,5 +1,7 @@
 package dev.chroma.smoke
 
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -40,19 +42,19 @@ internal fun TrashGallery(store:Projects, busy:Boolean, revision:Int, notice:Str
         Surface(Modifier.fillMaxSize(),color=CanvasBg) {
             Column(Modifier.safeDrawingPadding().padding(horizontal=16.dp)) {
                 Row(verticalAlignment=Alignment.CenterVertically) {
-                    Text("Papelera · ${list.size}",Modifier.weight(1f),style=MaterialTheme.typography.titleLarge)
-                    TextButton(onClick=::back,enabled=!busy){Text(if(checked.isEmpty()) "Volver" else "Cancelar")}
+                    Text(stringResource(R.string.trash_title,list.size),Modifier.weight(1f),style=MaterialTheme.typography.titleLarge)
+                    TextButton(onClick=::back,enabled=!busy){Text(if(checked.isEmpty()) stringResource(R.string.back) else stringResource(R.string.cancel))}
                 }
-                Text("Los trabajos se eliminan definitivamente a los 30 días. Las fotos de tu galería se conservan.",fontSize=14.sp)
+                Text(stringResource(R.string.trash_expiry_note),fontSize=14.sp)
                 if(entries==null || busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 if(list.isNotEmpty()) Row(verticalAlignment=Alignment.CenterVertically) {
-                    Text("Selección · ${chosen.size}",Modifier.weight(1f),color=Lime)
+                    Text(stringResource(R.string.selection_count,chosen.size),Modifier.weight(1f),color=Lime)
                     TextButton(enabled=!busy,onClick={
                         checked=if(all) arrayListOf() else ArrayList(list.map { it.key })
-                    }) { Text(if(all) "Desmarcar todos" else "Seleccionar todos") }
+                    }) { Text(if(all) stringResource(R.string.deselect_all) else stringResource(R.string.select_all)) }
                 }
                 if(entries!=null && list.isEmpty()) Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center) {
-                    Text("La papelera está vacía")
+                    Text(stringResource(R.string.trash_empty))
                 } else LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     items(list,key={it.key}) { entry ->
                         val marked=entry.key in checked
@@ -62,11 +64,11 @@ internal fun TrashGallery(store:Projects, busy:Boolean, revision:Int, notice:Str
                             }.padding(10.dp),verticalAlignment=Alignment.CenterVertically) {
                                 Cover(store,entry,0,false,Modifier.size(68.dp))
                                 Column(Modifier.weight(1f).padding(horizontal=10.dp)) {
-                                    val type=if(entry.post) "Post" else "Borrador"
+                                    val type=if(entry.post) stringResource(R.string.post) else stringResource(R.string.draft)
                                     Text((if(entry.favorite) "★ " else "")+entry.name.ifBlank { entry.date },maxLines=2)
-                                    Text("$type · ${entry.pages} pág.",fontSize=12.sp)
+                                    Text("$type · "+pluralStringResource(R.plurals.page_count_short,entry.pages,entry.pages),fontSize=12.sp)
                                     val days=(entry.until-now+86399999L)/86400000L
-                                    Text(if(days==1L) "Menos de 24 h" else "Quedan $days días",color=Lime,fontSize=13.sp)
+                                    Text(if(days==1L) stringResource(R.string.less_than_a_day) else pluralStringResource(R.plurals.days_left,days.toInt(),days.toInt()),color=Lime,fontSize=13.sp)
                                 }
                                 Checkbox(checked=marked,onCheckedChange=null)
                             }
@@ -76,16 +78,16 @@ internal fun TrashGallery(store:Projects, busy:Boolean, revision:Int, notice:Str
                 if(start!=revision && chosen.isEmpty()) Text(notice,Modifier.padding(vertical=8.dp),color=Lime)
                 if(chosen.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(vertical=8.dp),
                     horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
-                    TextButton(enabled=!busy,onClick={confirm=true}) { Text("Eliminar",color=Color(0xffff929d)) }
-                    Button(enabled=!busy,onClick={manage(chosen,GalleryAction.RECOVER)}) { Text("Restaurar (${chosen.size})") }
+                    TextButton(enabled=!busy,onClick={confirm=true}) { Text(stringResource(R.string.delete),color=Color(0xffff929d)) }
+                    Button(enabled=!busy,onClick={manage(chosen,GalleryAction.RECOVER)}) { Text(stringResource(R.string.restore_count,chosen.size)) }
                 }
             }
         }
         if(confirm && chosen.isNotEmpty()) AlertDialog(onDismissRequest={confirm=false},
-            title={Text("¿Eliminar definitivamente?")},
-            text={Text("Trabajos seleccionados: ${chosen.size}. Esta acción no se puede deshacer. Las fotos usadas por otros proyectos se conservan.")},
+            title={Text(stringResource(R.string.purge_title))},
+            text={Text(stringResource(R.string.purge_note,chosen.size))},
             confirmButton={TextButton(enabled=!busy,onClick={confirm=false;manage(chosen,GalleryAction.PURGE)}) {
-                Text("Eliminar para siempre",color=Color(0xffff929d))
-            }},dismissButton={TextButton(onClick={confirm=false}){Text("Cancelar")}})
+                Text(stringResource(R.string.purge),color=Color(0xffff929d))
+            }},dismissButton={TextButton(onClick={confirm=false}){Text(stringResource(R.string.cancel))}})
     }
 }

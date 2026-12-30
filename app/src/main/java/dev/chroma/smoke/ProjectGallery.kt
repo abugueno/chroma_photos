@@ -1,6 +1,8 @@
 package dev.chroma.smoke
 
 import android.graphics.Bitmap
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.*
@@ -14,7 +16,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.*
@@ -36,9 +37,9 @@ internal fun Cover(store:Projects,entry:ProjectEntry,page:Int,large:Boolean,modi
     }
     Box(modifier.background(CanvasBg),contentAlignment=Alignment.Center) {
         val bitmap=image
-        if(bitmap!=null) Image(bitmap.asImageBitmap(),"Página ${page+1}",Modifier.fillMaxSize(),
+        if(bitmap!=null) Image(bitmap.asImageBitmap(),stringResource(R.string.page_number,page+1),Modifier.fillMaxSize(),
             contentScale=if(large) ContentScale.Fit else ContentScale.Crop)
-        else if(failed) Text("Sin vista previa") else CircularProgressIndicator(Modifier.size(22.dp))
+        else if(failed) Text(stringResource(R.string.no_preview)) else CircularProgressIndicator(Modifier.size(22.dp))
     }
 }
 
@@ -88,41 +89,41 @@ fun ProjectGallery(store:Projects,current:Long,close:()->Unit,choose:(ProjectEnt
             Column(Modifier.safeDrawingPadding().padding(horizontal=16.dp)) {
                 val item=selected
                 Row(verticalAlignment=Alignment.CenterVertically) {
-                    Text(if(selecting) "Selección · ${chosen.size}" else if(item==null) "Proyectos" else if(item.post) "Mis posts" else "Borrador",
+                    Text(if(selecting) stringResource(R.string.selection_count,chosen.size) else if(item==null) stringResource(R.string.projects) else if(item.post) stringResource(R.string.my_posts) else stringResource(R.string.draft),
                         Modifier.weight(1f),style=MaterialTheme.typography.titleLarge)
                     if(!selecting && item==null) TextButton(onClick={selecting=true;seen=revision},
-                        enabled=!saving && !busy && eligible.isNotEmpty()){Text("Seleccionar")}
-                    TextButton(onClick=::back){Text(if(selecting) "Cancelar" else if(item==null) "Cerrar" else "Volver")}
+                        enabled=!saving && !busy && eligible.isNotEmpty()){Text(stringResource(R.string.select))}
+                    TextButton(onClick=::back){Text(if(selecting) stringResource(R.string.cancel) else if(item==null) stringResource(R.string.close) else stringResource(R.string.back))}
                 }
                 if(item!=null) {
                     val pager=rememberPagerState(pageCount={item.pages})
                     Text(item.name.ifBlank { item.date },fontWeight=androidx.compose.ui.text.font.FontWeight.Bold)
-                    if(!item.post) Text(if(item.id==current) "Estás editando este proyecto" else
-                        "El proyecto actual queda guardado por separado.",fontSize=13.sp)
+                    if(!item.post) Text(if(item.id==current) stringResource(R.string.editing_this) else
+                        stringResource(R.string.current_kept),fontSize=13.sp)
                     HorizontalPager(pager,Modifier.weight(1f).fillMaxWidth()) { page ->
                         Cover(store,item,page,true,Modifier.fillMaxSize())
                     }
                     Text("${pager.currentPage+1} / ${item.pages}",Modifier.align(Alignment.CenterHorizontally))
-                    Button(onClick={choose(item)},modifier=Modifier.fillMaxWidth().padding(vertical=12.dp)){Text(if(item.post) "Editar copia" else if(item.id==current) "Volver al editor" else "Abrir proyecto")}
+                    Button(onClick={choose(item)},modifier=Modifier.fillMaxWidth().padding(vertical=12.dp)){Text(if(item.post) stringResource(R.string.edit_copy) else if(item.id==current) stringResource(R.string.back_to_editor) else stringResource(R.string.open_project))}
                 } else {
                     if(selecting) {
                         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                            Text((if(posts) "Mis posts" else "Borradores") + if(starred) " · Favoritos" else "",
+                            Text(stringResource(if(posts) R.string.my_posts else R.string.drafts).let { if(starred) stringResource(R.string.with_favorites,it) else it },
                                 Modifier.weight(1f),color=Lime)
                             TextButton(enabled=!busy && eligible.isNotEmpty(),onClick={
                                 checked=if(all) longArrayOf() else eligible.map { it.id }.toLongArray()
-                            }) { Text(if(all) "Desmarcar todos" else "Seleccionar todos") }
+                            }) { Text(if(all) stringResource(R.string.deselect_all) else stringResource(R.string.select_all)) }
                         }
-                        if(chosen.any { !it.post && it.id==current }) Text("Incluye el borrador abierto",color=Lime,fontSize=12.sp)
+                        if(chosen.any { !it.post && it.id==current }) Text(stringResource(R.string.includes_open_draft),color=Lime,fontSize=12.sp)
                     } else {
                         Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                             Tool("★",starred){starred=!starred}
-                            Tool("Borradores",!posts){posts=false}
-                            Tool("Mis posts",posts){posts=true}
-                            Tool("Papelera",enabled=!busy && !saving){trash=true}
+                            Tool(stringResource(R.string.drafts),!posts){posts=false}
+                            Tool(stringResource(R.string.my_posts),posts){posts=true}
+                            Tool(stringResource(R.string.trash),enabled=!busy && !saving){trash=true}
                         }
                         if(posts) {
-                            Text("Aquí se guarda cada exportación. También puedes guardar una versión sin exportar.",fontSize=14.sp)
+                            Text(stringResource(R.string.posts_note),fontSize=14.sp)
                             if(current!=0L) Button(modifier=Modifier.fillMaxWidth().padding(vertical=8.dp),enabled=!saving,onClick={
                                 saving=true
                                 scope.launch {
@@ -133,22 +134,22 @@ fun ProjectGallery(store:Projects,current:Long,close:()->Unit,choose:(ProjectEnt
                                     catch(_:Exception) { error=true }
                                     finally { saving=false }
                                 }
-                            }) { Text("Guardar versión actual") }
-                            if(error) Text("No se pudo guardar. Revisa el espacio disponible.")
+                            }) { Text(stringResource(R.string.save_current_version)) }
+                            if(error) Text(stringResource(R.string.save_failed))
                         } else {
-                            if(current!=0L) Text("Proyecto actual",color=Lime,fontSize=12.sp,modifier=Modifier.padding(top=6.dp))
+                            if(current!=0L) Text(stringResource(R.string.current_project),color=Lime,fontSize=12.sp,modifier=Modifier.padding(top=6.dp))
                             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
-                                if(current!=0L) TextButton(onClick=backup){Text("Respaldar")}
-                                TextButton(onClick=restore){Text("Restaurar")}
-                                if(current!=0L) TextButton(onClick=duplicate){Text("Duplicar")}
+                                if(current!=0L) TextButton(onClick=backup){Text(stringResource(R.string.back_up))}
+                                TextButton(onClick=restore){Text(stringResource(R.string.restore))}
+                                if(current!=0L) TextButton(onClick=duplicate){Text(stringResource(R.string.duplicate))}
                             }
                         }
                     }
                     if(list==null) LinearProgressIndicator(Modifier.fillMaxWidth())
                     else if(list.isEmpty()) Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center) {
-                        Text(if(starred) "No hay favoritos. Toca ★ para ver todos."
-                            else if(posts) "Aquí aparecerán tus publicaciones guardadas."
-                            else "Aún no hay borradores.",fontSize=14.sp)
+                        Text(if(starred) stringResource(R.string.no_favorites)
+                            else if(posts) stringResource(R.string.no_posts)
+                            else stringResource(R.string.no_drafts),fontSize=14.sp)
                     }
                     else key(posts,refresh) {
                         LazyVerticalGrid(GridCells.Fixed(2),Modifier.weight(1f),
@@ -162,7 +163,7 @@ fun ProjectGallery(store:Projects,current:Long,close:()->Unit,choose:(ProjectEnt
                                     .then(if(marked || (active && !selecting)) Modifier.border(2.dp,Lime,shape) else Modifier)
                                     .semantics { if(selecting) this.selected=marked }
                                     .combinedClickable(enabled=!busy && !saving,
-                                        onLongClickLabel="Seleccionar",
+                                        onLongClickLabel=stringResource(R.string.select),
                                         onLongClick={ toggle(entry) },
                                         onClick={if(selecting) toggle(entry) else selected=entry})) {
                                     Column {
@@ -171,7 +172,7 @@ fun ProjectGallery(store:Projects,current:Long,close:()->Unit,choose:(ProjectEnt
                                             if(selecting) {
                                                 if(active || marked) Box(Modifier.matchParentSize().background(
                                                     if(active) Color.Black.copy(.65f) else Lime.copy(.18f)))
-                                                if(active) Text("En edición",Modifier.align(Alignment.Center),color=Lime)
+                                                if(active) Text(stringResource(R.string.being_edited),Modifier.align(Alignment.Center),color=Lime)
                                                 Checkbox(checked=marked,onCheckedChange=null,modifier=Modifier
                                                     .align(Alignment.TopEnd).padding(10.dp)
                                                     .background(CanvasBg,RoundedCornerShape(5.dp)))
@@ -179,17 +180,17 @@ fun ProjectGallery(store:Projects,current:Long,close:()->Unit,choose:(ProjectEnt
                                         }
                                         Column(Modifier.padding(10.dp)) {
                                             val label=when {
-                                                entry.exported -> "Exportado"
-                                                entry.post -> "Guardado"
-                                                entry.id==current -> "Actual"
-                                                else -> "Borrador"
+                                                entry.exported -> stringResource(R.string.label_exported)
+                                                entry.post -> stringResource(R.string.label_saved)
+                                                entry.id==current -> stringResource(R.string.label_current)
+                                                else -> stringResource(R.string.draft)
                                             }
                                             Row(verticalAlignment=Alignment.CenterVertically) {
                                                 Text((if(entry.favorite) "★ " else "")+entry.name.ifBlank { label },
                                                     Modifier.weight(1f),fontSize=13.sp,color=Lime,maxLines=2)
-                                                if(!selecting) TextButton(onClick={editing=entry},contentPadding=PaddingValues(0.dp),modifier=Modifier.width(48.dp).semantics { contentDescription="Organizar" }){ Text("•••") }
+                                                if(!selecting) TextButton(onClick={editing=entry},contentPadding=PaddingValues(0.dp),modifier=Modifier.width(48.dp).described(R.string.organize)){ Text("•••") }
                                             }
-                                            Text("${entry.pages} pág. · $label",fontSize=11.sp)
+                                            Text(pluralStringResource(R.plurals.page_count_short,entry.pages,entry.pages)+" · $label",fontSize=11.sp)
                                             Text(entry.date,fontSize=11.sp)
                                         }
                                     }
@@ -209,10 +210,10 @@ fun ProjectGallery(store:Projects,current:Long,close:()->Unit,choose:(ProjectEnt
                             horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
                             TextButton(enabled=chosen.isNotEmpty() && !busy,onClick={
                                 manage(chosen,if(removeStar) GalleryAction.UNSTAR else GalleryAction.STAR)
-                            }) { Text(if(removeStar) "Quitar de favoritos" else "★ Favoritos") }
+                            }) { Text(if(removeStar) stringResource(R.string.remove_favorite) else stringResource(R.string.star_favorites)) }
                             Button(enabled=chosen.isNotEmpty() && !busy,onClick={confirm=true},
                                 colors=ButtonDefaults.buttonColors(containerColor=Color(0xffac243b),contentColor=Color.White)) {
-                                Text("Papelera (${chosen.size})")
+                                Text(stringResource(R.string.trash_count,chosen.size))
                             }
                         }
                     }
@@ -222,36 +223,35 @@ fun ProjectGallery(store:Projects,current:Long,close:()->Unit,choose:(ProjectEnt
         if(confirm && chosen.isNotEmpty()) {
             val count=chosen.size
             val stars=chosen.count { it.favorite }
-            val noun=if(posts) (if(count==1) "post" else "posts") else (if(count==1) "borrador" else "borradores")
-            AlertDialog(onDismissRequest={confirm=false},title={Text("¿Mover $count $noun a la papelera?")},
+            AlertDialog(onDismissRequest={confirm=false},title={Text(pluralStringResource(if(posts) R.plurals.trash_posts_title else R.plurals.trash_drafts_title,count,count))},
                 text={Column {
-                    if(chosen.any { !it.post && it.id==current }) Text("Se cerrará el borrador abierto.",color=Lime)
-                    if(stars>0) Text("Favoritos incluidos · $stars",color=Lime)
-                    Text("Podrás recuperarlos durante 30 días. Tus originales de la galería se conservan.")
+                    if(chosen.any { !it.post && it.id==current }) Text(stringResource(R.string.open_draft_closes),color=Lime)
+                    if(stars>0) Text(stringResource(R.string.favorites_included,stars),color=Lime)
+                    Text(stringResource(R.string.trash_note))
                 }},
                 confirmButton={TextButton(enabled=!busy,onClick={confirm=false;manage(chosen,GalleryAction.DELETE)}) {
-                    Text("Mover $count",color=Color(0xffff929d))
+                    Text(stringResource(R.string.move_count,count),color=Color(0xffff929d))
                 }},
-                dismissButton={TextButton(onClick={confirm=false}){Text("Cancelar")}})
+                dismissButton={TextButton(onClick={confirm=false}){Text(stringResource(R.string.cancel))}})
         }
         editing?.let { entry ->
             var name by rememberSaveable(entry) { mutableStateOf(entry.name) }
             var favorite by rememberSaveable(entry) { mutableStateOf(entry.favorite) }
             var deleting by rememberSaveable(entry) { mutableStateOf(false) }
-            AlertDialog(onDismissRequest={editing=null},title={Text(if(deleting) "¿Mover a la papelera?" else "Organizar")},
+            AlertDialog(onDismissRequest={editing=null},title={Text(if(deleting) stringResource(R.string.move_to_trash_title) else stringResource(R.string.organize))},
                 text={
-                    if(deleting) Text("Puedes recuperarlo en Proyectos → Papelera durante 30 días.")
+                    if(deleting) Text(stringResource(R.string.move_to_trash_note))
                     else Column {
-                        OutlinedTextField(name,{name=it.take(60)},singleLine=true,label={Text("Nombre")})
-                        TextButton(onClick={favorite=!favorite}) { Text(if(favorite) "★ Favorito" else "☆ Añadir a favoritos") }
-                        TextButton(onClick={deleting=true}) { Text("Mover a la papelera") }
+                        OutlinedTextField(name,{name=it.take(60)},singleLine=true,label={Text(stringResource(R.string.name))})
+                        TextButton(onClick={favorite=!favorite}) { Text(if(favorite) stringResource(R.string.star_favorite) else stringResource(R.string.star_add_favorite)) }
+                        TextButton(onClick={deleting=true}) { Text(stringResource(R.string.move_to_trash)) }
                     }
                 },confirmButton={Button(onClick={
                     editing=null
                     if(deleting) delete(entry) { refresh++ }
                     else { store.describe(entry,name,favorite);refresh++ }
-                }) {Text(if(deleting) "Mover" else "Guardar")}},
-                dismissButton={TextButton(onClick={editing=null}){Text("Cancelar")}})
+                }) {Text(if(deleting) stringResource(R.string.move) else stringResource(R.string.save))}},
+                dismissButton={TextButton(onClick={editing=null}){Text(stringResource(R.string.cancel))}})
         }
     }
 }

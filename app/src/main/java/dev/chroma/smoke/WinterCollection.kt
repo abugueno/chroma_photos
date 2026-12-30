@@ -1,42 +1,43 @@
 package dev.chroma.smoke
 
+import androidx.annotation.StringRes
+
 internal const val WINTER_PAPER = 0xfff4eee4.toInt()
 private const val INK = 0xff22252a.toInt()
 private const val COBALT = 0xff214cad.toInt()
 
 internal object WinterCollection {
     const val ID = "winter"
-    const val TITLE = "Costa de invierno"
     private val editorialFormats=setOf(Format.PORTRAIT,Format.STORY)
     private fun slot(page:Int,x:Float,y:Float,w:Float,h:Float,index:Int,frame:Frame=Frame.NONE) =
         ResourceSlot(page,x,y,w,h,index,"photo.$index",frame)
-    private fun template(id:String,title:String,pages:Int,vararg slots:ResourceSlot) =
+    private fun template(id:String,@StringRes title:Int,pages:Int,vararg slots:ResourceSlot) =
         CreativeResource(id,1,title,ResourceCategory.TEMPLATE,editorialFormats,pages,slots.toList(),
             slots.size,"","CHROMA",collection=ID)
-    private fun frame(id:String,title:String,vararg slots:ResourceSlot) =
+    private fun frame(id:String,@StringRes title:Int,vararg slots:ResourceSlot) =
         CreativeResource(id,1,title,ResourceCategory.FRAME,Format.entries.toSet(),1,slots.toList(),
             slots.size,"","CHROMA",collection=ID)
 
     val entries=listOf(
-        template("winter.echo.v1","Eco",1,
+        template("winter.echo.v1",R.string.winter_echo,1,
             slot(0,.27f,.10f,.46f,.19f,0,Frame.CRT),
             slot(0,.12f,.31f,.76f,.36f,1,Frame.CRT),
             slot(0,.24f,.69f,.52f,.18f,2,Frame.CRT)),
-        template("winter.lookout.v1","Mirador",2,
+        template("winter.lookout.v1",R.string.winter_lookout,2,
             slot(0,0f,0f,1f,1f,0),
             slot(0,.09f,.47f,.31f,.26f,1,Frame.PRINT),
             slot(1,.12f,.15f,.76f,.47f,2,Frame.PRINT),
             slot(1,.58f,.63f,.28f,.22f,3,Frame.PRINT)),
-        template("winter.slope.v1","Desnivel",2,
+        template("winter.slope.v1",R.string.winter_slope,2,
             slot(0,.10f,.15f,.80f,.37f,0),
             slot(0,.18f,.54f,.38f,.34f,1,Frame.FILM),
             slot(1,.11f,.17f,.38f,.48f,2,Frame.FILM),
             slot(1,.51f,.35f,.38f,.51f,3,Frame.FILM)),
-        template("winter.contact.v1","Prueba de luz",1,
+        template("winter.contact.v1",R.string.winter_contact,1,
             *(0..8).map { i -> slot(0,.10f+(i%3)*.272f,.19f+(i/3)*.221f,.255f,.203f,i,Frame.FILM) }.toTypedArray()),
-        frame("winter.strip.v1","Negativo horizontal",
+        frame("winter.strip.v1",R.string.winter_strip,
             *(0..2).map { i -> slot(0,.08f+i*.28f,.39f,.28f,.22f,i,Frame.FILM) }.toTypedArray()),
-        frame("winter.prints.v1","Doble instantánea",
+        frame("winter.prints.v1",R.string.winter_prints,
             slot(0,.10f,.20f,.43f,.48f,0,Frame.PRINT),slot(0,.48f,.33f,.43f,.48f,1,Frame.PRINT))
     ) + WinterSticker.entries.map {
         CreativeResource(it.id,1,it.title,ResourceCategory.STICKER,Format.entries.toSet(),1,
@@ -61,13 +62,13 @@ internal object WinterCollection {
     }
 }
 
-internal enum class WinterSticker(val key:String,val title:String) {
-    ARROW("arrow","Flecha"), ROUTE("route","Ruta"), WAVE("wave","Ola"),
-    STAR("star","Estrella"), TAPE("tape","Cinta"), STAMP("stamp","Sello");
+internal enum class WinterSticker(val key:String,@param:StringRes val title:Int) {
+    ARROW("arrow",R.string.sticker_arrow), ROUTE("route",R.string.sticker_route), WAVE("wave",R.string.sticker_wave),
+    STAR("star",R.string.cut_star), TAPE("tape",R.string.cut_tape), STAMP("stamp",R.string.sticker_stamp);
 
     val id get()="winter.sticker.$key.v1"
     fun node(x:Float,y:Float,w:Float,h:Float)=Node(graphic,x,y,w,h,
-        kind=Kind.SHAPE,text=title,typeKey=id,ink=COBALT)
+        kind=Kind.SHAPE,typeKey=id,ink=COBALT)
 }
 
 internal fun android.graphics.Canvas.drawWinterSticker(node:Node,box:android.graphics.RectF):Boolean {

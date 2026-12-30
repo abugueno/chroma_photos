@@ -1,6 +1,8 @@
 package dev.chroma.smoke
 
 import android.graphics.Bitmap
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.ui.geometry.Offset
@@ -43,35 +45,35 @@ fun ProjectPhotos(album:Album,scene:Scene,page:Int,close:()->Unit,add:()->Unit,p
         Surface(Modifier.fillMaxSize(),color=CanvasBg) {
             Column(Modifier.safeDrawingPadding().padding(horizontal=16.dp)) {
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                    Text(if(window) "Elegir foto para este espacio" else "Fotos del proyecto",style=MaterialTheme.typography.titleLarge,modifier=Modifier.weight(1f))
-                    TextButton(onClick=close){Text("Listo")}
+                    Text(if(window) stringResource(R.string.choose_for_slot) else stringResource(R.string.project_photos),style=MaterialTheme.typography.titleLarge,modifier=Modifier.weight(1f))
+                    TextButton(onClick=close){Text(stringResource(R.string.done))}
                 }
-                if(!window) Text("Las sugerencias usan estas fotos. Toca una para colocarla en la página ${page+1}.",fontSize=14.sp)
+                if(!window) Text(stringResource(R.string.project_photos_note,page+1),fontSize=14.sp)
                 Button(onClick=add,enabled=album.images.size<24,modifier=Modifier.fillMaxWidth().padding(vertical=12.dp)) {
-                    Text(if(window) "Elegir del teléfono · ${album.images.size}/24" else "+ Añadir fotos   ·   ${album.images.size}/24")
+                    Text(if(window) stringResource(R.string.choose_from_phone,album.images.size) else stringResource(R.string.add_photos_count,album.images.size))
                 }
                 LazyVerticalGrid(GridCells.Adaptive(135.dp),horizontalArrangement=Arrangement.spacedBy(12.dp),
                     verticalArrangement=Arrangement.spacedBy(12.dp)) {
                     items(album.images.size) { i ->
                         val copies=uses[i].orEmpty()
                         Column(Modifier.clip(RoundedCornerShape(14.dp)).background(Panel)) {
-                            Image(album.images[i].asImageBitmap(),"Colocar foto ${i+1}",Modifier.fillMaxWidth().aspectRatio(1f)
+                            Image(album.images[i].asImageBitmap(),stringResource(R.string.place_photo_number,i+1),Modifier.fillMaxWidth().aspectRatio(1f)
                                 .clickable { place(album.photos[i]) },contentScale=ContentScale.Crop)
                             if(!window) Row(verticalAlignment=Alignment.CenterVertically) {
-                                Text(when(copies.size){0->"Sin usar";1->"1 uso";else->"${copies.size} usos"},
+                                Text(if(copies.isEmpty()) stringResource(R.string.unused) else pluralStringResource(R.plurals.photo_uses,copies.size,copies.size),
                                     Modifier.weight(1f).padding(start=10.dp),fontSize=12.sp)
                                 val locked=copies.any { it.locked }
-                                TextButton(onClick={deleting=i},enabled=!locked){Text(if(locked) "Bloqueada" else "Quitar")}
+                                TextButton(onClick={deleting=i},enabled=!locked){Text(if(locked) stringResource(R.string.locked) else stringResource(R.string.remove))}
                             }
                         }
                     }
                 }
             }
         }
-        if(deleting>=0) AlertDialog(onDismissRequest={deleting=-1},title={Text("¿Quitar la foto del proyecto?")},
-            text={Text("Se retirará de las sugerencias y del lienzo. Copias afectadas · ${uses[deleting].orEmpty().size}. Tu original seguirá en la galería.")},
-            confirmButton={Button(onClick={val id=deleting;deleting=-1;remove(id)}){Text("Quitar")}},
-            dismissButton={TextButton(onClick={deleting=-1}){Text("Cancelar")}})
+        if(deleting>=0) AlertDialog(onDismissRequest={deleting=-1},title={Text(stringResource(R.string.remove_photo_title))},
+            text={Text(stringResource(R.string.remove_photo_note,uses[deleting].orEmpty().size))},
+            confirmButton={Button(onClick={val id=deleting;deleting=-1;remove(id)}){Text(stringResource(R.string.remove))}},
+            dismissButton={TextButton(onClick={deleting=-1}){Text(stringResource(R.string.cancel))}})
     }
 }
 
@@ -109,7 +111,7 @@ fun previewImages(album:Album,scene:Scene,start:Int,count:Int,selected:Int,zoome
 
 @Composable
 fun AlbumStrip(album:Album,place:(Photo)->Unit,drag:(Photo,Offset)->Unit,finish:(Boolean)->Unit) {
-    Text("Toca para colocar o mantén pulsado y arrastra.",Modifier.padding(horizontal=14.dp),fontSize=13.sp)
+    Text(stringResource(R.string.album_hint),Modifier.padding(horizontal=14.dp),fontSize=13.sp)
     LazyRow(Modifier.padding(vertical=8.dp),contentPadding=PaddingValues(horizontal=12.dp),
         horizontalArrangement=Arrangement.spacedBy(8.dp)) {
         items(album.images.size) { id ->
@@ -117,7 +119,7 @@ fun AlbumStrip(album:Album,place:(Photo)->Unit,drag:(Photo,Offset)->Unit,finish:
             var origin by remember { mutableStateOf(Offset.Zero) }
             val latestDrag by rememberUpdatedState(drag)
             val latestFinish by rememberUpdatedState(finish)
-            Image(album.images[id].asImageBitmap(),"Foto ${id+1}",Modifier.size(76.dp).clip(RoundedCornerShape(10.dp))
+            Image(album.images[id].asImageBitmap(),stringResource(R.string.photo_number,id+1),Modifier.size(76.dp).clip(RoundedCornerShape(10.dp))
                 .onGloballyPositioned { origin=it.positionInRoot() }
                 .clickable { place(photo) }
                 .pointerInput(album,id) {

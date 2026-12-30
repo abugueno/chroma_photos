@@ -1,5 +1,7 @@
 package dev.chroma.smoke
 
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -51,15 +53,15 @@ fun Colors(initial:Int,title:String,close:()->Unit,accept:(Int)->Unit) {
                     row.forEach { value ->
                         Box(Modifier.padding(4.dp).size(36.dp).background(Color(value.toLong(16) or 0xff000000L),CircleShape)
                             .border(if(hex==value) 3.dp else 1.dp,Color.Gray,CircleShape)
-                            .clickable { hex=value }.semantics { contentDescription="Color $value" })
+                            .clickable { hex=value }.described(R.string.color_value,value))
                     }
                 }
             }
             OutlinedTextField(hex,{hex=it.filter { c -> c.isDigit() || c.uppercaseChar() in 'A'..'F' }.take(6).uppercase()},
-                label={Text("Color HEX")},leadingIcon={Text("#")},singleLine=true)
+                label={Text(stringResource(R.string.hex_color))},leadingIcon={Text("#")},singleLine=true)
         }
-    },confirmButton={TextButton(enabled=color!=null,onClick={color?.let(accept)}){Text("Aplicar")}},
-        dismissButton={TextButton(onClick=close){Text("Cancelar")}})
+    },confirmButton={TextButton(enabled=color!=null,onClick={color?.let(accept)}){Text(stringResource(R.string.apply))}},
+        dismissButton={TextButton(onClick=close){Text(stringResource(R.string.cancel))}})
 }
 
 @Composable
@@ -88,23 +90,23 @@ fun TextInput(initial:Node?,close:()->Unit,accept:(String,Int,Float,String)->Uni
         Surface(Modifier.fillMaxSize(),color=CanvasBg) {
             Column(Modifier.safeDrawingPadding().imePadding().padding(horizontal=16.dp)) {
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                    TextButton(onClick=close){Text("Cancelar")}
+                    TextButton(onClick=close){Text(stringResource(R.string.cancel))}
                     Spacer(Modifier.weight(1f))
-                    Button(enabled=text.isNotBlank(),onClick={accept(text,font,scale,typeKey)}){Text("Aplicar")}
+                    Button(enabled=text.isNotBlank(),onClick={accept(text,font,scale,typeKey)}){Text(stringResource(R.string.apply))}
                 }
                 OutlinedTextField(text,{text=it.take(500)},Modifier.fillMaxWidth().focusRequester(focus),
                     textStyle=MaterialTheme.typography.bodyLarge.copy(fontSize=(23*scale).sp,lineHeight=(28*scale).sp,
-                        fontFamily=ImportedFonts[typeKey]?.let { FontFamily(it) } ?: Lettering.entries[font].compose),maxLines=3,placeholder={Text("Escribe tu título")})
+                        fontFamily=ImportedFonts[typeKey]?.let { FontFamily(it) } ?: Lettering.entries[font].compose),maxLines=3,placeholder={Text(stringResource(R.string.write_title))})
                 LaunchedEffect(Unit) { if(initial==null) focus.requestFocus() }
                 Row(verticalAlignment=Alignment.CenterVertically) {
-                    Text("Tamaño  ${(scale*100).toInt()} %",fontSize=13.sp)
+                    Text(stringResource(R.string.size_value,(scale*100).toInt()),fontSize=13.sp)
                     Slider(scale,{scale=it},Modifier.weight(1f).padding(start=12.dp),valueRange=.5f..2f)
                 }
                 Row(verticalAlignment=Alignment.CenterVertically) {
-                    Text(if(typeKey.isEmpty()) Lettering.entries[font].title else "Importada",Modifier.weight(1f),color=Lime)
+                    Text(if(typeKey.isEmpty()) stringResource(Lettering.entries[font].title) else stringResource(R.string.imported),Modifier.weight(1f),color=Lime)
                     TextButton(onClick={picker.launch(arrayOf("*/*"))}){Text("+ TTF / OTF")}
                 }
-                if(invalid) Text("Elige una fuente TTF u OTF válida de hasta 8 MB.")
+                if(invalid) Text(stringResource(R.string.invalid_font))
                 val manager=androidx.compose.ui.platform.LocalFocusManager.current
                 LazyVerticalGrid(GridCells.Fixed(2),Modifier.weight(1f),horizontalArrangement=Arrangement.spacedBy(8.dp),
                     verticalArrangement=Arrangement.spacedBy(8.dp),contentPadding=PaddingValues(bottom=16.dp)) {
@@ -118,7 +120,7 @@ fun TextInput(initial:Node?,close:()->Unit,accept:(String,Int,Float,String)->Uni
                             Column(Modifier.padding(12.dp)) {
                                 Text(text.trim().ifBlank { "Aa  Abc" },fontFamily=ImportedFonts[key]?.let { FontFamily(it) } ?: face.compose,fontSize=22.sp,
                                     maxLines=1,overflow=TextOverflow.Ellipsis)
-                                Text(if(key.isEmpty()) face.title else "Importada · ${pos+1}",fontSize=12.sp)
+                                Text(if(key.isEmpty()) stringResource(face.title) else stringResource(R.string.imported_number,pos+1),fontSize=12.sp)
                             }
                         }
                     }
@@ -133,13 +135,13 @@ fun NewStudio(close:()->Unit,create:(Format,Int,ProjectMode)->Unit) {
     var format by rememberSaveable { mutableStateOf(Format.PORTRAIT) }
     var pages by rememberSaveable { mutableIntStateOf(1) }
     var mode by rememberSaveable { mutableStateOf(ProjectMode.CAROUSEL) }
-    AlertDialog(onDismissRequest=close,title={Text("Nuevo Free Studio")},text={
+    AlertDialog(onDismissRequest=close,title={Text(stringResource(R.string.new_free_studio))},text={
         Column(Modifier.verticalScroll(rememberScrollState())) {
             Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                Tool("Carrusel",mode==ProjectMode.CAROUSEL) { mode=ProjectMode.CAROUSEL }
-                Tool("Historia",mode==ProjectMode.STORY) { mode=ProjectMode.STORY }
+                Tool(stringResource(R.string.carousel),mode==ProjectMode.CAROUSEL) { mode=ProjectMode.CAROUSEL }
+                Tool(stringResource(R.string.story),mode==ProjectMode.STORY) { mode=ProjectMode.STORY }
             }
-            if(mode==ProjectMode.CAROUSEL) Text("Formato del lienzo")
+            if(mode==ProjectMode.CAROUSEL) Text(stringResource(R.string.canvas_format))
             if(mode==ProjectMode.CAROUSEL) Format.entries.chunked(3).forEach { row ->
                 Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                     row.forEach { f -> Tool(f.label,format==f) { format=f } }
@@ -149,10 +151,10 @@ fun NewStudio(close:()->Unit,create:(Format,Int,ProjectMode)->Unit) {
             Text("${target.widthPx} × ${target.heightPx} px",Modifier.padding(vertical=10.dp))
             if(mode==ProjectMode.CAROUSEL) Row(verticalAlignment=Alignment.CenterVertically) {
                 Tool("−",enabled=pages>1){pages--}
-                Text(if(pages==1) " 1 página " else " $pages páginas ",Modifier.padding(horizontal=6.dp))
+                Text(" "+pluralStringResource(R.plurals.page_count,pages,pages)+" ",Modifier.padding(horizontal=6.dp))
                 Tool("+",enabled=pages<12){pages++}
             }
         }
-    },confirmButton={Button(onClick={if(mode==ProjectMode.STORY) create(Format.STORY,1,mode) else create(format,pages,mode)}){Text("Crear lienzo")}},
-        dismissButton={TextButton(onClick=close){Text("Cancelar")}})
+    },confirmButton={Button(onClick={if(mode==ProjectMode.STORY) create(Format.STORY,1,mode) else create(format,pages,mode)}){Text(stringResource(R.string.create_canvas))}},
+        dismissButton={TextButton(onClick=close){Text(stringResource(R.string.cancel))}})
 }

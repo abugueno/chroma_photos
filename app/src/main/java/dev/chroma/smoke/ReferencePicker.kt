@@ -1,6 +1,7 @@
 package dev.chroma.smoke
 
 import android.graphics.Bitmap
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.ui.geometry.Offset
@@ -42,28 +43,28 @@ fun ReferencePicker(bitmap:Bitmap,original:Reference,album:Album,format:Format,i
         Surface(Modifier.fillMaxSize(),color=CanvasBg) {
             Column(Modifier.safeDrawingPadding().padding(horizontal=16.dp)) {
                 Row(verticalAlignment=Alignment.CenterVertically) {
-                    Text("Desde una referencia",Modifier.weight(1f),style=MaterialTheme.typography.titleLarge)
-                    TextButton(onClick=close){Text("Cerrar")}
+                    Text(stringResource(R.string.from_reference),Modifier.weight(1f),style=MaterialTheme.typography.titleLarge)
+                    TextButton(onClick=close){Text(stringResource(R.string.close))}
                 }
                 Row(verticalAlignment=Alignment.CenterVertically) {
-                    Image(working.asImageBitmap(),"Referencia",Modifier.size(88.dp).clickable { crop=true })
+                    Image(working.asImageBitmap(),stringResource(R.string.reference),Modifier.size(88.dp).clickable { crop=true })
                     Column(Modifier.padding(start=12.dp)) {
-                        Text(if(ref.inset!=null) "Marco superpuesto detectado" else if(ref.regions.size==1) "Sin divisiones claras. Usamos el color y las proporciones." else "Zonas detectadas · ${ref.regions.size}",fontSize=13.sp)
+                        Text(if(ref.inset!=null) stringResource(R.string.inset_found) else if(ref.regions.size==1) stringResource(R.string.no_divisions) else stringResource(R.string.areas_found,ref.regions.size),fontSize=13.sp)
                         Row { ref.palette.forEach { Box(Modifier.padding(3.dp).size(24.dp).background(Color(it),CircleShape)) } }
                     }
                 }
                 Row(verticalAlignment=Alignment.CenterVertically) {
-                    TextButton(onClick={crop=true}){Text("Recortar")}
-                    Text("Páginas",Modifier.weight(1f))
+                    TextButton(onClick={crop=true}){Text(stringResource(R.string.crop))}
+                    Text(stringResource(R.string.pages),Modifier.weight(1f))
                     TextButton(enabled=pages>1,onClick={pages--}){Text("−")}
                     Text("$pages")
                     TextButton(enabled=pages<12,onClick={pages++}){Text("+")}
                 }
-                Text("Elige una propuesta para crear una copia editable. Si faltan fotos, se repetirán.",fontSize=13.sp)
+                Text(stringResource(R.string.reference_hint),fontSize=13.sp)
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     versions.forEachIndexed { i,scene ->
                         Card(onClick={choose(scene)},modifier=Modifier.padding(vertical=8.dp)) {
-                            Text(listOf("Distribución","Galería invertida","Copias en papel")[i],Modifier.padding(12.dp))
+                            Text(listOf(stringResource(R.string.reference_layout),stringResource(R.string.reference_inverted),stringResource(R.string.reference_prints))[i],Modifier.padding(12.dp))
                             SpreadPreview(scene,album)
                         }
                     }
@@ -78,7 +79,7 @@ fun ReferencePicker(bitmap:Bitmap,original:Reference,album:Album,format:Format,i
             Dialog({crop=false},DialogProperties(usePlatformDefaultWidth=false)) {
                 Surface(Modifier.fillMaxSize(),color=CanvasBg) {
                     Column(Modifier.safeDrawingPadding().padding(16.dp),horizontalAlignment=Alignment.CenterHorizontally) {
-                        Text("Arrastra de una esquina a la opuesta para aislar el diseño.")
+                        Text(stringResource(R.string.reference_crop_hint))
                         Box(Modifier.weight(1f),contentAlignment=Alignment.Center) {
                             Box(Modifier.aspectRatio(bitmap.width.toFloat()/bitmap.height)) {
                                 Image(bitmap.asImageBitmap(),null,Modifier.fillMaxSize())
@@ -96,7 +97,7 @@ fun ReferencePicker(bitmap:Bitmap,original:Reference,album:Album,format:Format,i
                             }
                         }
                         Row {
-                            TextButton(onClick={working=bitmap;ref=original;crop=false}){Text("Original")}
+                            TextButton(onClick={working=bitmap;ref=original;crop=false}){Text(stringResource(R.string.look_original))}
                             Button(enabled=w>.05f && h>.05f,onClick={
                                 val x=(l*bitmap.width).toInt();val y=(t*bitmap.height).toInt()
                                 val part=Bitmap.createBitmap(bitmap,x,y,(w*bitmap.width).toInt().coerceIn(1,bitmap.width-x),
@@ -105,7 +106,7 @@ fun ReferencePicker(bitmap:Bitmap,original:Reference,album:Album,format:Format,i
                                     ref=withContext(Dispatchers.Default) { part.reference() }
                                     working=part;crop=false
                                 }
-                            }){Text("Usar recorte")}
+                            }){Text(stringResource(R.string.use_crop))}
                         }
                     }
                 }

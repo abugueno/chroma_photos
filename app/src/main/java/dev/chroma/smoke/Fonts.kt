@@ -1,22 +1,23 @@
 package dev.chroma.smoke
 
+import androidx.annotation.StringRes
 import android.graphics.Typeface
 import androidx.compose.ui.text.font.FontFamily
 
 // IDs are stored in the project. Append new families without reordering old ones.
-enum class Lettering(val title:String, family:String, style:Int=Typeface.NORMAL) {
-    BOLD("Negrita","sans-serif",Typeface.BOLD),
-    BOOK("Serif","serif"),
-    MONO("Mono","monospace"),
-    ITALIC("Cursiva","serif",Typeface.ITALIC),
-    LIGHT("Ligera","sans-serif-light"),
-    BLACK("Impacto","sans-serif-black"),
-    TALL("Condensada","sans-serif-condensed",Typeface.BOLD),
-    PEN("Manuscrita","cursive"),
-    DISPLAY("Revista","serif",Typeface.BOLD_ITALIC),
-    INFORMAL("Casual","casual"),
-    SLANT("Dinámica","sans-serif",Typeface.BOLD_ITALIC),
-    TYPE("Máquina","monospace",Typeface.BOLD);
+enum class Lettering(@param:StringRes val title:Int, family:String, style:Int=Typeface.NORMAL) {
+    BOLD(R.string.font_bold,"sans-serif",Typeface.BOLD),
+    BOOK(R.string.font_serif,"serif"),
+    MONO(R.string.font_mono,"monospace"),
+    ITALIC(R.string.font_italic,"serif",Typeface.ITALIC),
+    LIGHT(R.string.font_light,"sans-serif-light"),
+    BLACK(R.string.font_impact,"sans-serif-black"),
+    TALL(R.string.font_condensed,"sans-serif-condensed",Typeface.BOLD),
+    PEN(R.string.font_handwritten,"cursive"),
+    DISPLAY(R.string.font_magazine,"serif",Typeface.BOLD_ITALIC),
+    INFORMAL(R.string.font_casual,"casual"),
+    SLANT(R.string.font_dynamic,"sans-serif",Typeface.BOLD_ITALIC),
+    TYPE(R.string.font_typewriter,"monospace",Typeface.BOLD);
     val face=Typeface.create(family,style)
     val compose=FontFamily(face)
 }
