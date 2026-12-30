@@ -82,11 +82,9 @@ vector([(s, "#ffffff", {SKY: .35, SUN: 1, HILL: .6, LIME: 1}[c]) for s, c in fla
 
 STORE.mkdir(parents=True, exist_ok=True)
 unit = 512 / 72
-paint((512, 512), unit, -18 * unit, -18 * unit, icon).convert("RGBA").save(STORE / "icon.png")
+store_icon = paint((512, 512), unit, -18 * unit, -18 * unit, icon).convert("RGBA")
 
 wide = [rounded(x, 8 + (0 if i % 2 else 5), x + 24, 58 - (0 if i % 2 else 5), 3) for i, x in enumerate((62, 88, 114, 140))]
-feature = paint((1024, 500), 1024 / 160, 0, 41, stacked(wide, 62, 8, 164, 58, (113, 25, 8.5), 1.9))
-draw = ImageDraw.Draw(feature)
 font = next((f for f in ("/usr/share/fonts/google-noto-vf/NotoSans[wght].ttf", "/System/Library/Fonts/HelveticaNeue.ttc") if Path(f).exists()), None)
 
 
@@ -97,7 +95,16 @@ def face(size, weight):
     return f
 
 
-draw.text((52, 172), "CHROMA", LIME, face(72, 900))
-draw.text((54, 268), "Carruseles que", "#ffffff", face(33, 500))
-draw.text((54, 310), "fluyen de foto a foto", "#ffffff", face(33, 500))
-feature.save(STORE / "featureGraphic.png")
+for language, lines in {
+    "es-ES": ("Carruseles que", "fluyen de foto a foto"),
+    "en-US": ("Carousels that flow", "from photo to photo"),
+}.items():
+    feature = paint((1024, 500), 1024 / 160, 0, 41, stacked(wide, 62, 8, 164, 58, (113, 25, 8.5), 1.9))
+    draw = ImageDraw.Draw(feature)
+    draw.text((52, 172), "CHROMA", LIME, face(72, 900))
+    draw.text((54, 268), lines[0], "#ffffff", face(33, 500))
+    draw.text((54, 310), lines[1], "#ffffff", face(33, 500))
+    images = STORE.parents[1] / language / "images"
+    images.mkdir(parents=True, exist_ok=True)
+    store_icon.save(images / "icon.png")
+    feature.save(images / "featureGraphic.png")

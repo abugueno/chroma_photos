@@ -70,7 +70,7 @@ Deben aparecer `required_reviewers`, la política `v*` de tipo `tag` y los dos s
 ## Publicar una versión
 
 1. Aumenta `versionCode` y `versionName` en `app/build.gradle.kts`.
-2. Escribe las novedades en `fastlane/metadata/android/es-ES/changelogs/<versionCode>.txt`, con un máximo de 500 caracteres.
+2. Escribe las novedades en `changelogs/<versionCode>.txt`, dentro de `fastlane/metadata/android/es-ES` y de `en-US`, con un máximo de 500 caracteres. GitHub muestra las de `es-ES`. Si cambia lo que se ve, actualiza también las capturas en los dos idiomas.
 3. Integra los cambios en `main` y crea la etiqueta:
 
 ```sh
@@ -107,8 +107,8 @@ Preparado en este repositorio:
 
 | Requisito | Ubicación |
 |---|---|
-| Título, descripciones y novedades | `fastlane/metadata/android/es-ES` |
-| Icono de 512 px, gráfico de 1024 × 500 y capturas | `fastlane/metadata/android/es-ES/images` |
+| Título, descripciones y novedades | `fastlane/metadata/android`, en `es-ES` y `en-US` |
+| Icono de 512 px, gráfico de 1024 × 500 y capturas | Carpeta `images` de cada idioma |
 | Política de privacidad | [docs/PRIVACIDAD.md](PRIVACIDAD.md) y menú **CHROMA ▾ → Privacidad y licencias** |
 | AAB firmado, API 37 y bibliotecas de 64 bits con páginas de 16 KB | Archivo `google-play` de cada publicación |
 
