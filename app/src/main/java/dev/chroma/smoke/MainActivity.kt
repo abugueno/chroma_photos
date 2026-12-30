@@ -3,6 +3,9 @@ package dev.chroma.smoke
 import android.graphics.Bitmap
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.pointer.PointerEventPass
+import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -68,6 +71,7 @@ fun Workspace(vm: Studio) {
         else vm.pending = files
     }
     if (vm.pending.isNotEmpty()) ImportDialog(vm)
+    vm.exported?.let { ExportedDialog(vm,it) }
     var exportProject by rememberSaveable { mutableLongStateOf(-1L) }
     var exportPage by rememberSaveable { mutableStateOf<Int?>(null) }
     val tree = rememberLauncherForActivityResult(OpenDocumentTree()) { folder ->
@@ -152,6 +156,34 @@ fun Workspace(vm: Studio) {
 }
 
 @Composable
+private fun ExportedDialog(vm:Studio,result:Exported) {
+    val context=LocalContext.current
+    fun open(intent:Intent) {
+        try { context.startActivity(intent);vm.exported=null }
+        catch(_:ActivityNotFoundException) { vm.exported=null;vm.message("No hay ninguna app para abrir estos archivos.") }
+    }
+    AlertDialog(onDismissRequest={vm.exported=null},title={Text("Exportación lista")},
+        text={Text(result.message())},
+        confirmButton={Button(onClick={
+            val send=if(result.files.size==1) Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM,result.files.single())
+                else Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM,ArrayList(result.files))
+            // The chooser only passes read access to the chosen app through the clip data.
+            send.clipData=ClipData.newRawUri(null,result.files.first()).apply {
+                result.files.drop(1).forEach { addItem(ClipData.Item(it)) }
+            }
+            open(Intent.createChooser(send.setType(result.mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),null))
+        }) { Text("Compartir") }},
+        dismissButton={
+            TextButton(onClick={vm.exported=null}) { Text("Cerrar") }
+            TextButton(onClick={
+                val first=result.files.first()
+                open(Intent(Intent.ACTION_VIEW).setDataAndType(first,context.contentResolver.getType(first))
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+            }) { Text("Ver") }
+        })
+}
+
+@Composable
 private fun ImportDialog(vm:Studio) {
     val files = vm.pending
     val count = if (files.size == 1) "1 foto" else "${files.size} fotos"
@@ -205,7 +237,7 @@ private fun EditorScreen(editor:Editor,snackbar:SnackbarHostState,automatic:()->
             val f=frame()
             if(vm.page !in f.first..f.last) camera=camera.copy(x=vm.page+.5f)
         }
-        Scaffold(snackbarHost = { SnackbarHost(snackbar) },containerColor=CanvasBg) { padding ->
+        Scaffold(containerColor=CanvasBg) { padding ->
             Column(Modifier.padding(padding).fillMaxSize(),horizontalAlignment=Alignment.CenterHorizontally) {
                 Row(Modifier.fillMaxWidth().padding(horizontal=8.dp),verticalAlignment=Alignment.CenterVertically) {
                     // Only this part scrolls, so Exportar stays on screen with narrow phones or large text.
@@ -254,6 +286,8 @@ private fun EditorScreen(editor:Editor,snackbar:SnackbarHostState,automatic:()->
                 Box(Modifier.fillMaxWidth().weight(1f).background(Color(0xff191a1d)).clipToBounds()
                     .padding(horizontal=10.dp,vertical=8.dp),contentAlignment=Alignment.Center) {
                     CarouselCanvas(editor,preview)
+                    // Over the canvas, so that messages never cover the tools.
+                    SnackbarHost(snackbar,Modifier.align(Alignment.BottomCenter))
                 }
                 Row(Modifier.fillMaxWidth().padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically) {
                     if(stories && scene.pages==1) Text("Historias",color=Lime,modifier=Modifier.padding(end=8.dp))

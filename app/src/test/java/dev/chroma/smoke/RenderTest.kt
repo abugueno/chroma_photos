@@ -26,6 +26,16 @@ class RenderTest {
         }
     }
 
+    @Test fun newTextContrastsWithTheLayersBelow() {
+        val dark=Node(graphic,0f,0f,1f,.5f,kind=Kind.SHAPE,ink=0xff101010.toInt())
+        val scene=Scene(2,Color.WHITE,listOf(dark),0,Format.SQUARE)
+        val text=Node(graphic,.1f,.1f,.8f,.2f,kind=Kind.TEXT)
+        fun ink(node:Node,page:Int=0)=scene.inkOver(node,page) { error("Unexpected photo") }
+        assertEquals(-1,ink(text))
+        assertNotEquals(-1,ink(text.copy(y=.7f)))
+        assertNotEquals(-1,ink(text.copy(x=1.1f),1))
+    }
+
     @Test fun clippedLayerDrawsOnlyItsPart() {
         val red = Bitmap.createBitmap(10,10,Bitmap.Config.ARGB_8888).apply { eraseColor(Color.RED) }
         val node = Node(Photo(0,1f,0),0f,0f,.5f,.5f,clipMax=.25f).resized(1f,1f)
