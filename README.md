@@ -16,7 +16,7 @@ Al abrir la app se recupera el último proyecto. Si no queda ninguna composició
 2. **Añadir foto** añade una imagen del selector de Android al proyecto actual, incluidos PNG transparentes. **Fotos** muestra las del proyecto y permite añadir varias, colocarlas o quitarlas. El límite es de 24 imágenes distintas por proyecto.
 3. **Texto** permite añadir títulos y párrafos con saltos manuales. Elige entre 12 estilos de letra o importa una fuente TTF u OTF de hasta 8 MB.
 4. **Más** reúne **Recortes**, **Forma** (13 geometrías), **Fondo**, **Textura** y **SVG**. El fondo se aplica a una página o a todo el carrusel, con una muestra o un valor hexadecimal. Las texturas son papel, rayado y arañazos. Los SVG deben ser estáticos y de hasta 2 MB.
-5. Toca una capa y arrástrala para moverla. La esquina la gira y la escala. **Ajustes** cambia ancho, alto, inclinación y opacidad. **Más → Máscara** recorta la foto con una forma o un trazo libre sin cambiar el original.
+5. Toca una capa y arrástrala para moverla. La esquina la gira y la escala. **Transformar** cambia ancho, alto, inclinación y opacidad. **Más → Máscara** recorta la foto con una forma o un trazo libre sin cambiar el original.
 6. Usa dos dedos para recorrer o ampliar el lienzo y **Ajustar** para ver el carrusel completo. Un toque breve con dos dedos deshace y con tres rehace. **CHROMA ▾ → Gestos del editor** los resume.
 7. Mantén pulsada una capa para abrir **Más**. Activa **Selección** y toca otras capas para agruparlas, alinearlas o moverlas juntas. También puedes duplicar, copiar, bloquear, ocultar, reordenar o eliminar. **Alinear** incluye distribución para tres o más elementos. **Copiar** y **Pegar** funcionan entre proyectos durante la misma sesión, sin usar el portapapeles del sistema.
 8. **Páginas** permite duplicar, añadir al final o eliminar la página actual. Mantén pulsada una miniatura y arrástrala para cambiar el orden. **CHROMA ▾ → Formato** conserva la posición relativa de los elementos.
@@ -26,7 +26,7 @@ El historial de deshacer y rehacer conserva hasta 40 estados durante la sesión.
 
 ## Plantillas y referencias
 
-**Biblioteca** reúne plantillas, cuadrículas, marcos, stickers, favoritos y tus diseños guardados. En **Costa de invierno**, abre una plantilla y rellena cada espacio con una foto propia. Las plantillas completas y las propuestas de **Referencia** crean un proyecto nuevo. Las cuadrículas añaden una página, y los marcos y las calcomanías se insertan en la página activa.
+**Biblioteca** reúne plantillas, cuadrículas, marcos, stickers, favoritos y tus diseños guardados. En **Costa de invierno**, abre una plantilla y rellena cada espacio con una foto propia. Las plantillas completas y las propuestas de **Referencia** crean un proyecto nuevo. Las cuadrículas añaden una página, y los marcos y los stickers se insertan en la página activa.
 
 ## Diseño editorial
 
@@ -37,7 +37,7 @@ Abre **CHROMA ▾ → Diseño editorial** para recomponer las fotos del proyecto
 - **Retícula** separa las fotos. **Collage** usa fotos de fondo a sangre y coloca encima instantáneas y negativos según la cantidad de imágenes. **Tira** genera negativos numerados.
 - **Papel**, **Tinta** y **Croma** cambian el fondo y los márgenes, y regeneran la composición.
 
-En una foto, **Recortar** mueve o amplía la imagen dentro del marco entre 100 y 400 %. Si no hay margen para moverla, amplía primero. **Girar** avanza en pasos de 90° y **Intercambiar** intercambia dos fotos.
+En una foto, **Recortar** mueve o amplía la imagen dentro del marco entre 100 y 400 %. Si no hay margen para moverla, amplía primero. **Girar** avanza en pasos de 90°. **Intercambiar** cambia una foto por otra.
 
 ## Tira de película
 
@@ -71,7 +71,7 @@ Al arrastrar, el marco se alinea a menos de 7 dp de los bordes y divisiones. Sig
 
 ## Alineación, capas y foco manual
 
-- **Líneas** alterna entre apagada, tercios y cuartos. Mientras mueves una foto se muestran guías rosas. El imán de 7 dp compara los bordes y centros del marco con los de las demás fotos visibles, el centro y los límites de página y la cuadrícula activa. Sigue arrastrando para soltarlo. Las líneas son ayudas del editor y quedan fuera del JPG.
+- **Líneas** alterna entre apagadas, tercios y cuartos. Mientras mueves una foto se muestran guías rosas. El imán de 7 dp compara los bordes y centros del marco con los de las demás fotos visibles, el centro y los límites de página y la cuadrícula activa. Sigue arrastrando para soltarlo. Las líneas son ayudas del editor y quedan fuera del JPG.
 - **Capas** permite seleccionar incluso una foto tapada o de otra página. **Intercambiar con…** abre las miniaturas disponibles. Se cambian las fotos con sus tratamientos y puntos focales, manteniendo los marcos en su posición.
 - **Punto focal** abre la imagen completa. Toca el detalle importante y pulsa Aplicar. Se centra hasta donde permite el recorte sin dejar huecos. El foco elegido sustituye la detección automática de esa foto en nuevas propuestas. Usa **Usar enfoque automático** para quitarlo.
 - **Bloquear** protege la capa y evita mover su tira completa. Mientras haya bloqueos, se conserva la estructura del diseño. En los diseños automáticos, Otra versión redistribuye las fotos libres si hay al menos dos. Desbloquea desde Capas para habilitar cambios de formato, páginas, estilo y orden de capas.

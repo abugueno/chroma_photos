@@ -60,7 +60,7 @@
     <string name="reference">Reference</string>
     <string name="crop_hint">Crop · Drag or pinch inside the frame</string>
     <string name="stories">Stories</string>
-    <string name="guides">Lines</string>
+    <string name="guides">Grid</string>
     <string name="fit">Fit</string>
     <string name="layers">Layers</string>
     <string name="cancel_export">Cancel export</string>
@@ -105,7 +105,7 @@
     <string name="zoom_out">Zoom out</string>
     <string name="center">Center</string>
     <string name="change_photo">Change photo</string>
-    <string name="place_photo">Add photo</string>
+    <string name="place_photo">Fill slot</string>
     <string name="effects">Effects</string>
     <string name="exchange">Swap</string>
     <string name="edit">Edit</string>

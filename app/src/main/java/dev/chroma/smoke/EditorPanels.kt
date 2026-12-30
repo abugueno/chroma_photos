@@ -178,7 +178,7 @@ private fun SelectionTools(editor:Editor,node:Node) {
                         if(node.kind==Kind.TEXT) DockItem(Glyph.Type,stringResource(R.string.edit)){dialog="edit"}
                         DockItem(Glyph.Color,stringResource(R.string.color)){dialog="ink"}
                     }
-                    DockItem(Glyph.Move,stringResource(R.string.adjust)){panel="size"}
+                    DockItem(Glyph.Move,stringResource(R.string.transform)){panel="size"}
                 } else DockItem(Glyph.Unlock,stringResource(R.string.unlock)){
                     commit(scene.copy(nodes=scene.nodes.mapIndexed { i,n -> if(i in ids) n.copy(locked=false) else n }),index)
                 }
@@ -192,7 +192,7 @@ private fun SelectionTools(editor:Editor,node:Node) {
             if(singlePhoto) {
                 if(canSwap && !node.isPhotoSlot) DockItem(Glyph.Rotate,stringResource(R.string.rotate)){change(node.copy(turns=(node.turns+1)%4))}
                 DockItem(Glyph.Mask,stringResource(R.string.mask)){panel="mask"}
-                DockItem(Glyph.Move,stringResource(R.string.adjust)){panel="size"}
+                DockItem(Glyph.Move,stringResource(R.string.transform)){panel="size"}
             }
             DockItem(Glyph.Copy,stringResource(R.string.duplicate)){paste(scene.nodes.filterIndexed { i,_ -> i in ids },album,true)}
             DockItem(Glyph.Trash,stringResource(R.string.delete)){commit(scene.withoutLayers(ids).copy(free=true))}
