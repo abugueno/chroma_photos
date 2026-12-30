@@ -8,6 +8,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -21,6 +27,8 @@ fun EffectEditor(scene: Scene, index: Int, page: Int, album: Album, close: () ->
     var names by remember { mutableStateOf(store.savedNames("style")) }
     var save by rememberSaveable { mutableStateOf(false) }
     val original = scene.nodes[index]
+    // The canvas may have moved to another page since the photo was selected.
+    val shown = (listOf(page)+(0 until scene.pages)).firstOrNull(original::visible) ?: page
     var edit by rememberSaveable(original) { mutableStateOf(original) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -36,7 +44,16 @@ fun EffectEditor(scene: Scene, index: Int, page: Int, album: Album, close: () ->
                 Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment = Alignment.Center) {
                     Canvas(Modifier.aspectRatio(1f/scene.format.height)) {
                         val preview = scene.copy(nodes = scene.nodes.toMutableList().apply { set(index,edit) })
-                        renderer.draw(drawContext.canvas.nativeCanvas,size.width,preview,page,album.images::get)
+                        renderer.draw(drawContext.canvas.nativeCanvas,size.width,preview,shown,album.images::get)
+                        // With several photos on the page, show which one is being edited. Not in Borders: it would cover thin ones.
+                        if(tab!=2 && !edit.hidden && scene.nodes.count { it.kind==Kind.PHOTO && !it.hidden && it.visible(shown) }>1) {
+                            val unit=size.width
+                            val corner=Offset((edit.x-shown)*unit,edit.y*unit)
+                            val area=Size(edit.w*unit,edit.h*unit)
+                            clipRect { rotate(edit.tilt,corner+Offset(area.width/2,area.height/2)) {
+                                drawRect(Color(0xff00bfa5),corner,area,style=Stroke(2.dp.toPx()))
+                            } }
+                        }
                     }
                 }
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement = Arrangement.spacedBy(6.dp)) {

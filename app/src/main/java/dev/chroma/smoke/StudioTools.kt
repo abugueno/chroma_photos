@@ -31,9 +31,11 @@ fun Tools(content: @Composable RowScope.()->Unit) {
 }
 
 @Composable
-fun Tool(label:String,on:Boolean=false,enabled:Boolean=true,action:()->Unit) {
+// "on" only highlights it. "selected" also tells screen readers, for options that can be on or off.
+fun Tool(label:String,on:Boolean=false,enabled:Boolean=true,selected:Boolean?=null,spoken:String?=null,action:()->Unit) {
     Surface(onClick=action,enabled=enabled,shape=RoundedCornerShape(12.dp),
-        color=if(on) Lime else Color(0xff303135),modifier=Modifier.padding(vertical=4.dp).height(42.dp)) {
+        color=if(on) Lime else Color(0xff303135),modifier=Modifier.padding(vertical=4.dp).height(42.dp)
+            .semantics { if(selected!=null) this.selected=selected; if(spoken!=null) contentDescription=spoken }) {
         Box(Modifier.padding(horizontal=13.dp),contentAlignment=Alignment.Center) {
             Text(label,color=if(!enabled) Color.Gray else if(on) Color.Black else Color.White,
                 fontSize=13.sp,fontWeight=FontWeight.Medium,maxLines=1)
@@ -53,7 +55,7 @@ fun Colors(initial:Int,title:String,close:()->Unit,accept:(Int)->Unit) {
                     row.forEach { value ->
                         Box(Modifier.padding(4.dp).size(36.dp).background(Color(value.toLong(16) or 0xff000000L),CircleShape)
                             .border(if(hex==value) 3.dp else 1.dp,Color.Gray,CircleShape)
-                            .clickable { hex=value }.described(R.string.color_value,value))
+                            .clickable { hex=value }.described(R.string.color_value,value).semantics { selected=hex==value })
                     }
                 }
             }
@@ -115,7 +117,7 @@ fun TextInput(initial:Node?,close:()->Unit,accept:(String,Int,Float,String)->Uni
                         val i=(pos-keys.size).coerceAtLeast(0)
                         val face=Lettering.entries[i]
                         val selected=typeKey==key && (key.isNotEmpty() || font==i)
-                        Surface(onClick={typeKey=key;font=i;manager.clearFocus()},color=if(selected) Lime else Panel,
+                        Surface(onClick={typeKey=key;font=i;manager.clearFocus()},modifier=Modifier.semantics { this.selected=selected },color=if(selected) Lime else Panel,
                             contentColor=if(selected) Color.Black else Color.White,shape=RoundedCornerShape(14.dp)) {
                             Column(Modifier.padding(12.dp)) {
                                 Text(text.trim().ifBlank { "Aa  Abc" },fontFamily=ImportedFonts[key]?.let { FontFamily(it) } ?: face.compose,fontSize=22.sp,
@@ -138,13 +140,13 @@ fun NewStudio(close:()->Unit,create:(Format,Int,ProjectMode)->Unit) {
     AlertDialog(onDismissRequest=close,title={Text(stringResource(R.string.new_canvas))},text={
         Column(Modifier.verticalScroll(rememberScrollState())) {
             Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                Tool(stringResource(R.string.carousel),mode==ProjectMode.CAROUSEL) { mode=ProjectMode.CAROUSEL }
-                Tool(stringResource(R.string.story),mode==ProjectMode.STORY) { mode=ProjectMode.STORY }
+                Tool(stringResource(R.string.carousel),mode==ProjectMode.CAROUSEL,selected=mode==ProjectMode.CAROUSEL) { mode=ProjectMode.CAROUSEL }
+                Tool(stringResource(R.string.story),mode==ProjectMode.STORY,selected=mode==ProjectMode.STORY) { mode=ProjectMode.STORY }
             }
             if(mode==ProjectMode.CAROUSEL) Text(stringResource(R.string.canvas_format))
             if(mode==ProjectMode.CAROUSEL) Format.entries.chunked(3).forEach { row ->
                 Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                    row.forEach { f -> Tool(f.label,format==f) { format=f } }
+                    row.forEach { f -> Tool(f.label,format==f,selected=format==f) { format=f } }
                 }
             }
             val target=if(mode==ProjectMode.STORY) Format.STORY else format

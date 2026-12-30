@@ -28,9 +28,9 @@ El historial de deshacer y rehacer conserva hasta 40 estados durante la sesión.
 
 **Biblioteca** reúne plantillas, cuadrículas, marcos, stickers, favoritos y tus diseños guardados. En **Costa de invierno**, abre una plantilla y rellena cada espacio con una foto propia. Las plantillas completas y las propuestas de **Referencia** crean un proyecto nuevo. Las cuadrículas añaden una página, y los marcos y los stickers se insertan en la página activa.
 
-## Diseño editorial
+## Diseño automático
 
-Abre **CHROMA ▾ → Diseño editorial** para recomponer las fotos del proyecto. Sustituye el diseño y los gráficos. Usa Deshacer para recuperarlos o duplica antes de experimentar.
+Abre **CHROMA ▾ → Diseño automático** para recomponer las fotos del proyecto. Sustituye el diseño y los gráficos. Usa Deshacer para recuperarlos o duplica antes de experimentar.
 
 - **Dirección artística** compara propuestas de hasta diez estilos y recomienda uno según las fotos.
 - **Otra versión** pasa al siguiente estilo. En un diseño automático con capas bloqueadas, solo redistribuye las fotos libres.
@@ -41,7 +41,7 @@ En una foto, **Recortar** mueve o amplía la imagen dentro del marco entre 100 y
 
 ## Tira de película
 
-Con tres o más fotos, elige **Diseño editorial → Tira** para generar negativos numerados sobre un fondo continuo. Desde cuatro fotos se añade una instantánea inclinada. Arrastra un fotograma para mover toda su tira y usa **Recortar** para ajustar únicamente la imagen seleccionada. La tira se mantiene dentro del lienzo. Las capas sueltas se inclinan en pasos de 5° con **Transformar** o arrastrando la esquina. Los proyectos anteriores conservan su composición hasta que cambies de modo o generes otra versión.
+Con tres o más fotos, elige **Diseño automático → Tira** para generar negativos numerados sobre un fondo continuo. Desde cuatro fotos se añade una instantánea inclinada. Arrastra un fotograma para mover toda su tira y usa **Recortar** para ajustar únicamente la imagen seleccionada. La tira se mantiene dentro del lienzo. Las capas sueltas se inclinan en pasos de 5° con **Transformar** o arrastrando la esquina. Los proyectos anteriores conservan su composición hasta que cambies de modo o generes otra versión.
 
 ## Efectos por fotografía
 

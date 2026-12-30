@@ -57,14 +57,16 @@ private fun ToolPanel(editor:Editor,pick:Pickers) {
                 Tool(stringResource(R.string.whole_carousel)){dialog="bg"}
                 Tool(stringResource(R.string.texture)){panel="texture"}
             }
-            "format" -> Tools { Format.entries.forEach { f -> Tool(f.label,scene.format==f,!fixed) { commit(scene.reframe(f)) } } }
+            "format" -> Tools { Format.entries.forEach { f -> Tool(f.label,scene.format==f,!fixed,scene.format==f) { commit(scene.reframe(f)) } } }
             "shape","mask" -> Tools {
                 if(panel=="mask" && node?.kind==Kind.PHOTO && ids.size==1) {
-                    Tool(stringResource(R.string.draw),true){dialog="draw"}
+                    val drawn=node.contour.isNotEmpty()
+                    Tool(stringResource(R.string.draw),drawn,selected=drawn){dialog="draw"}
                     if(node.contour.isNotEmpty()) Tool(stringResource(R.string.remove_mask)){change(node.copy(contour=emptyList()))}
                 }
                 Cut.entries.forEach { cut ->
-                Tool(stringResource(cut.title),panel=="mask" && node?.cut==cut && node.contour.isEmpty()) {
+                val used=panel=="mask" && node?.cut==cut && node.contour.isEmpty()
+                Tool(stringResource(cut.title),used,selected=if(panel=="mask") used else null) {
                     if(panel=="shape") add(graphicNode(Kind.SHAPE,cut)) else edit { it.copy(cut=cut,contour=emptyList()) }
                 }
             } }
@@ -203,7 +205,7 @@ private fun SelectionTools(editor:Editor,node:Node) {
             DockItem(Glyph.Trash,stringResource(R.string.delete)){commit(scene.withoutLayers(ids).copy(free=true))}
         }
         FlowRow(Modifier.padding(horizontal=8.dp),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-            Tool(if(multi) stringResource(R.string.selection_count,ids.size) else stringResource(R.string.selection),multi){multi=!multi;extras=emptySet()}
+            Tool(if(multi) stringResource(R.string.selection_count,ids.size) else stringResource(R.string.selection),multi,selected=multi){multi=!multi;extras=emptySet()}
             if(ids.size>1 && editable) {
                 val grouped=node.group!=0 && ids.all { scene.nodes[it].group==node.group }
                 Tool(if(grouped) stringResource(R.string.ungroup) else stringResource(R.string.group)) {
@@ -263,7 +265,7 @@ private fun CreateTools(editor:Editor,pick:Pickers) {
                 }
             }
             Tools {
-                Tool(stringResource(R.string.editorial_design)){panel="auto"}
+                Tool(stringResource(R.string.automatic_design)){panel="auto"}
                 vm.clipboard?.let { clip -> Tool(stringResource(R.string.paste)){paste(clip.first,clip.second,false)} }
             }
         }

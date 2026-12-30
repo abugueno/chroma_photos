@@ -23,7 +23,6 @@
     <string name="crop">Crop</string>
     <string name="adjust">Adjust</string>
     <string name="unlock">Unlock</string>
-    <string name="editorial_design">Editorial design</string>
     <string name="editor_gestures">Editor gestures</string>
     <string name="image_limit">Each project can hold up to 24 images</string>
     <string name="import_count_invalid">Choose 1 to 12 photos.</string>
@@ -448,6 +447,7 @@
     <string name="new_canvas">New canvas</string>
     <string name="see_example">See an example</string>
     <string name="draft_number">Draft %1$d</string>
+    <string name="canvas_description">Canvas. Page %1$d of %2$d. %3$s.</string>
     <plurals name="import_question">
         <item quantity="one">Import %1$d photo?</item>
         <item quantity="other">Import %1$d photos?</item>
@@ -487,5 +487,9 @@
     <plurals name="days_left">
         <item quantity="one">%1$d day left</item>
         <item quantity="other">%1$d days left</item>
+    </plurals>
+    <plurals name="layer_count">
+        <item quantity="one">%1$d layer</item>
+        <item quantity="other">%1$d layers</item>
     </plurals>
 </resources>
