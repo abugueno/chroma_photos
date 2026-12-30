@@ -88,8 +88,12 @@ private fun ToolPanel(editor:Editor,pick:Pickers) {
                     }
                 }
             }
-            "exchange" -> Text(stringResource(R.string.exchange_hint),
-                Modifier.padding(horizontal=16.dp),fontSize=13.sp,lineHeight=17.sp)
+            "exchange" -> {
+                Text(stringResource(R.string.exchange_hint),
+                    Modifier.padding(horizontal=16.dp),fontSize=13.sp,lineHeight=17.sp)
+                // Also reaches photos on other pages and hidden ones.
+                Tools { Tool(stringResource(R.string.choose_from_list)){dialog="swap"} }
+            }
             "pages" -> Tools {
                 Tool(stringResource(R.string.duplicate),enabled=scene.pages<12 && !fixed) {
                     val order=(0 until scene.pages).toMutableList()
@@ -157,7 +161,7 @@ private fun SelectionTools(editor:Editor,node:Node) {
         var effects by rememberSaveable(vm.project,index){mutableStateOf(false)}
         if(effects) EffectEditor(scene,index,vm.page,album,{effects=false}){change(it);effects=false}
         val singlePhoto=editable && (ids.size==1 || node.isPhotoSlot) && node.kind==Kind.PHOTO
-        val canSwap=singlePhoto && scene.nodes.count { it.kind==Kind.PHOTO && !it.hidden && !it.locked }>1
+        val canSwap=singlePhoto && scene.nodes.count { it.kind==Kind.PHOTO && !it.locked }>1
         Dock {
             DockItem(Glyph.Done,if(crop) stringResource(R.string.finished) else stringResource(R.string.done),true){if(crop) cropTarget=-1 else clear()}
             if(crop) {
@@ -168,6 +172,7 @@ private fun SelectionTools(editor:Editor,node:Node) {
                 if(editable && node.isPhotoSlot && !multi) {
                     DockItem(Glyph.Photo,if(singlePhoto) stringResource(R.string.change_photo) else stringResource(R.string.place_photo)){dialog="slot"}
                     if(singlePhoto) DockItem(Glyph.Crop,stringResource(R.string.crop)){cropTarget=index;panel=""}
+                    if(canSwap) DockItem(Glyph.Swap,stringResource(R.string.exchange)){panel="exchange"}
                 } else if(singlePhoto) {
                     DockItem(Glyph.Crop,stringResource(R.string.crop)){cropTarget=index;panel=""}
                     DockItem(Glyph.Adjust,stringResource(R.string.effects)){effects=true}
@@ -219,7 +224,6 @@ private fun SelectionTools(editor:Editor,node:Node) {
         if(editable) FlowRow(Modifier.padding(horizontal=8.dp),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
             if((ids.size==1 || node.isPhotoSlot && !multi) && node.kind==Kind.PHOTO) {
                 Tool(stringResource(R.string.focal_point)){dialog="focus"}
-                Tool(stringResource(R.string.swap_with),enabled=scene.nodes.count { it.kind==Kind.PHOTO && !it.locked }>1){dialog="swap"}
             } else if(ids.size==1 && !node.isPhotoSlot) {
                 Tool(stringResource(R.string.color)){dialog="ink"}
                 if(node.kind==Kind.SHAPE) Tool(stringResource(R.string.shape)){panel="mask"}

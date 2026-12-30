@@ -44,7 +44,7 @@ fun FocusPicker(node: Node, album: Album, close: () -> Unit, apply: (Node) -> Un
 
 @Composable
 fun LayerPicker(scene: Scene, album: Album, source: Int?, close: () -> Unit, select: (Int) -> Unit) {
-    AlertDialog(onDismissRequest=close,title={ Text(if (source==null) stringResource(R.string.layers) else stringResource(R.string.swap_with)) },
+    AlertDialog(onDismissRequest=close,title={ Text(if (source==null) stringResource(R.string.layers) else stringResource(R.string.exchange)) },
         text={ Column(Modifier.verticalScroll(rememberScrollState())) {
             for (i in scene.nodes.indices.reversed()) {
                 val n=scene.nodes[i]

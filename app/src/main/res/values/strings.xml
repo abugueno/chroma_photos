@@ -7,13 +7,13 @@
     <string name="back_to_editor">Back to editor</string>
     <string name="choose_photos">Choose photos</string>
     <string name="photo">Photo</string>
-    <string name="add_photo">Add photo</string>
+    <string name="add_photo">+ Photo</string>
     <string name="text">Text</string>
     <string name="shape">Shape</string>
     <string name="texture">Texture</string>
     <string name="pages">Pages</string>
     <string name="format">Format</string>
-    <string name="album">Place</string>
+    <string name="album">Tray</string>
     <string name="background">Background</string>
     <string name="color">Color</string>
     <string name="more">More</string>
@@ -66,7 +66,7 @@
     <string name="cancel_export">Cancel export</string>
     <string name="reorder_hint">Touch and hold a page, then drag it</string>
     <string name="reorder_locked">Unlock the layers to reorder pages</string>
-    <string name="cutouts_and_stickers">Cutouts</string>
+    <string name="cutouts_and_stickers">Decorations</string>
     <string name="shapes">Shapes</string>
     <string name="masks">Masks</string>
     <string name="textures">Textures</string>
@@ -104,7 +104,7 @@
     <string name="zoom_in">Zoom in</string>
     <string name="zoom_out">Zoom out</string>
     <string name="center">Center</string>
-    <string name="change_photo">Change photo</string>
+    <string name="change_photo">Replace</string>
     <string name="place_photo">Fill slot</string>
     <string name="effects">Effects</string>
     <string name="exchange">Swap</string>
@@ -122,7 +122,7 @@
     <string name="align">Align</string>
     <string name="to_front">To front</string>
     <string name="to_back">To back</string>
-    <string name="stickers">Cutouts</string>
+    <string name="stickers">Decorations</string>
     <string name="paste">Paste</string>
     <string name="svg_unsupported">This SVG isn’t supported. Use a static SVG of up to 2 MB, with objects converted to paths.</string>
     <string name="add_photos_first">Add your photos to the project first.</string>
@@ -311,7 +311,7 @@
     <string name="focal_hint">Tap the area you want to keep in the frame.</string>
     <string name="full_photo">Full photo</string>
     <string name="use_auto_focus">Use automatic focal point</string>
-    <string name="swap_with">Swap with…</string>
+    <string name="choose_from_list">Choose from list</string>
     <string name="layer_on_pages">%1$s · Page %2$s</string>
     <string name="free_mask">Freehand mask</string>
     <string name="cutout_preview">Cutout preview</string>
