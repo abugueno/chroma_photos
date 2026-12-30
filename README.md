@@ -114,6 +114,8 @@ Cada página con video se exporta como MP4 en Movies/CHROMA en Android 10 y post
 
 ## Desarrollo
 
+Si trabajas con un agente de código, empieza por [AGENTS.md](AGENTS.md).
+
 Consulta la [guía de publicación](docs/PUBLICAR.md), la [configuración inicial](SETUP.md), el [documento maestro](docs/CHROMA.md) y la [especificación V2](docs/CHROMA-V2.txt). La versión 0.1 de SETUP.md documenta la prueba de entorno, sustituida por el editor.
 
 Abre la raíz en Android Studio y ejecuta el módulo `app`, o desde la terminal:
@@ -124,7 +126,7 @@ source ./android-env.sh
 bash tests/check.sh
 ```
 
-El script funciona en macOS y Linux. Respeta JAVA_HOME y ANDROID_HOME si ya están definidos y no necesita emulador. Las pruebas están en `app/src/test` y cubren la geometría del motor, los proyectos y su migración, los respaldos, el dibujo, la resolución de exportación y el estado del editor. GitHub Actions las ejecuta y compila la app en cada cambio. El motor se prueba con 8208 combinaciones de formatos, cantidades, estilos y semillas. En un emulador ARM64 API 37 se comprobó el arranque y la exportación de 18 JPG (tres por formato), sus dimensiones y la restauración de 4:3 mediante Deshacer desde 16:9. Se reimportó un JPG y se exportó en dos páginas tras inicializar el factor de muestreo en 1 para evitar una división por cero. La versión 0.14 publicada se comprobó en un Pixel 7a con Android 17: actualización desde la 0.12, edición de texto, exportación de dos páginas 4:5, papelera y restauración. Pendientes la validación con fotografías reales y las pruebas de rendimiento en teléfono físico.
+El script ejecuta las pruebas y lint, y funciona en macOS y Linux. Respeta JAVA_HOME y ANDROID_HOME si ya están definidos y no necesita emulador. Las pruebas están en `app/src/test` y cubren la geometría del motor, los proyectos y su migración, los respaldos, el dibujo, la resolución de exportación y el estado del editor. GitHub Actions las ejecuta y compila la app en cada cambio. El motor se prueba con 8208 combinaciones de formatos, cantidades, estilos y semillas. En un emulador ARM64 API 37 se comprobó el arranque y la exportación de 18 JPG (tres por formato), sus dimensiones y la restauración de 4:3 mediante Deshacer desde 16:9. Se reimportó un JPG y se exportó en dos páginas tras inicializar el factor de muestreo en 1 para evitar una división por cero. La versión 0.14 publicada se comprobó en un Pixel 7a con Android 17: actualización desde la 0.12, edición de texto, exportación de dos páginas 4:5, papelera y restauración. Pendientes la validación con fotografías reales y las pruebas de rendimiento en teléfono físico.
 
 ## Licencia
 

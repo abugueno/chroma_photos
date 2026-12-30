@@ -1,0 +1,44 @@
+# Guía para agentes
+
+CHROMA es una app de Android (Kotlin, Compose) para crear carruseles de fotos. Todo ocurre en el teléfono: sin cuentas, servidores ni permisos de red. Este archivo vale para cualquier agente de código. Lo que hace la app está en el [README](README.md).
+
+## Antes de cambiar algo, lee lo que corresponda
+
+- [harness/interfaz.md](harness/interfaz.md): textos, botones, pantallas o accesibilidad.
+- [harness/motor.md](harness/motor.md): dibujo, exportación, geometría o proyectos guardados.
+- [harness/pruebas-en-android.md](harness/pruebas-en-android.md): emulador o teléfono.
+- [docs/PUBLICAR.md](docs/PUBLICAR.md): versiones. Empieza por «Si lo hace un agente de código».
+
+## Compilar y probar
+
+```sh
+bash tests/check.sh :app:assembleDebug
+```
+
+Ejecuta las pruebas y lint, y compila. No necesita emulador. GitHub hace lo mismo en cada PR.
+
+## Lo que decide una persona
+
+- Publicar, crear etiquetas `v*` o aprobar una publicación: solo si lo pide el propietario.
+- Integrar un PR: solo si la persona con la que trabajas lo ha pedido o autorizado.
+- Cambiar nombres visibles, mover botones o cambiar el estilo: propón antes de hacerlo.
+- Añadir una biblioteca, un permiso o cualquier envío de datos fuera del teléfono.
+- Cualquier cambio que pueda perder proyectos ya guardados.
+
+## Cómo llega un cambio a main
+
+1. Rama propia desde `main` actualizado. Un tema por PR. Conserva los cambios ajenos.
+2. Las pruebas y lint pasan. Un error corregido lleva una prueba que falla sin la corrección.
+3. Si cambia lo que se ve, pruébalo en el emulador en los dos idiomas, a 360 dp y con texto al 130 %.
+4. Revisión independiente: otro agente lee el código, sin tu opinión, y dice si está listo. Corrige lo que encuentre y pide que revise la corrección.
+5. Si cambia lo que se ve o se toca, prueba en un teléfono real, con permiso de su dueño.
+6. Se integra cuando la revisión, el teléfono y la comprobación de GitHub están bien.
+
+En el PR separa lo que se comprobó de lo que no. Actualiza el README si cambia algo que describe.
+
+## Escribir
+
+- Documentos, commits, PR y comentarios del código en español, con palabras sencillas.
+- El repositorio es público: nada de datos personales, números de serie ni material de otros proyectos.
+- Un `@nombre` en GitHub avisa a esa persona. Úsalo solo si quieres avisarla.
+- Estos archivos describen cómo se trabaja hoy. Si algo cambia, corrígelos en el mismo PR y borra lo que ya no valga.
