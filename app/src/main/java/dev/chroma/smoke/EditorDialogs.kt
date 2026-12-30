@@ -3,6 +3,7 @@ package dev.chroma.smoke
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts.*
+import androidx.compose.ui.res.stringResource
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -15,7 +16,7 @@ import kotlinx.coroutines.*
 fun editorDialogs(editor:Editor):()->Unit = with(editor) {
     val context=LocalContext.current.applicationContext
     val addPhotos=rememberLauncherForActivityResult(PickMultipleVisualMedia(24)) { files ->
-        if(files.size+album.images.size>24) message("Puedes añadir hasta ${24-album.images.size} fotos.")
+        if(files.size+album.images.size>24) message(R.string.photos_remaining,24-album.images.size)
         else if(files.isNotEmpty()) vm.work(true) {
             val imported=withContext(Dispatchers.IO) { store.importAlbum(files) }
             val photos=imported.photos.mapIndexed { i,photo -> photo.copy(id=album.photos.size+i) }
@@ -69,7 +70,7 @@ fun editorDialogs(editor:Editor):()->Unit = with(editor) {
     var pendingTemplate by rememberSaveable { mutableStateOf<String?>(null) }
     fun createTemplate(preset:Preset,resources:Album) {
         vm.create(resources,preset.build(resources.photos,scene.format).copy(mode=scene.mode))
-        message("Nuevo proyecto · ${preset.title}")
+        message(R.string.new_project_named,preset.title)
     }
     val templatePhotos=rememberLauncherForActivityResult(PickMultipleVisualMedia(24)) { files ->
         val preset=pendingTemplate
@@ -91,13 +92,13 @@ fun editorDialogs(editor:Editor):()->Unit = with(editor) {
         }
     }
     fun chooseReference() {
-        if(album.images.isEmpty()) { message("Añade primero tus fotos al proyecto.");dialog="photos" }
+        if(album.images.isEmpty()) { message(R.string.add_photos_first);dialog="photos" }
         else referencePicker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
     }
     vm.reference?.let { (bitmap,analysis) ->
         ReferencePicker(bitmap,analysis,album,scene.format,scene.pages,{vm.reference=null}) { design ->
             vm.create(album,design.copy(mode=scene.mode))
-            message("Nuevo proyecto inspirado en la referencia")
+            message(R.string.project_from_reference)
         }
     }
     // After a process restart the selection is gone but the open dialog is restored.
@@ -118,19 +119,19 @@ fun editorDialogs(editor:Editor):()->Unit = with(editor) {
                     pendingClip=null
                     close()
                 }
-            else AlertDialog(onDismissRequest=::close,title={Text("Añadir video")},
-                text={Text("Puedes elegir un clip y recortar hasta 30 segundos para esta página. Tamaño máximo del archivo: 256 MB.")},
-                confirmButton={Button(onClick=::pickVideo) { Text("Elegir video") }},
-                dismissButton={TextButton(onClick=::close) { Text("Cancelar") }})
+            else AlertDialog(onDismissRequest=::close,title={Text(stringResource(R.string.add_video))},
+                text={Text(stringResource(R.string.add_video_note))},
+                confirmButton={Button(onClick=::pickVideo) { Text(stringResource(R.string.choose_video)) }},
+                dismissButton={TextButton(onClick=::close) { Text(stringResource(R.string.cancel)) }})
         }
         "preview" -> {
             val preview=remember(scene) { scene.forOutput() }
             if(scene.mode==ProjectMode.STORY) StoryPreview(preview,album,vm.page,::close)
             else PostPreview(preview,album,::close,vm.page)
         }
-        "gestures" -> AlertDialog(onDismissRequest=::close,title={Text("Gestos del editor")},
-            text={Text("Un dedo mueve la capa. Arrastra la esquina para girar y escalar.\n\nDos dedos recorren o amplían el lienzo. En Recortar ajustan la foto.\n\nToque breve con dos dedos para deshacer y con tres para rehacer.\n\nElige Cambiar y arrastra hasta otra foto para intercambiarlas.")},
-            confirmButton={TextButton(onClick=::close){Text("Listo")}})
+        "gestures" -> AlertDialog(onDismissRequest=::close,title={Text(stringResource(R.string.editor_gestures))},
+            text={Text(stringResource(R.string.gestures_help))},
+            confirmButton={TextButton(onClick=::close){Text(stringResource(R.string.done))}})
         "about" -> AboutDialog(::close)
         "templates" -> TemplatePicker(album,draft,store,::close,{ resource ->
             if(resource.category==ResourceCategory.TEMPLATE) {
@@ -138,7 +139,7 @@ fun editorDialogs(editor:Editor):()->Unit = with(editor) {
                 vm.work {
                     vm.persist()
                     vm.create(album,resource.newTemplate(scene.format,scene.mode))
-                    message("Nuevo proyecto · ${resource.title}")
+                    message(R.string.new_project_named,resource.title)
                 }
             } else {
                 val inserted=scene.insertResource(resource,vm.page)
@@ -206,7 +207,7 @@ fun editorDialogs(editor:Editor):()->Unit = with(editor) {
                 "pageColor" -> scene.backgrounds[vm.page] ?: scene.background
                 else -> node?.ink ?: -1
             },
-            if(dialog=="bg") "Fondo del carrusel" else if(dialog=="pageColor") "Fondo de página" else "Color",::close) {
+            if(dialog=="bg") stringResource(R.string.carousel_background) else if(dialog=="pageColor") stringResource(R.string.page_background) else stringResource(R.string.color),::close) {
             when(dialog) {
                 "bg" -> commit(scene.copy(background=it,backgrounds=emptyMap()))
                 "pageColor" -> commit(scene.copy(backgrounds=scene.backgrounds+(vm.page to it)))
@@ -217,10 +218,10 @@ fun editorDialogs(editor:Editor):()->Unit = with(editor) {
         "direction" -> DirectionPicker(album,draft,::close) { chosen ->
             vm.save(); clear(); vm.page=0; vm.draft=chosen; close()
         }
-        "remove" -> AlertDialog(onDismissRequest=::close,title={Text("¿Eliminar página ${vm.page+1}?")},
-            text={Text("Se quitarán los elementos exclusivos de esta página. Puedes deshacerlo.")},
-            confirmButton={TextButton(onClick={commit(scene.sequence((0 until scene.pages).filterNot { it==vm.page }));close()}){Text("Eliminar")}},
-            dismissButton={TextButton(onClick=::close){Text("Cancelar")}})
+        "remove" -> AlertDialog(onDismissRequest=::close,title={Text(stringResource(R.string.delete_page_title,vm.page+1))},
+            text={Text(stringResource(R.string.delete_page_note))},
+            confirmButton={TextButton(onClick={commit(scene.sequence((0 until scene.pages).filterNot { it==vm.page }));close()}){Text(stringResource(R.string.delete))}},
+            dismissButton={TextButton(onClick=::close){Text(stringResource(R.string.cancel))}})
     }
     ::chooseReference
 }

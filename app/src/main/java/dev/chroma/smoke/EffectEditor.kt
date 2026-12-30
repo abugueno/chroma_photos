@@ -4,6 +4,7 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,7 +47,7 @@ fun EffectEditor(scene: Scene, index: Int, page: Int, album: Album, close: () ->
                 Column(Modifier.fillMaxWidth().heightIn(max = 210.dp).verticalScroll(rememberScrollState())) {
                     when(tab) {
                         0 -> {
-                            Choices(Look.entries.map { it.label },edit.look.ordinal) {
+                            Choices(Look.entries.map { stringResource(it.label) },edit.look.ordinal) {
                                 edit = edit.copy(look = Look.entries[it])
                             }
                             if (edit.look != Look.ORIGINAL) Amount("Intensidad",edit.strength) { edit = edit.copy(strength = it) }

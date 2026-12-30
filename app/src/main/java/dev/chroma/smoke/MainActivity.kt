@@ -1,6 +1,7 @@
 package dev.chroma.smoke
 
 import android.graphics.Bitmap
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.pointer.PointerEventPass
 import android.content.ActivityNotFoundException
@@ -11,8 +12,7 @@ import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.result.PickVisualMediaRequest
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.res.pluralStringResource
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import androidx.lifecycle.ViewModel
@@ -67,7 +68,7 @@ fun Workspace(vm: Studio) {
     var library by rememberSaveable { mutableStateOf(false) }
     var create by rememberSaveable { mutableStateOf(false) }
     val picker = rememberLauncherForActivityResult(PickMultipleVisualMedia(12)) { files ->
-        if (files.size > 12) vm.message("Selecciona de 1 a 12 fotos. Se conserva el diseño actual.")
+        if (files.size > 12) vm.message(R.string.import_count_invalid)
         else vm.pending = files
     }
     if (vm.pending.isNotEmpty()) ImportDialog(vm)
@@ -95,14 +96,14 @@ fun Workspace(vm: Studio) {
         duplicate={
             library=false
             vm.activate(vm.store.newId(),Triple(requireNotNull(album),requireNotNull(draft),vm.page))
-            vm.message("Copia creada")
+            vm.message(R.string.copy_created)
         })
     vm.opening?.let { title ->
         androidx.activity.compose.BackHandler { }
         Column(Modifier.fillMaxSize().background(CanvasBg),horizontalAlignment=Alignment.CenterHorizontally,
             verticalArrangement=Arrangement.Center) {
             CircularProgressIndicator(color=Lime)
-            Text("Abriendo proyecto",Modifier.padding(16.dp),fontWeight=FontWeight.Bold)
+            Text(stringResource(R.string.opening_project),Modifier.padding(16.dp),fontWeight=FontWeight.Bold)
             Text(title,color=Lime)
         }
         return
@@ -118,11 +119,11 @@ fun Workspace(vm: Studio) {
                 if(vm.busy || !vm.ready) CircularProgressIndicator(color=Lime)
                 else {
                     Text("CHROMA",fontWeight=FontWeight.Black,color=Lime,letterSpacing=2.sp)
-                    Text("¿Qué quieres crear?",style=MaterialTheme.typography.headlineSmall,
+                    Text(stringResource(R.string.what_to_create),style=MaterialTheme.typography.headlineSmall,
                         modifier=Modifier.padding(vertical=20.dp))
-                    Button(onClick={picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))}) { Text("Elegir fotos") }
-                    OutlinedButton(onClick={create=true}) { Text("Nuevo Free Studio") }
-                    TextButton(onClick={library=true}) { Text("Proyectos y papelera") }
+                    Button(onClick={picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))}) { Text(stringResource(R.string.choose_photos)) }
+                    OutlinedButton(onClick={create=true}) { Text(stringResource(R.string.new_free_studio)) }
+                    TextButton(onClick={library=true}) { Text(stringResource(R.string.projects_and_trash)) }
                 }
             }
         }
@@ -160,10 +161,10 @@ private fun ExportedDialog(vm:Studio,result:Exported) {
     val context=LocalContext.current
     fun open(intent:Intent) {
         try { context.startActivity(intent);vm.exported=null }
-        catch(_:ActivityNotFoundException) { vm.exported=null;vm.message("No hay ninguna app para abrir estos archivos.") }
+        catch(_:ActivityNotFoundException) { vm.exported=null;vm.message(R.string.no_app_for_files) }
     }
-    AlertDialog(onDismissRequest={vm.exported=null},title={Text("Exportación lista")},
-        text={Text(result.message())},
+    AlertDialog(onDismissRequest={vm.exported=null},title={Text(stringResource(R.string.export_done))},
+        text={Text(result.message(LocalResources.current))},
         confirmButton={Button(onClick={
             val send=if(result.files.size==1) Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM,result.files.single())
                 else Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM,ArrayList(result.files))
@@ -172,27 +173,26 @@ private fun ExportedDialog(vm:Studio,result:Exported) {
                 result.files.drop(1).forEach { addItem(ClipData.Item(it)) }
             }
             open(Intent.createChooser(send.setType(result.mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),null))
-        }) { Text("Compartir") }},
+        }) { Text(stringResource(R.string.share)) }},
         dismissButton={
-            TextButton(onClick={vm.exported=null}) { Text("Cerrar") }
+            TextButton(onClick={vm.exported=null}) { Text(stringResource(R.string.close)) }
             TextButton(onClick={
                 val first=result.files.first()
                 open(Intent(Intent.ACTION_VIEW).setDataAndType(first,context.contentResolver.getType(first))
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
-            }) { Text("Ver") }
+            }) { Text(stringResource(R.string.view)) }
         })
 }
 
 @Composable
 private fun ImportDialog(vm:Studio) {
     val files = vm.pending
-    val count = if (files.size == 1) "1 foto" else "${files.size} fotos"
     AlertDialog(
         onDismissRequest = { vm.pending = emptyList() },
-        title = { Text("¿Importar $count?") },
-        text = { Text("Se creará un proyecto nuevo con copias locales. El anterior seguirá en Proyectos.") },
-        confirmButton = { Button(onClick = { vm.pending = emptyList(); vm.import(files) }) { Text("Importar") } },
-        dismissButton = { TextButton(onClick = { vm.pending = emptyList() }) { Text("Volver al editor") } }
+        title = { Text(pluralStringResource(R.plurals.import_question,files.size,files.size)) },
+        text = { Text(stringResource(R.string.import_note)) },
+        confirmButton = { Button(onClick = { vm.pending = emptyList(); vm.import(files) }) { Text(stringResource(R.string.import_photos)) } },
+        dismissButton = { TextButton(onClick = { vm.pending = emptyList() }) { Text(stringResource(R.string.back_to_editor)) } }
     )
 }
 
@@ -211,18 +211,18 @@ private fun EditorScreen(editor:Editor,snackbar:SnackbarHostState,automatic:()->
         }
         if(gapsPage!=NO_GAPS) {
             val page=gapsPage.takeIf { it>=0 }
-            AlertDialog(onDismissRequest={gapsPage=NO_GAPS},title={Text("Falta contenido")},
-                text={Text(scene.exportGaps(page).message())},
-                confirmButton={TextButton(onClick={gapsPage=NO_GAPS;export(page)}) { Text("Exportar igual") }},
-                dismissButton={TextButton(onClick={gapsPage=NO_GAPS}) { Text("Volver al editor") }})
+            AlertDialog(onDismissRequest={gapsPage=NO_GAPS},title={Text(stringResource(R.string.missing_content))},
+                text={Text(scene.exportGaps(page).message(LocalResources.current))},
+                confirmButton={TextButton(onClick={gapsPage=NO_GAPS;export(page)}) { Text(stringResource(R.string.export_anyway)) }},
+                dismissButton={TextButton(onClick={gapsPage=NO_GAPS}) { Text(stringResource(R.string.back_to_editor)) }})
         }
         if(showExport && stories) AlertDialog(
-            onDismissRequest={showExport=false},title={Text("Exportar historias")},
-            text={Text("Cada página se guarda por separado como JPG o MP4.")},
-            confirmButton={TextButton(onClick={showExport=false;request(null)}) { Text("Todas") }},
+            onDismissRequest={showExport=false},title={Text(stringResource(R.string.export_stories))},
+            text={Text(stringResource(R.string.export_stories_note))},
+            confirmButton={TextButton(onClick={showExport=false;request(null)}) { Text(stringResource(R.string.all_pages)) }},
             dismissButton={
-                TextButton(onClick={showExport=false}) { Text("Cancelar") }
-                TextButton(onClick={showExport=false;request(vm.page)}) { Text("Solo esta página") }
+                TextButton(onClick={showExport=false}) { Text(stringResource(R.string.cancel)) }
+                TextButton(onClick={showExport=false;request(vm.page)}) { Text(stringResource(R.string.only_this_page)) }
             })
         val insert=rememberLauncherForActivityResult(PickVisualMedia()) { insertResource(it,false) }
         val vectorPicker=rememberLauncherForActivityResult(OpenDocument()) { insertResource(it,true) }
@@ -246,42 +246,42 @@ private fun EditorScreen(editor:Editor,snackbar:SnackbarHostState,automatic:()->
                     Box {
                         TextButton(onClick={menu=true},contentPadding=PaddingValues(horizontal=6.dp)) { Text("CHROMA ▾",color=Lime,fontWeight=FontWeight.Black,letterSpacing=1.sp) }
                         DropdownMenu(expanded=menu,onDismissRequest={menu=false}) {
-                            DropdownMenuItem(text={Text("Gestos del editor")},onClick={menu=false;dialog="gestures"})
-                            if(!stories) DropdownMenuItem(text={Text("Formato · ${scene.format.label}")},enabled=!fixed,onClick={menu=false;clear();panel="format"})
-                            DropdownMenuItem(text={Text("Diseño editorial")},onClick={menu=false;clear();panel="auto"})
-                            DropdownMenuItem(text={Text("Nuevo Free Studio")},onClick={menu=false;create()})
-                            DropdownMenuItem(text={Text("Nuevo proyecto automático")},onClick={
+                            DropdownMenuItem(text={Text(stringResource(R.string.editor_gestures))},onClick={menu=false;dialog="gestures"})
+                            if(!stories) DropdownMenuItem(text={Text(stringResource(R.string.format_value,scene.format.label))},enabled=!fixed,onClick={menu=false;clear();panel="format"})
+                            DropdownMenuItem(text={Text(stringResource(R.string.editorial_design))},onClick={menu=false;clear();panel="auto"})
+                            DropdownMenuItem(text={Text(stringResource(R.string.new_free_studio))},onClick={menu=false;create()})
+                            DropdownMenuItem(text={Text(stringResource(R.string.new_automatic_project))},onClick={
                                 menu=false; automatic()
                             })
-                            if(!scene.free) DropdownMenuItem(text={Text("Editar en Free Studio")},onClick={menu=false;commit(scene.copy(free=true))})
-                            DropdownMenuItem(text={Text("Privacidad y licencias")},onClick={menu=false;dialog="about"})
+                            if(!scene.free) DropdownMenuItem(text={Text(stringResource(R.string.edit_in_free_studio))},onClick={menu=false;commit(scene.copy(free=true))})
+                            DropdownMenuItem(text={Text(stringResource(R.string.privacy_and_licenses))},onClick={menu=false;dialog="about"})
                         }
                     }
 
-                    IconButton(modifier=Modifier.semantics { contentDescription="Deshacer" },enabled=vm.history.isNotEmpty() && !busy,onClick={
+                    IconButton(modifier=Modifier.described(R.string.undo),enabled=vm.history.isNotEmpty() && !busy,onClick={
                         travel(false)
                     }){Text("↶",fontSize=26.sp)}
-                    IconButton(modifier=Modifier.semantics { contentDescription="Rehacer" },enabled=vm.redo.isNotEmpty() && !busy,onClick={
+                    IconButton(modifier=Modifier.described(R.string.redo),enabled=vm.redo.isNotEmpty() && !busy,onClick={
                         travel(true)
                     }){Text("↷",fontSize=26.sp)}
-                    TextButton(enabled=!busy,onClick=library,contentPadding=PaddingValues(horizontal=6.dp)) { Text("Proyectos",color=Color.White) }
+                    TextButton(enabled=!busy,onClick=library,contentPadding=PaddingValues(horizontal=6.dp)) { Text(stringResource(R.string.projects),color=Color.White) }
                     }
                     Button(enabled=!busy,onClick={if(stories && scene.pages>1) showExport=true else request(null)},
-                        contentPadding=PaddingValues(horizontal=12.dp)) {Text("Exportar",softWrap=false)}
+                        contentPadding=PaddingValues(horizontal=12.dp)) {Text(stringResource(R.string.export),softWrap=false)}
                 }
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal=8.dp),
                     verticalAlignment=Alignment.CenterVertically) {
-                    TextButton(onClick={dialog="video"}) { Text(if(vm.page in scene.videos) "Editar video" else "+ Video") }
-                    TextButton(onClick={dialog="photos"}) { Text("Fotos · ${album.images.size}",color=Lime) }
-                    TextButton(onClick={dialog="preview"}) { Text("Vista previa") }
+                    TextButton(onClick={dialog="video"}) { Text(if(vm.page in scene.videos) stringResource(R.string.edit_video) else stringResource(R.string.add_video_short)) }
+                    TextButton(onClick={dialog="photos"}) { Text(stringResource(R.string.photos_count,album.images.size),color=Lime) }
+                    TextButton(onClick={dialog="preview"}) { Text(stringResource(R.string.preview)) }
                     if(stories) TextButton(onClick={ui.storyGuides=!ui.storyGuides}) {
-                        Text(if(ui.storyGuides) "Ocultar guías" else "Mostrar guías")
+                        Text(if(ui.storyGuides) stringResource(R.string.hide_guides) else stringResource(R.string.show_guides))
                     }
-                    TextButton(enabled=scene.pages<12,onClick={appendPage()}) { Text("+ Página") }
-                    TextButton(onClick={dialog="templates"}) { Text("Biblioteca") }
-                    TextButton(onClick={chooseReference()}) { Text("Referencia") }
+                    TextButton(enabled=scene.pages<12,onClick={appendPage()}) { Text(stringResource(R.string.add_page_short)) }
+                    TextButton(onClick={dialog="templates"}) { Text(stringResource(R.string.library)) }
+                    TextButton(onClick={chooseReference()}) { Text(stringResource(R.string.reference)) }
                 }
-                if(crop) Text("Encuadre · Arrastra o pellizca dentro del marco",color=Lime,fontSize=13.sp)
+                if(crop) Text(stringResource(R.string.crop_hint),color=Lime,fontSize=13.sp)
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 Box(Modifier.fillMaxWidth().weight(1f).background(Color(0xff191a1d)).clipToBounds()
                     .padding(horizontal=10.dp,vertical=8.dp),contentAlignment=Alignment.Center) {
@@ -290,7 +290,7 @@ private fun EditorScreen(editor:Editor,snackbar:SnackbarHostState,automatic:()->
                     SnackbarHost(snackbar,Modifier.align(Alignment.BottomCenter))
                 }
                 Row(Modifier.fillMaxWidth().padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically) {
-                    if(stories && scene.pages==1) Text("Historias",color=Lime,modifier=Modifier.padding(end=8.dp))
+                    if(stories && scene.pages==1) Text(stringResource(R.string.stories),color=Lime,modifier=Modifier.padding(end=8.dp))
                     if(scene.pages==1 && !stories) TextButton(enabled=!fixed,onClick={clear();panel="format"}) {Text(scene.format.label,color=Lime)}
                     if(scene.pages>1) {
                     TextButton(enabled=vm.page>0,onClick={jump(vm.page-1)},modifier=Modifier.width(44.dp),contentPadding=PaddingValues(0.dp)) { Text("‹",fontSize=24.sp) }
@@ -300,9 +300,9 @@ private fun EditorScreen(editor:Editor,snackbar:SnackbarHostState,automatic:()->
                     Spacer(Modifier.weight(1f))
                     // Tight padding keeps every action on one line on 360 dp phones.
                     val compact=PaddingValues(horizontal=6.dp)
-                    TextButton(onClick={grid=when(grid){0->3;3->4;else->0}},contentPadding=compact) {Text(if(grid==0) "Guías" else "${grid}×$grid",softWrap=false)}
-                    TextButton(onClick={camera=CarouselCamera(scene.pages/2f,ratio/2,1f/scene.pages)},contentPadding=compact){Text("Ajustar",softWrap=false)}
-                    TextButton(onClick={dialog="layers"},contentPadding=compact){Text("Capas",softWrap=false)}
+                    TextButton(onClick={grid=when(grid){0->3;3->4;else->0}},contentPadding=compact) {Text(if(grid==0) stringResource(R.string.guides) else "${grid}×$grid",softWrap=false)}
+                    TextButton(onClick={camera=CarouselCamera(scene.pages/2f,ratio/2,1f/scene.pages)},contentPadding=compact){Text(stringResource(R.string.fit),softWrap=false)}
+                    TextButton(onClick={dialog="layers"},contentPadding=compact){Text(stringResource(R.string.layers),softWrap=false)}
                 }
                 if(panel=="pages") CarouselStrip(scene,album,vm.page,!fixed,{vm.page=it;camera=camera.copy(x=it+.5f)}) { from,to ->
                     val order=(0 until scene.pages).toMutableList()
@@ -316,7 +316,7 @@ private fun EditorScreen(editor:Editor,snackbar:SnackbarHostState,automatic:()->
             if(busy) Box(Modifier.fillMaxSize().clickable { },contentAlignment=Alignment.Center) {
                 Column(horizontalAlignment=Alignment.CenterHorizontally) {
                     CircularProgressIndicator()
-                    if(vm.exporting) Button(onClick=vm::cancelExport) { Text("Cancelar exportación") }
+                    if(vm.exporting) Button(onClick=vm::cancelExport) { Text(stringResource(R.string.cancel_export)) }
                 }
             }
         }
@@ -327,7 +327,7 @@ private fun EditorScreen(editor:Editor,snackbar:SnackbarHostState,automatic:()->
 private fun CarouselStrip(scene:Scene,album:Album,current:Int,enabled:Boolean,select:(Int)->Unit,move:(Int,Int)->Unit) {
     var target by remember(scene) { mutableIntStateOf(-1) }
     Column(horizontalAlignment=Alignment.CenterHorizontally) {
-        Text(if(enabled) "Mantén pulsada una página y arrástrala" else "Desbloquea las capas para reordenar",fontSize=12.sp)
+        Text(if(enabled) stringResource(R.string.reorder_hint) else stringResource(R.string.reorder_locked),fontSize=12.sp)
         Row(Modifier.padding(8.dp).fillMaxWidth().pointerInput(scene,enabled) {
             if(!enabled) return@pointerInput
             var from=-1

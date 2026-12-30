@@ -2,7 +2,9 @@ package dev.chroma.smoke
 
 import android.app.Application
 import android.graphics.Bitmap
+import android.content.res.Resources
 import android.net.Uri
+import androidx.annotation.StringRes
 import android.util.Log
 import androidx.compose.runtime.*
 import androidx.lifecycle.AndroidViewModel
@@ -23,7 +25,6 @@ data class Draft(val scene: Scene, val style: Int, val round: Int)
 class Studio(app: Application) : AndroidViewModel(app) {
     private companion object {
         val sessions = AtomicInteger()
-        const val UNSAVED = "No se pudo guardar el último cambio."
     }
     val store = Projects.get(app)
 
@@ -41,7 +42,8 @@ class Studio(app: Application) : AndroidViewModel(app) {
 
     private val inbox = Channel<String>(Channel.UNLIMITED)
     val messages = inbox.receiveAsFlow()
-    fun message(text: String) { inbox.trySend(text) }
+    fun message(@StringRes id: Int,vararg args: Any) { inbox.trySend(text(id,*args)) }
+    private fun text(@StringRes id: Int,vararg args: Any) = getApplication<Application>().getString(id,*args)
 
     private val turn = Mutex()
     private var jobs by mutableIntStateOf(0)
@@ -64,8 +66,7 @@ class Studio(app: Application) : AndroidViewModel(app) {
     }
     private fun failed(e: Throwable) {
         Log.e("CHROMA","Operación fallida",e)
-        message(if(e is UnsupportedHdrVideo) "El video HDR aún no es compatible. Elige una copia SDR."
-            else "No se pudo completar. Comprueba los archivos y el espacio disponible.")
+        message(if(e is UnsupportedHdrVideo) R.string.hdr_unsupported else R.string.operation_failed)
     }
 
     // A loaded draft is already on disk. Opening it should never rewrite its layers.
@@ -97,7 +98,7 @@ class Studio(app: Application) : AndroidViewModel(app) {
         catch (e: CancellationException) { throw e }
         catch (e: Exception) {
             Log.e("CHROMA","Guardado fallido",e)
-            message("No se pudieron guardar los cambios. Revisa el espacio disponible.")
+            message(R.string.changes_unsaved)
         }
     }
 
@@ -133,7 +134,7 @@ class Studio(app: Application) : AndroidViewModel(app) {
                 catch (e: CancellationException) { throw e }
                 catch (e: Exception) {
                     Log.e("CHROMA","Proyecto ilegible",e)
-                    message("No se pudo recuperar el proyecto. Sigue en Proyectos.")
+                    message(R.string.project_unreadable)
                 }
                 else if (!openNext() && !store.initialized && ids.isEmpty())
                     load(withContext(Dispatchers.Default) { Album(List(6,::sample),emptyList()) })
@@ -178,10 +179,10 @@ class Studio(app: Application) : AndroidViewModel(app) {
             persist()
             if (entry.post) {
                 activate(store.newId(),withContext(Dispatchers.IO) { store.copyPost(entry) })
-                message("Copia editable creada")
+                message(R.string.editable_copy_created)
             } else {
                 open(entry.id)
-                message("Abierto · $title")
+                message(R.string.opened_project,title)
             }
         } finally { opening = null }
     }
@@ -196,17 +197,17 @@ class Studio(app: Application) : AndroidViewModel(app) {
             val (count,unsaved) = changeLibrary(entries,action)
             if (action == GalleryAction.PURGE) cleanup()
             batchNotice = when(action) {
-                GalleryAction.DELETE -> "En la papelera · $count" + if(unsaved) ". $UNSAVED" else ""
-                GalleryAction.RECOVER -> "Restaurados · $count"
-                GalleryAction.PURGE -> "Eliminados definitivamente · $count"
-                GalleryAction.STAR -> "Añadidos a favoritos · $count"
-                GalleryAction.UNSTAR -> "Quitados de favoritos · $count"
+                GalleryAction.DELETE -> text(if(unsaved) R.string.batch_trashed_unsaved else R.string.batch_trashed,count)
+                GalleryAction.RECOVER -> text(R.string.batch_restored,count)
+                GalleryAction.PURGE -> text(R.string.batch_purged,count)
+                GalleryAction.STAR -> text(R.string.batch_starred,count)
+                GalleryAction.UNSTAR -> text(R.string.batch_unstarred,count)
             }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Log.e("CHROMA","Gestión de proyectos",e)
-            batchNotice = "No se completó la operación. Revisa la lista actualizada."
+            batchNotice = text(R.string.batch_failed)
         } finally {
             batchRevision++
         }
@@ -263,7 +264,7 @@ class Studio(app: Application) : AndroidViewModel(app) {
 
     fun delete(entry: ProjectEntry, done: () -> Unit) = work(true) {
         val (_,unsaved) = changeLibrary(listOf(entry), GalleryAction.DELETE)
-        if(unsaved) message(UNSAVED)
+        if(unsaved) message(R.string.last_change_unsaved)
         done()
     }
 
@@ -284,19 +285,19 @@ class Studio(app: Application) : AndroidViewModel(app) {
         persist()
         val id = project
         withContext(Dispatchers.IO) { store.backup(id,destination) }
-        message("Respaldo guardado con sus archivos")
+        message(R.string.backup_saved)
     }
     fun restore(source: Uri) = work(true) {
         persist()
         activate(store.newId(),withContext(Dispatchers.IO) { store.restore(source) })
-        message("Restaurado como proyecto nuevo")
+        message(R.string.restored_as_new)
     }
 
     private var exportJob by mutableStateOf<Job?>(null)
     val exporting get() = exportJob!=null
     fun cancelExport() {
         exportJob?.cancel()
-        message("Exportación cancelada")
+        message(R.string.export_cancelled)
     }
     var exported by mutableStateOf<Exported?>(null)
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
@@ -343,17 +344,15 @@ class Studio(app: Application) : AndroidViewModel(app) {
 /** A finished export. [copy] tells if Mis posts kept an editable copy, or null when a single page was exported. */
 data class Exported(val files:List<Uri>,val videos:Int,val chosenFolder:Boolean,val copy:Boolean?) {
     val mime get()=when(videos) { 0 -> "image/jpeg"; files.size -> "video/mp4"; else -> "*/*" }
-    fun message():String {
-        val count=if(files.size==1) "1 archivo guardado" else "${files.size} archivos guardados"
-        val place=if(chosenFolder) "la carpeta elegida" else when(videos) {
-            0 -> "Pictures/CHROMA"
-            files.size -> "Movies/CHROMA"
-            else -> "Pictures/CHROMA y Movies/CHROMA"
+    fun message(resources:Resources):String {
+        val count=resources.getQuantityString(R.plurals.files_saved,files.size,files.size)
+        val saved=when {
+            chosenFolder -> resources.getString(R.string.saved_in_folder,count)
+            videos==0 -> resources.getString(R.string.saved_in,count,"Pictures/CHROMA")
+            videos==files.size -> resources.getString(R.string.saved_in,count,"Movies/CHROMA")
+            else -> resources.getString(R.string.saved_in_both,count,"Pictures/CHROMA","Movies/CHROMA")
         }
-        return "$count en $place."+when(copy) {
-            true -> "\n\nHay una copia editable en Mis posts."
-            false -> "\n\nNo se pudo guardar la copia editable en Mis posts."
-            null -> ""
-        }
+        val kept=copy?.let { resources.getString(if(it) R.string.copy_kept else R.string.copy_failed) }
+        return listOfNotNull(saved,kept).joinToString("\n\n")
     }
 }

@@ -1,5 +1,6 @@
 package dev.chroma.smoke
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -20,12 +21,12 @@ fun EditorPanels(editor:Editor,pick:Pickers) {
             if(panel!="" && panel!="more") {
                 Row(Modifier.fillMaxWidth().padding(horizontal=15.dp),verticalAlignment=Alignment.CenterVertically) {
                     Text(when(panel) {
-                        "decor" -> "Recortes y stickers"; "format" -> "Formato"; "shape" -> "Formas"; "mask" -> "Máscaras"; "texture" -> "Texturas"
-                        "strip" -> "Álbum"; "exchange" -> "Intercambiar"; "pages" -> "Páginas"; "align" -> "Alinear y distribuir"; "size" -> "Transformar"
-                        "bg" -> "Fondo"; "auto" -> "Diseño automático"; "add" -> "Añadir"; else -> "Estudio"
+                        "decor" -> stringResource(R.string.cutouts_and_stickers); "format" -> stringResource(R.string.format); "shape" -> stringResource(R.string.shapes); "mask" -> stringResource(R.string.masks); "texture" -> stringResource(R.string.textures)
+                        "strip" -> stringResource(R.string.album); "exchange" -> stringResource(R.string.swap); "pages" -> stringResource(R.string.pages); "align" -> stringResource(R.string.align_and_distribute); "size" -> stringResource(R.string.transform)
+                        "bg" -> stringResource(R.string.background); "auto" -> stringResource(R.string.automatic_design); "add" -> stringResource(R.string.add); else -> stringResource(R.string.studio)
                     },fontWeight=FontWeight.Bold)
                     Spacer(Modifier.weight(1f))
-                    TextButton(onClick={panel=""}){Text("Listo")}
+                    TextButton(onClick={panel=""}){Text(stringResource(R.string.done))}
                 }
                 ToolPanel(editor,pick)
             } else if(node!=null) SelectionTools(editor,node)
@@ -41,7 +42,7 @@ private fun ToolPanel(editor:Editor,pick:Pickers) {
         when(panel) {
             "decor" -> Tools {
                 listOf(Cut.TORN,Cut.TAPE,Cut.BURST,Cut.HEART,Cut.SPARK,Cut.STAR).forEach { shape ->
-                    Tool(shape.title) {
+                    Tool(stringResource(shape.title)) {
                         val base=graphicNode(Kind.SHAPE,shape)
                         val paper=shape==Cut.TORN || shape==Cut.TAPE
                         val w=if(paper) .6f else .26f
@@ -52,22 +53,22 @@ private fun ToolPanel(editor:Editor,pick:Pickers) {
                 }
             }
             "bg" -> Tools {
-                Tool("Esta página",true){dialog="pageColor"}
-                Tool("Todo el carrusel"){dialog="bg"}
-                Tool("Textura"){panel="texture"}
+                Tool(stringResource(R.string.this_page),true){dialog="pageColor"}
+                Tool(stringResource(R.string.whole_carousel)){dialog="bg"}
+                Tool(stringResource(R.string.texture)){panel="texture"}
             }
             "format" -> Tools { Format.entries.forEach { f -> Tool(f.label,scene.format==f,!fixed) { commit(scene.reframe(f)) } } }
             "shape","mask" -> Tools {
                 if(panel=="mask" && node?.kind==Kind.PHOTO && ids.size==1) {
-                    Tool("Dibujar",true){dialog="draw"}
-                    if(node.contour.isNotEmpty()) Tool("Quitar máscara"){change(node.copy(contour=emptyList()))}
+                    Tool(stringResource(R.string.draw),true){dialog="draw"}
+                    if(node.contour.isNotEmpty()) Tool(stringResource(R.string.remove_mask)){change(node.copy(contour=emptyList()))}
                 }
                 Cut.entries.forEach { cut ->
-                Tool(cut.title,panel=="mask" && node?.cut==cut && node.contour.isEmpty()) {
+                Tool(stringResource(cut.title),panel=="mask" && node?.cut==cut && node.contour.isEmpty()) {
                     if(panel=="shape") add(graphicNode(Kind.SHAPE,cut)) else edit { it.copy(cut=cut,contour=emptyList()) }
                 }
             } }
-            "texture" -> Tools { listOf("Papel","Rayado","Arañazos").forEachIndexed { i,name ->
+            "texture" -> Tools { listOf(stringResource(R.string.paper),stringResource(R.string.lines),stringResource(R.string.scratches)).forEachIndexed { i,name ->
                 Tool(name){add(graphicNode(Kind.PAPER).copy(font=i))}
             } }
             "strip" -> AlbumStrip(album,{placePhoto(it)},{photo,pos ->
@@ -87,24 +88,24 @@ private fun ToolPanel(editor:Editor,pick:Pickers) {
                     }
                 }
             }
-            "exchange" -> Text("Arrastra sobre otra foto o tócala para intercambiar. Se conservan los marcos.",
+            "exchange" -> Text(stringResource(R.string.exchange_hint),
                 Modifier.padding(horizontal=16.dp),fontSize=13.sp,lineHeight=17.sp)
             "pages" -> Tools {
-                Tool("Duplicar",enabled=scene.pages<12 && !fixed) {
+                Tool(stringResource(R.string.duplicate),enabled=scene.pages<12 && !fixed) {
                     val order=(0 until scene.pages).toMutableList()
                     val dest=vm.page+1
                     order.add(dest,vm.page)
                     commit(scene.sequence(order));jump(dest);panel="pages"
                 }
-                Tool("Añadir al final",enabled=scene.pages<12) {
+                Tool(stringResource(R.string.add_at_end),enabled=scene.pages<12) {
                     appendPage()
                 }
-                Tool("Eliminar actual",enabled=scene.pages>1 && !fixed) {dialog="remove"}
-                if(scene.mode!=ProjectMode.STORY) Tool("Formato",enabled=!fixed){panel="format"}
+                Tool(stringResource(R.string.delete_current),enabled=scene.pages>1 && !fixed) {dialog="remove"}
+                if(scene.mode!=ProjectMode.STORY) Tool(stringResource(R.string.format),enabled=!fixed){panel="format"}
             }
             "align" -> Tools {
                 Arrange.entries.forEach { mode ->
-                    Tool(mode.title,enabled=!mode.spreads || ids.size>2) {
+                    Tool(stringResource(mode.title),enabled=!mode.spreads || ids.size>2) {
                         vm.save();vm.draft=draft.copy(scene=scene.arrange(ids,mode,vm.page))
                     }
                 }
@@ -113,37 +114,37 @@ private fun ToolPanel(editor:Editor,pick:Pickers) {
                 Tools {
                     Tool("−5°"){edit { it.copy(tilt=it.tilt-5f) }}
                     Tool("+5°"){edit { it.copy(tilt=it.tilt+5f) }}
-                    Tool("Más ancho"){edit { it.resized((it.w*1.1f).coerceAtMost(12f)) }}
-                    Tool("Menos ancho"){edit { it.resized((it.w/1.1f).coerceAtLeast(.03f)) }}
-                    Tool("Más alto"){edit { it.copy(h=(it.h*1.1f).coerceAtMost(4f)) }}
-                    Tool("Menos alto"){edit { it.copy(h=(it.h/1.1f).coerceAtLeast(.03f)) }}
+                    Tool(stringResource(R.string.wider)){edit { it.resized((it.w*1.1f).coerceAtMost(12f)) }}
+                    Tool(stringResource(R.string.narrower)){edit { it.resized((it.w/1.1f).coerceAtLeast(.03f)) }}
+                    Tool(stringResource(R.string.taller)){edit { it.copy(h=(it.h*1.1f).coerceAtMost(4f)) }}
+                    Tool(stringResource(R.string.shorter)){edit { it.copy(h=(it.h/1.1f).coerceAtLeast(.03f)) }}
                 }
                 var alpha by remember(index,node.opacity){mutableFloatStateOf(node.opacity)}
                 Row(Modifier.padding(horizontal=16.dp),verticalAlignment=Alignment.CenterVertically) {
-                    Text("Opacidad  ${(alpha*100).toInt()} %",fontSize=13.sp)
+                    Text(stringResource(R.string.opacity_value,(alpha*100).toInt()),fontSize=13.sp)
                     Slider(alpha,{alpha=it},Modifier.weight(1f),onValueChangeFinished={edit { it.copy(opacity=alpha) }})
                 }
             }
             "auto" -> {
-                Text(if(fixed) "Desbloquea las capas para recomponer." else if(album.photos.isEmpty()) "Añade una foto al lienzo."
-                    else "Recompone las fotos del proyecto. Sustituye el diseño y los gráficos. Puedes deshacerlo.",
+                Text(if(fixed) stringResource(R.string.recompose_locked) else if(album.photos.isEmpty()) stringResource(R.string.recompose_empty)
+                    else stringResource(R.string.recompose_note),
                     Modifier.padding(horizontal=16.dp),fontSize=12.sp,lineHeight=16.sp)
                 Tools {
-                    Tool("Dirección artística",true,canGenerate){dialog="direction"}
-                    Tool("Otra versión",enabled=if(fixed) !scene.free && scene.nodes.count { !it.locked }>1 else canGenerate){
+                    Tool(stringResource(R.string.art_direction),true,canGenerate){dialog="direction"}
+                    Tool(stringResource(R.string.another_version),enabled=if(fixed) !scene.free && scene.nodes.count { !it.locked }>1 else canGenerate){
                         val choices=Editorial.entries.filter { it.available(album.photos.size) }
                         val nextStyle=if(fixed) draft.style else choices[(choices.indexOfFirst { it.code==draft.style }+1)%choices.size].code
                         clear();work { vm.compose(scene.pages,nextStyle,draft.round+1) }
                     }
-                    listOf("Retícula","Collage","Tira").forEachIndexed { i,name ->
+                    listOf(stringResource(R.string.style_grid),stringResource(R.string.style_collage),stringResource(R.string.style_strip)).forEachIndexed { i,name ->
                         Tool(name,enabled=canGenerate && album.photos.size>i) {
                             clear();work { vm.compose(scene.pages,0,draft.round,i>0,i==2) }
                         }
                     }
-                    listOf("Papel","Tinta","Croma").forEachIndexed { i,name ->
+                    listOf(stringResource(R.string.paper),stringResource(R.string.style_ink),stringResource(R.string.style_chroma)).forEachIndexed { i,name ->
                         Tool(name,enabled=canGenerate){clear();work { vm.compose(scene.pages,i,draft.round) }}
                     }
-                    Tool("Nuevo automático"){pick.automatic()}
+                    Tool(stringResource(R.string.new_automatic)){pick.automatic()}
                 }
             }
         }
@@ -158,30 +159,30 @@ private fun SelectionTools(editor:Editor,node:Node) {
         val singlePhoto=editable && (ids.size==1 || node.isPhotoSlot) && node.kind==Kind.PHOTO
         val canSwap=singlePhoto && scene.nodes.count { it.kind==Kind.PHOTO && !it.hidden && !it.locked }>1
         Dock {
-            DockItem(Glyph.Done,if(crop) "Hecho" else "Listo",true){if(crop) cropTarget=-1 else clear()}
+            DockItem(Glyph.Done,if(crop) stringResource(R.string.finished) else stringResource(R.string.done),true){if(crop) cropTarget=-1 else clear()}
             if(crop) {
-                DockItem(Glyph.Plus,"Acercar"){change(node.copy(zoom=(node.zoom+.25f).coerceAtMost(4f)));cropTarget=index}
-                DockItem(Glyph.Minus,"Alejar"){change(node.copy(zoom=(node.zoom-.25f).coerceAtLeast(1f)));cropTarget=index}
-                DockItem(Glyph.Center,"Centrar"){change(node.copy(panX=0f,panY=0f));cropTarget=index}
+                DockItem(Glyph.Plus,stringResource(R.string.zoom_in)){change(node.copy(zoom=(node.zoom+.25f).coerceAtMost(4f)));cropTarget=index}
+                DockItem(Glyph.Minus,stringResource(R.string.zoom_out)){change(node.copy(zoom=(node.zoom-.25f).coerceAtLeast(1f)));cropTarget=index}
+                DockItem(Glyph.Center,stringResource(R.string.center)){change(node.copy(panX=0f,panY=0f));cropTarget=index}
             } else {
                 if(editable && node.isPhotoSlot && !multi) {
-                    DockItem(Glyph.Photo,if(singlePhoto) "Cambiar foto" else "Poner foto"){dialog="slot"}
-                    if(singlePhoto) DockItem(Glyph.Crop,"Recortar"){cropTarget=index;panel=""}
+                    DockItem(Glyph.Photo,if(singlePhoto) stringResource(R.string.change_photo) else stringResource(R.string.place_photo)){dialog="slot"}
+                    if(singlePhoto) DockItem(Glyph.Crop,stringResource(R.string.crop)){cropTarget=index;panel=""}
                 } else if(singlePhoto) {
-                    DockItem(Glyph.Crop,"Recortar"){cropTarget=index;panel=""}
-                    DockItem(Glyph.Adjust,"Efectos"){effects=true}
-                    if(canSwap) DockItem(Glyph.Swap,"Cambiar"){panel="exchange"}
-                    else DockItem(Glyph.Rotate,"Girar"){change(node.copy(turns=(node.turns+1)%4))}
+                    DockItem(Glyph.Crop,stringResource(R.string.crop)){cropTarget=index;panel=""}
+                    DockItem(Glyph.Adjust,stringResource(R.string.effects)){effects=true}
+                    if(canSwap) DockItem(Glyph.Swap,stringResource(R.string.exchange)){panel="exchange"}
+                    else DockItem(Glyph.Rotate,stringResource(R.string.rotate)){change(node.copy(turns=(node.turns+1)%4))}
                 } else if(editable) {
                     if(ids.size==1) {
-                        if(node.kind==Kind.TEXT) DockItem(Glyph.Type,"Editar"){dialog="edit"}
-                        DockItem(Glyph.Color,"Color"){dialog="ink"}
+                        if(node.kind==Kind.TEXT) DockItem(Glyph.Type,stringResource(R.string.edit)){dialog="edit"}
+                        DockItem(Glyph.Color,stringResource(R.string.color)){dialog="ink"}
                     }
-                    DockItem(Glyph.Move,"Ajustes"){panel="size"}
-                } else DockItem(Glyph.Unlock,"Desbloquear"){
+                    DockItem(Glyph.Move,stringResource(R.string.adjust)){panel="size"}
+                } else DockItem(Glyph.Unlock,stringResource(R.string.unlock)){
                     commit(scene.copy(nodes=scene.nodes.mapIndexed { i,n -> if(i in ids) n.copy(locked=false) else n }),index)
                 }
-                DockItem(Glyph.More,if(panel=="more") "Menos" else "Más",panel=="more"){
+                DockItem(Glyph.More,if(panel=="more") stringResource(R.string.less) else stringResource(R.string.more),panel=="more"){
                     panel=if(panel=="more") "" else "more"
                 }
             }
@@ -189,43 +190,43 @@ private fun SelectionTools(editor:Editor,node:Node) {
         if(panel=="more" && !crop) {
         if(editable) Dock {
             if(singlePhoto) {
-                if(canSwap && !node.isPhotoSlot) DockItem(Glyph.Rotate,"Girar"){change(node.copy(turns=(node.turns+1)%4))}
-                DockItem(Glyph.Mask,"Máscara"){panel="mask"}
-                DockItem(Glyph.Move,"Ajustes"){panel="size"}
+                if(canSwap && !node.isPhotoSlot) DockItem(Glyph.Rotate,stringResource(R.string.rotate)){change(node.copy(turns=(node.turns+1)%4))}
+                DockItem(Glyph.Mask,stringResource(R.string.mask)){panel="mask"}
+                DockItem(Glyph.Move,stringResource(R.string.adjust)){panel="size"}
             }
-            DockItem(Glyph.Copy,"Duplicar"){paste(scene.nodes.filterIndexed { i,_ -> i in ids },album,true)}
-            DockItem(Glyph.Trash,"Eliminar"){commit(scene.withoutLayers(ids).copy(free=true))}
+            DockItem(Glyph.Copy,stringResource(R.string.duplicate)){paste(scene.nodes.filterIndexed { i,_ -> i in ids },album,true)}
+            DockItem(Glyph.Trash,stringResource(R.string.delete)){commit(scene.withoutLayers(ids).copy(free=true))}
         }
         FlowRow(Modifier.padding(horizontal=8.dp),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-            Tool(if(multi) "Selección · ${ids.size}" else "Selección",multi){multi=!multi;extras=emptySet()}
+            Tool(if(multi) stringResource(R.string.selection_count,ids.size) else stringResource(R.string.selection),multi){multi=!multi;extras=emptySet()}
             if(ids.size>1 && editable) {
                 val grouped=node.group!=0 && ids.all { scene.nodes[it].group==node.group }
-                Tool(if(grouped) "Desagrupar" else "Agrupar") {
+                Tool(if(grouped) stringResource(R.string.ungroup) else stringResource(R.string.group)) {
                     val group=if(grouped) 0 else (scene.nodes.maxOfOrNull { it.group } ?: 0)+1
                     edit { it.copy(group=group) }
                     multi=false; extras=emptySet()
                 }
             }
-            Tool(if(!editable) "Desbloquear" else "Bloquear"){
+            Tool(if(!editable) stringResource(R.string.unlock) else stringResource(R.string.lock)){
                 val layers=scene.nodes.mapIndexed { i,n -> if(i in ids) n.copy(locked=editable) else n }
                 commit(scene.copy(nodes=layers),index)
             }
             if(editable) {
-                Tool(if(node.hidden) "Mostrar" else "Ocultar"){edit { it.copy(hidden=!it.hidden) }}
-                Tool("Copiar"){vm.clipboard=scene.nodes.filterIndexed { i,_ -> i in ids } to album;message("Copiado en CHROMA")}
+                Tool(if(node.hidden) stringResource(R.string.show) else stringResource(R.string.hide)){edit { it.copy(hidden=!it.hidden) }}
+                Tool(stringResource(R.string.copy)){vm.clipboard=scene.nodes.filterIndexed { i,_ -> i in ids } to album;message(R.string.copied)}
             }
         }
         if(editable) FlowRow(Modifier.padding(horizontal=8.dp),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
             if((ids.size==1 || node.isPhotoSlot && !multi) && node.kind==Kind.PHOTO) {
-                Tool("Punto focal"){dialog="focus"}
-                Tool("Intercambiar",enabled=scene.nodes.count { it.kind==Kind.PHOTO && !it.locked }>1){dialog="swap"}
+                Tool(stringResource(R.string.focal_point)){dialog="focus"}
+                Tool(stringResource(R.string.swap),enabled=scene.nodes.count { it.kind==Kind.PHOTO && !it.locked }>1){dialog="swap"}
             } else if(ids.size==1 && !node.isPhotoSlot) {
-                Tool("Color"){dialog="ink"}
-                if(node.kind==Kind.SHAPE) Tool("Forma"){panel="mask"}
+                Tool(stringResource(R.string.color)){dialog="ink"}
+                if(node.kind==Kind.SHAPE) Tool(stringResource(R.string.shape)){panel="mask"}
             }
-            Tool("Alinear"){panel="align"}
-            Tool("Al frente",enabled=!fixed){commit(scene.moveLayers(ids,toFront=true))}
-            Tool("Al fondo",enabled=!fixed){commit(scene.moveLayers(ids,toFront=false))}
+            Tool(stringResource(R.string.align)){panel="align"}
+            Tool(stringResource(R.string.to_front),enabled=!fixed){commit(scene.moveLayers(ids,toFront=true))}
+            Tool(stringResource(R.string.to_back),enabled=!fixed){commit(scene.moveLayers(ids,toFront=false))}
         }
         }
     }
@@ -235,31 +236,31 @@ private fun SelectionTools(editor:Editor,node:Node) {
 private fun CreateTools(editor:Editor,pick:Pickers) {
     with(editor) {
         Dock {
-            DockItem(Glyph.Photo,"Foto",true){
-                if(album.images.size>=24) message("Límite de 24 imágenes por proyecto")
+            DockItem(Glyph.Photo,stringResource(R.string.photo),true){
+                if(album.images.size>=24) message(R.string.image_limit)
                 else pick.photo()
             }
-            if(album.images.isNotEmpty()) DockItem(Glyph.Album,"Álbum"){panel="strip"}
-            DockItem(Glyph.Type,"Texto"){dialog="text"}
-            DockItem(Glyph.Pages,"Páginas"){panel="pages"}
-            DockItem(Glyph.More,if(panel=="more") "Menos" else "Más",panel=="more"){
+            if(album.images.isNotEmpty()) DockItem(Glyph.Album,stringResource(R.string.album)){panel="strip"}
+            DockItem(Glyph.Type,stringResource(R.string.text)){dialog="text"}
+            DockItem(Glyph.Pages,stringResource(R.string.pages)){panel="pages"}
+            DockItem(Glyph.More,if(panel=="more") stringResource(R.string.less) else stringResource(R.string.more),panel=="more"){
                 panel=if(panel=="more") "" else "more"
             }
         }
         if(panel=="more") {
             Dock {
-                DockItem(Glyph.Sticker,"Stickers"){panel="decor"}
-                DockItem(Glyph.Shapes,"Forma"){panel="shape"}
-                DockItem(Glyph.Color,"Fondo"){panel="bg"}
-                DockItem(Glyph.Texture,"Textura"){panel="texture"}
+                DockItem(Glyph.Sticker,stringResource(R.string.stickers)){panel="decor"}
+                DockItem(Glyph.Shapes,stringResource(R.string.shape)){panel="shape"}
+                DockItem(Glyph.Color,stringResource(R.string.background)){panel="bg"}
+                DockItem(Glyph.Texture,stringResource(R.string.texture)){panel="texture"}
                 DockItem(Glyph.Vector,"SVG"){
-                    if(album.images.size>=24) message("Límite de 24 imágenes por proyecto")
+                    if(album.images.size>=24) message(R.string.image_limit)
                     else pick.vector()
                 }
             }
             Tools {
-                Tool("Diseño editorial"){panel="auto"}
-                vm.clipboard?.let { clip -> Tool("Pegar"){paste(clip.first,clip.second,false)} }
+                Tool(stringResource(R.string.editorial_design)){panel="auto"}
+                vm.clipboard?.let { clip -> Tool(stringResource(R.string.paste)){paste(clip.first,clip.second,false)} }
             }
         }
     }

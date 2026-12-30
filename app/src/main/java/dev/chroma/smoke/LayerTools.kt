@@ -5,6 +5,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.*
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -53,7 +54,7 @@ fun LayerPicker(scene: Scene, album: Album, source: Int?, close: () -> Unit, sel
                     .padding(vertical=6.dp),verticalAlignment=Alignment.CenterVertically) {
                     if(n.kind==Kind.PHOTO) Image(album.images[n.photo.id].asImageBitmap(),null,Modifier.size(58.dp))
                     Column(Modifier.padding(start=12.dp)) {
-                        Text((if(n.kind==Kind.PHOTO) "Foto ${n.photo.id+1}" else n.text.take(20).ifBlank { n.kind.title })+" · Pág. $pages")
+                        Text((if(n.kind==Kind.PHOTO) "Foto ${n.photo.id+1}" else n.text.take(20).ifBlank { stringResource(n.kind.title) })+" · Pág. $pages")
                         if(n.hidden) Text("Oculta")
                         if (n.locked) Text("Bloqueada")
                     }
