@@ -4,16 +4,18 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts.*
 import androidx.compose.ui.res.stringResource
+import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.*
 
-// Shows whichever dialog is open. Returns the action that starts a composition from a reference image.
+// Shows whichever dialog is open.
 @Composable
-fun editorDialogs(editor:Editor):()->Unit = with(editor) {
+fun EditorDialogs(editor:Editor):Unit = with<Editor,Unit>(editor) {
     val context=LocalContext.current.applicationContext
     val addPhotos=rememberLauncherForActivityResult(PickMultipleVisualMedia(24)) { files ->
         if(files.size+album.images.size>24) message(R.string.photos_remaining,24-album.images.size)
@@ -91,10 +93,6 @@ fun editorDialogs(editor:Editor):()->Unit = with(editor) {
             }
         }
     }
-    fun chooseReference() {
-        if(album.images.isEmpty()) { message(R.string.add_photos_first);dialog="photos" }
-        else referencePicker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
-    }
     vm.reference?.let { (bitmap,analysis) ->
         ReferencePicker(bitmap,analysis,album,scene.format,scene.pages,{vm.reference=null}) { design ->
             vm.create(album,design.copy(mode=scene.mode))
@@ -132,6 +130,16 @@ fun editorDialogs(editor:Editor):()->Unit = with(editor) {
         "gestures" -> AlertDialog(onDismissRequest=::close,title={Text(stringResource(R.string.editor_gestures))},
             text={Text(stringResource(R.string.gestures_help))},
             confirmButton={TextButton(onClick=::close){Text(stringResource(R.string.done))}})
+        "reference" -> AlertDialog(onDismissRequest=::close,title={Text(stringResource(R.string.from_reference))},
+            text={Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                Text(stringResource(R.string.reference_note))
+                if(album.images.isEmpty()) Text(stringResource(R.string.add_photos_first),color=Lime)
+            }},
+            confirmButton={Button(onClick={
+                if(album.images.isEmpty()) dialog="photos"
+                else { close();referencePicker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) }
+            }){Text(stringResource(if(album.images.isEmpty()) R.string.project_photos else R.string.choose_reference))}},
+            dismissButton={TextButton(onClick=::close){Text(stringResource(R.string.cancel))}})
         "about" -> AboutDialog(::close)
         "templates" -> TemplatePicker(album,draft,store,::close,{ resource ->
             if(resource.category==ResourceCategory.TEMPLATE) {
@@ -223,5 +231,4 @@ fun editorDialogs(editor:Editor):()->Unit = with(editor) {
             confirmButton={TextButton(onClick={commit(scene.sequence((0 until scene.pages).filterNot { it==vm.page }));close()}){Text(stringResource(R.string.delete))}},
             dismissButton={TextButton(onClick=::close){Text(stringResource(R.string.cancel))}})
     }
-    ::chooseReference
 }
