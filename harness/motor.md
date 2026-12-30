@@ -23,3 +23,5 @@ No cubre los espacios vacíos de las plantillas, reordenar páginas, cambiar de 
 - Los proyectos y respaldos de versiones anteriores tienen que abrirse. Un campo nuevo necesita un valor para cuando falta.
 - Un valor de un `enum` que se guarda no se renombra ni se reordena sin migración.
 - Un proyecto guardado no depende del idioma.
+- Las fuentes se guardan por su posición en `Lettering`: añade las nuevas al final. Cada archivo de `assets/fonts` necesita su aviso en `app/licencias.txt`.
+- Ya no se importan fuentes, pero los proyectos y respaldos que usan una tienen que abrirse igual.

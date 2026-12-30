@@ -31,7 +31,9 @@ Antes de proponer un nombre, mira qué usan otras apps y si choca con otro de la
 
 - Tienen que funcionar a 360 dp de ancho y con texto al 130 %. Lo importante no puede quedar fuera de la pantalla en una fila que se desplaza.
 - La barra inferior lleva como máximo cinco botones por fila.
-- En los paneles nuevos resalta lo elegido o la acción principal, no las dos cosas a la vez. La barra inferior aún lo hace: no la cambies sin proponerlo.
+- El verde es para la acción principal (**Exportar**, **Listo**) y para lo que está activo. Lo demás va en blanco.
+- Los botones que flotan sobre el lienzo desaparecen mientras se arrastra algo, y el lienzo reserva su espacio (`EditorUi.inset`).
+- Usa solo un icono para acciones conocidas, como deshacer. Los demás botones llevan texto.
 - Lo que sustituye o borra algo se puede deshacer o pide confirmación.
 
 ## Lectores de pantalla
