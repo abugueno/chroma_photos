@@ -17,6 +17,13 @@ class ReleaseNotesTest {
         }
     }
 
+    // Old versions only have Spanish notes.
+    @Test fun nextVersionsHaveNotesInBothLanguages() {
+        fun next(language:String)=File(store,"$language/changelogs").list().orEmpty()
+            .filter { (it.removeSuffix(".txt").toIntOrNull() ?: 0)>version.toInt() }.sorted()
+        assertEquals(next("es-ES"),next("en-US"))
+    }
+
     // Google Play does not accept more.
     @Test fun notesFitInTheStore() {
         val long=store.walk().filter { it.parentFile.name=="changelogs" && it.extension=="txt" }

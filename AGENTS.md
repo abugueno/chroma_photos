@@ -41,7 +41,7 @@ Ejecuta las pruebas y lint, y compila. No necesita emulador. En cada PR, GitHub 
 
 En el PR separa lo que se comprobó de lo que no. Actualiza el README si cambia algo que describe.
 
-Si cambia algo que notará quien usa la app, añádelo en el mismo PR a las novedades de la próxima versión, en los dos idiomas (`fastlane/metadata/android/*/changelogs/<versionCode>.txt`). Si la versión de `main` ya tiene etiqueta, usa el número siguiente. Eso no sube la versión ni publica nada: lo decide el propietario.
+Si cambia algo que notará quien usa la app, añádelo en el mismo PR a las novedades de la próxima versión, en los dos idiomas (`fastlane/metadata/android/*/changelogs/<versionCode>.txt`). Si la versión de `main` ya tiene etiqueta (`git fetch origin --tags`), usa el número siguiente. Eso no sube la versión ni publica nada: lo decide el propietario.
 
 ## Escribir
 
