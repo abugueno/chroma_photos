@@ -18,6 +18,8 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 private fun milliseconds(value:Long):String =
     String.format(java.util.Locale.ROOT,"%.2f s",value/1000.0)
@@ -73,30 +75,42 @@ private fun VideoClip.posterKey()=PosterKey(source,startMs,aspect)
 internal fun Scene.posterRequests(visible:IntRange):Map<Int,PosterKey> =
     videos.filterKeys { it in visible }.mapValues { (_,clip) -> clip.posterKey() }
 
-private data class VideoPoster(val bitmap:Bitmap?)
+internal data class VideoPoster(val bitmap:Bitmap?)
+
+internal class VideoPosterCache(private val decode:(VideoClip)->Bitmap?) {
+    private companion object { val decoding=Mutex() }
+    private val cache=object:android.util.LruCache<PosterKey,VideoPoster>(8*1024*1024) {
+        override fun sizeOf(key:PosterKey,value:VideoPoster)=value.bitmap?.allocationByteCount ?: 64
+    }
+
+    operator fun get(key:PosterKey):VideoPoster? = cache.get(key)
+
+    suspend fun load(key:PosterKey,clip:VideoClip):VideoPoster = withContext(Dispatchers.IO) {
+        // The platform decoder cannot be interrupted. Cache its result before returning
+        // to the caller, which may have cancelled while the frame was being decoded.
+        decoding.withLock {
+            cache.get(key) ?: VideoPoster(decode(clip)).also { cache.put(key,it) }
+        }
+    }
+}
 
 @Composable
 internal fun rememberVideoPosters(scene:Scene,visible:IntRange):Map<Int,Bitmap?> {
     val context=LocalContext.current
-    val cache=remember(context) {
-        object:android.util.LruCache<PosterKey,VideoPoster>(8*1024*1024) {
-            override fun sizeOf(key:PosterKey,value:VideoPoster)=value.bitmap?.allocationByteCount ?: 64
-        }
-    }
+    val cache=remember(context) { VideoPosterCache(context::videoPoster) }
     val requests=scene.posterRequests(visible)
     val artwork by produceState(emptyMap<PosterKey,VideoPoster>(),requests,cache) {
         val clips=requests.entries.associate { (page,key) -> key to scene.videos.getValue(page) }
-        val visiblePosters=clips.keys.mapNotNull { key -> cache.get(key)?.let { key to it } }.toMap().toMutableMap()
+        val visiblePosters=clips.keys.mapNotNull { key -> cache[key]?.let { key to it } }.toMap().toMutableMap()
         value=visiblePosters.toMap()
         for((key,clip) in clips) {
             if(key in visiblePosters) continue
-            val poster=withContext(Dispatchers.IO) { VideoPoster(context.videoPoster(clip)) }
-            cache.put(key,poster)
+            val poster=cache.load(key,clip)
             visiblePosters[key]=poster
             value=visiblePosters.toMap()
         }
     }
-    return requests.mapValues { (_,key) -> artwork[key]?.bitmap ?: cache.get(key)?.bitmap }
+    return requests.mapValues { (_,key) -> artwork[key]?.bitmap ?: cache[key]?.bitmap }
 }
 
 @androidx.annotation.OptIn(UnstableApi::class)
