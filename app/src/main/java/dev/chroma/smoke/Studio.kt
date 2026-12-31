@@ -16,9 +16,14 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-data class Album(val images: List<Bitmap>, val uris: List<Uri>, val photos:List<Photo> = analyzeAlbum(images)) {
+data class Album(val images: List<Bitmap>, val uris: List<Uri>, val photos:List<Photo> = analyzeAlbum(images),
+    /** Photos that could not be read when the project was opened. */
+    val lost:Int=0) {
     fun sources() = if (uris.isEmpty()) images.indices.map { Uri.parse("sample:$it") } else uris
 }
+// The open project has changes that could not be written, so it cannot be left.
+private class UnsavedChanges(cause:Exception):Exception(cause)
+
 data class Draft(val scene: Scene, val style: Int, val round: Int)
 
 // Owns the open project and every long operation, so that both outlive a rotation.
@@ -70,6 +75,7 @@ class Studio(app: Application) : AndroidViewModel(app) {
             is PageExportFailure -> message(R.string.export_failed_page,
                 e.progress.page+1,e.progress.format,text(e.reason))
             is UnsupportedHdrVideo -> message(R.string.hdr_unsupported)
+            is UnsavedChanges -> message(R.string.changes_unsaved)
             else -> message(R.string.operation_failed)
         }
     }
@@ -113,7 +119,7 @@ class Studio(app: Application) : AndroidViewModel(app) {
         if (history.size > 40) history.removeAt(0)
     }
 
-    fun activate(id: Long, loaded: Triple<Album,Draft,Int>) {
+    private fun activate(id: Long, loaded: Triple<Album,Draft,Int>) {
         project = id
         album = loaded.first
         draft = loaded.second
@@ -122,7 +128,22 @@ class Studio(app: Application) : AndroidViewModel(app) {
         reference = null
         history.clear(); redo.clear()
     }
-    fun create(resources: Album, scene: Scene) = activate(store.newDraft(),Triple(resources,Draft(scene,0,0),0))
+    // Nothing else holds the last edit, so every way out of a project goes through here.
+    private suspend fun leave() {
+        try { persist() }
+        catch (e: CancellationException) { throw e }
+        catch (e: Exception) { throw UnsavedChanges(e) }
+    }
+    private suspend fun begin(loaded: Triple<Album,Draft,Int>) { leave(); activate(store.newDraft(),loaded) }
+    /** Opens a new project. Call it inside [work]: it throws, and changes nothing, if the open one cannot be saved. */
+    suspend fun create(resources: Album, scene: Scene) = begin(Triple(resources,Draft(scene,0,0),0))
+    fun duplicate() = work {
+        begin(Triple(album ?: return@work,draft ?: return@work,page))
+        message(R.string.copy_created)
+    }
+    private fun tellLost(count: Int) {
+        if (count>0) inbox.trySend(getApplication<Application>().resources.getQuantityString(R.plurals.photos_unreadable,count,count))
+    }
 
     var ready by mutableStateOf(false)
         private set
@@ -154,6 +175,7 @@ class Studio(app: Application) : AndroidViewModel(app) {
         activate(id,loaded)
         opened(loaded)
         store.markOpened(id)
+        tellLost(loaded.first.lost)
     }
     // Opens the newest design that can be read. A damaged one must not hide the rest.
     private suspend fun openNext(): Boolean {
@@ -172,7 +194,7 @@ class Studio(app: Application) : AndroidViewModel(app) {
             val style = direct(value.photos).style
             style to editorial(value.photos,minOf(3,value.photos.size),Format.PORTRAIT,style,0)
         }
-        activate(store.newDraft(),Triple(value,Draft(scene,style.code,0),0))
+        begin(Triple(value,Draft(scene,style.code,0),0))
     }
 
     fun example() = work { load(withContext(Dispatchers.Default) { Album(List(6,::sample),emptyList()) }) }
@@ -182,11 +204,12 @@ class Studio(app: Application) : AndroidViewModel(app) {
         val title = entry.title(getApplication<Application>().resources) ?: entry.date
         opening = title
         try {
-            persist()
+            leave()
             if (entry.post) {
                 val copy = withContext(Dispatchers.IO) { store.copyPost(entry) }
                 activate(store.newDraft(),copy)
                 message(R.string.editable_copy_created)
+                tellLost(copy.first.lost)
             } else {
                 open(entry.id)
                 message(R.string.opened_project,title)
@@ -291,14 +314,17 @@ class Studio(app: Application) : AndroidViewModel(app) {
     fun backup(destination: Uri) = work(true) {
         persist()
         val id = project
-        withContext(Dispatchers.IO) { store.backup(id,destination) }
-        message(R.string.backup_saved)
+        val lost = withContext(Dispatchers.IO) { store.backup(id,destination) }
+        if (lost==0) message(R.string.backup_saved)
+        else inbox.trySend(getApplication<Application>().resources.getQuantityString(R.plurals.backup_incomplete,lost,lost))
     }
     fun restore(source: Uri) = work(true) {
-        persist()
+        leave()
         val restored = withContext(Dispatchers.IO) { store.restore(source) }
-        activate(store.newDraft(),restored)
+        begin(Triple(restored.album,restored.draft,restored.page))
+        if (restored.name.isNotEmpty()) store.describe(ProjectEntry(project,false,restored.draft.scene.pages,false),restored.name,false)
         message(R.string.restored_as_new)
+        tellLost(restored.album.lost)
     }
 
     private var exportJob by mutableStateOf<Job?>(null)

@@ -63,6 +63,7 @@ internal fun Context.copyVideo(root:File,uri:Uri):VideoClip {
                     require(total<=MAX_VIDEO_BYTES && dir.usableSpace>=count) { "Video demasiado grande o sin espacio" }
                     out.write(buffer,0,count)
                 }
+                out.fd.sync()
             }
         }
         val copied=Uri.fromFile(file)

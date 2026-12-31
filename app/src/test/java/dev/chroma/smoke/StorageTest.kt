@@ -299,4 +299,32 @@ class StorageTest {
         assertEquals(0,built.turns)
         assertEquals(1f,built.zoom)
     }
+
+    @Test fun aDamagedProjectIsListedAndCanBeRemoved() {
+        val album = store.importAlbum(listOf(picture("a")))
+        store.save(50,album,design(album),0)
+        store.save(51,album,design(album),0)
+        store.delete(entry(51))
+        File(context.filesDir,"projects/50.json").writeText("{broken")
+        assertTrue(entry(50).damaged)
+        // What had expired in the trash goes away even if the photos cannot be checked yet.
+        val later = Projects(context) { System.currentTimeMillis()+Projects.RETENTION+60_000 }
+        assertThrows(Exception::class.java) { later.sweep(emptyList()) }
+        assertEquals(emptyList<ProjectEntry>(),store.trashEntries())
+        store.delete(entry(50))
+        val removed = store.trashEntries().single()
+        assertTrue(removed.damaged)
+        store.manage(listOf(removed),0,GalleryAction.PURGE)
+        store.sweep(emptyList())
+        assertEquals(0,files())
+    }
+
+    @Test fun backupsKeepTheName() {
+        val album = store.importAlbum(listOf(picture("a")))
+        store.save(60,album,design(album),0)
+        store.describe(entry(60),"Lisboa",true)
+        val zip = Uri.fromFile(File(context.cacheDir,"named.zip"))
+        store.backup(60,zip)
+        assertEquals("Lisboa",store.restore(zip).name)
+    }
 }

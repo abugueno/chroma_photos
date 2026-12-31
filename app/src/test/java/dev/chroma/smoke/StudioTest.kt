@@ -60,7 +60,7 @@ class StudioTest {
     @Test fun draftsAreNumberedUntilTheyGetAName() {
         val resources=RuntimeEnvironment.getApplication().resources
         fun titles()=studio.store.entries(false).sortedBy { it.id }.map { it.title(resources) }
-        studio.create(studio.album!!,studio.draft!!.scene)
+        studio.work { studio.create(studio.album!!,studio.draft!!.scene) }; settle()
         studio.work { studio.persist() }
         settle()
         assertEquals(listOf("Borrador 1","Borrador 2"),titles())
@@ -70,7 +70,7 @@ class StudioTest {
         settle()
         assertEquals(2,titles().size)
         studio.store.describe(studio.store.entries(false).minBy { it.id },"Lisboa",false)
-        studio.create(studio.album!!,studio.draft!!.scene)
+        studio.work { studio.create(studio.album!!,studio.draft!!.scene) }; settle()
         studio.work { studio.persist() }
         settle()
         assertEquals(listOf("Lisboa","Borrador 2","Borrador 3"),titles())
@@ -131,7 +131,7 @@ class StudioTest {
         val album=studio.album!!
         val scene=studio.draft!!.scene
         repeat(2) {
-            studio.create(album,scene)
+            studio.work { studio.create(album,scene) }; settle()
             studio.work { studio.persist() }
             settle()
         }
@@ -147,7 +147,7 @@ class StudioTest {
         val album=studio.album!!
         val scene=studio.draft!!.scene
         val post=studio.store.archive(album,studio.draft!!,false)
-        studio.create(album,scene)
+        studio.work { studio.create(album,scene) }; settle()
         studio.work { studio.persist() }
         settle()
         studio.manage(studio.store.entries(false),GalleryAction.DELETE)
@@ -164,7 +164,7 @@ class StudioTest {
 
     @Test fun choosingAnotherProjectSavesTheCurrentOne() {
         val first = studio.project
-        studio.create(studio.album!!,studio.draft!!.scene)
+        studio.work { studio.create(studio.album!!,studio.draft!!.scene) }; settle()
         studio.draft = studio.draft!!.copy(round=42)
         val second = studio.project
         studio.choose(studio.store.entries(false).first { it.id==first })
@@ -194,21 +194,19 @@ class StudioTest {
 
     private val files get() = RuntimeEnvironment.getApplication().filesDir
     private fun saved(album: Album, scene: Scene): Long {
-        studio.create(album,scene)
+        studio.work { studio.create(album,scene) }; settle()
         studio.work { studio.persist() }
         settle()
         return studio.project
     }
-    // A healthy draft, a newer one whose photo is gone and the open one.
+    // A healthy draft, a newer one that cannot be opened and the open one.
     private fun damagedNeighbour(): Pair<Long,Long> {
         val healthy = studio.project
         val album = studio.album!!
         val scene = studio.draft!!.scene
-        val picture = File(RuntimeEnvironment.getApplication().cacheDir,"p.png")
-        picture.outputStream().use { Bitmap.createBitmap(60,40,Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG,100,it) }
-        val own = studio.store.importAlbum(listOf(Uri.fromFile(picture)))
-        saved(own,Scene(1,0,listOf(Node(own.photos[0],0f,0f,1f,1f)),0,Format.SQUARE))
-        assertTrue(File(own.uris[0].path!!).delete())
+        val broken = saved(album,scene)
+        val file = File(files,"projects/$broken.json")
+        file.writeText(org.json.JSONObject(file.readText()).put("version",99).toString())
         return healthy to saved(album,scene)
     }
 
@@ -272,5 +270,40 @@ class StudioTest {
         assertEquals(9,studio.draft!!.round)
         assertEquals(1,studio.history.size)
         assertTrue(studio.store.trashEntries().isEmpty())
+    }
+
+    // The ways to open a new project that do not go through a dialog, while the last edit cannot be written.
+    @Test fun leavingAProjectNeverDropsAnEditThatCannotBeSaved() {
+        val id = studio.project
+        val zip = Uri.fromFile(File(files,"copy.zip"))
+        studio.store.backup(id,zip)
+        blockSaving(id)
+        studio.save(); studio.draft = studio.draft!!.copy(round=9)
+        val image = File(files,"new.png").apply { outputStream().use { sample(0).compress(Bitmap.CompressFormat.PNG,100,it) } }
+        val ways = listOf<Pair<String,()->Unit>>(
+            "canvas" to { studio.work { studio.create(Album(emptyList(),emptyList()),Scene(1,0,emptyList(),0,Format.SQUARE)) } },
+            "photos" to { studio.import(listOf(Uri.fromFile(image))) },
+            "restore" to { studio.restore(zip) },
+            "example" to { studio.example() },
+            "duplicate" to { studio.duplicate() })
+        for ((name,leave) in ways) {
+            leave()
+            settle()
+            assertEquals(name,id,studio.project)
+            assertEquals(name,9,studio.draft!!.round)
+            assertEquals(name,1,studio.history.size)
+        }
+        assertTrue(File(files,"projects/$id.tmp").deleteRecursively())
+        studio.duplicate()
+        settle()
+        assertNotEquals(id,studio.project)
+        assertEquals(9,studio.store.open(id).second.round)
+    }
+
+    // Two windows would each save their own version of the same project.
+    @Test fun onlyOneWindow() {
+        val app = RuntimeEnvironment.getApplication()
+        val info = app.packageManager.getActivityInfo(android.content.ComponentName(app,MainActivity::class.java),0)
+        assertEquals(android.content.pm.ActivityInfo.LAUNCH_SINGLE_TASK,info.launchMode)
     }
 }
