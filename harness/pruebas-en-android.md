@@ -4,20 +4,25 @@ La compilación de pruebas se llama «CHROMA prueba» (`dev.chroma.photos.debug`
 
 ## Qué probar
 
-| Si el PR cambia… | Prueba |
-|---|---|
-| Solo documentos | Nada más: basta la comprobación de GitHub |
-| Código que no cambia nada visible | `tests/check.sh` |
-| Textos, colores o pantallas | Lo anterior y dos pasadas en el emulador, solo por las pantallas que cambian: en español, modo claro y texto al 130 %; y en inglés, modo oscuro y texto normal. Las dos a 360 dp |
-| Exportación o proyectos guardados | `tests/check.sh` y, en el emulador, exportar o reabrir un proyecto con lo que cambió |
-| Barras del sistema, archivos o código distinto según la versión de Android | Lo que corresponda de arriba y un emulador con una versión anterior afectada |
-| Códecs de video, gestos nuevos, o velocidad y memoria con fotos grandes | Lo que corresponda de arriba y una prueba corta en un teléfono, solo de esa parte |
+Todo cambio de código pasa `bash tests/check.sh`. Además, todas las filas que correspondan:
 
-- **Una vez por PR**, cuando el cambio está terminado. Mientras trabajas, ejecuta solo las pruebas afectadas: `./gradlew :app:testDebugUnitTest --tests '*NombreTest'`.
-- **Después de una corrección**, repite solo lo que esa corrección pudo romper. GitHub vuelve a ejecutar todo en cada push.
-- **No repitas** lo que ya comprobó otra persona o agente en la misma versión del código, si consta en el PR.
-- **El teléfono se prueba en cada versión publicada**, con el paso 5 de [PUBLICAR.md](../docs/PUBLICAR.md#publicar-una-versión). En un PR, solo en el caso de la tabla o si lo pide una persona.
-- Si no puedes hacer una prueba de la tabla, dilo en el PR. Que falte el teléfono no impide pedir la revisión.
+| Si el PR cambia… | Prueba también |
+|---|---|
+| Solo documentos | Nada: basta la comprobación de GitHub |
+| Código que no cambia lo que se ve ni cómo se usa | Nada |
+| Algo que se ve o se usa distinto: textos, colores, pantallas, botones | Dos pasadas en el emulador a 360 dp, solo por lo que cambia: en español, modo claro y texto al 130 %; y en inglés, modo oscuro y texto normal |
+| Dibujo, geometría o plantillas | `bash tools/compare-render.sh`, como explica [motor.md](motor.md), y mirar una exportación |
+| Exportación | Exportar en el emulador y abrir el resultado |
+| Proyectos guardados | Guardar uno con la versión de `main`, instalar encima la del PR sin borrar datos y abrirlo |
+| Bibliotecas o ProGuard | `:app:assembleRelease` y usar en el emulador lo que dependa de ellas |
+| Barras del sistema, guardar o abrir archivos del teléfono, o código distinto según la versión de Android | Lo mismo en un emulador con una versión anterior afectada |
+| Códecs de video, gestos nuevos o cambiados, o velocidad y memoria con fotos grandes | Una prueba corta en un teléfono, solo de esa parte |
+
+- **Una vez por PR**, cuando el cambio está terminado. Mientras trabajas, ejecuta solo las pruebas afectadas: `source ./android-env.sh && ./gradlew :app:testDebugUnitTest --tests '*NombreTest'`.
+- **Después de una corrección**, repite solo lo que esa corrección pudo romper. GitHub repite las pruebas, lint y la compilación en cada push.
+- **No repitas** lo que ya se comprobó en la misma versión del código, si consta en el PR.
+- **Si falta una prueba de la tabla**, dilo en el PR. No se integra hasta hacerla o hasta que una persona decida seguir sin ella.
+- **Cada versión publicada se prueba en un teléfono**, con el paso 5 de [PUBLICAR.md](../docs/PUBLICAR.md#publicar-una-versión).
 
 ## Emulador
 
@@ -34,8 +39,17 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb shell pm clear dev.chroma.photos.debug           # empezar sin proyectos, solo en el emulador
 adb shell wm density 480                             # 360 dp en una pantalla de 1080 px
 adb shell settings put system font_scale 1.3         # texto grande
+adb shell cmd uimode night no                        # modo claro
 adb shell cmd locale set-app-locales dev.chroma.photos.debug --locales es-ES
 adb shell am start -n dev.chroma.photos.debug/dev.chroma.smoke.MainActivity
+```
+
+Para la segunda pasada:
+
+```sh
+adb shell settings put system font_scale 1.0
+adb shell cmd uimode night yes
+adb shell cmd locale set-app-locales dev.chroma.photos.debug --locales en-US
 ```
 
 Si `-gpu host` falla, quítalo: funciona igual, pero la primera pantalla tarda unos diez segundos.
