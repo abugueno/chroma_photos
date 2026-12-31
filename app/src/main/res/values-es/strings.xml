@@ -187,6 +187,7 @@
     <string name="backing_up_count">Respaldando %1$d de %2$d</string>
     <string name="restoring_count">Restaurando %1$d de %2$d</string>
     <string name="not_backed_up">No se pudieron respaldar: %1$s</string>
+    <string name="backed_up_without_photos">No se pudieron leer algunas fotos de: %1$s</string>
     <string name="not_restored">No se pudieron restaurar: %1$s</string>
     <string name="restored_as_new">Restaurado como proyecto nuevo</string>
     <string name="export_cancelled">Exportación cancelada</string>

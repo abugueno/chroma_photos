@@ -64,7 +64,7 @@ fun ProjectGallery(store:Projects,current:Long,close:()->Unit,choose:(ProjectEnt
     var error by remember { mutableStateOf(false) }
     val scope=rememberCoroutineScope()
     var backing by rememberSaveable { mutableStateOf(false) }
-    val total by produceState(0,refresh,revision) {
+    val total by produceState<Int?>(null,refresh,revision) {
         value=withContext(Dispatchers.IO) { runCatching { store.count() }.getOrDefault(0) }
     }
     var selecting by rememberSaveable(revision) { mutableStateOf(false) }
@@ -151,7 +151,8 @@ fun ProjectGallery(store:Projects,current:Long,close:()->Unit,choose:(ProjectEnt
                             if(current!=0L) Text(stringResource(R.string.current_project),color=skin.accent,fontSize=12.sp,modifier=Modifier.padding(top=6.dp))
                             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
                                 // With only the open project there is nothing to choose.
-                                if(current!=0L || total>0) TextButton(onClick={if(current!=0L && total<=1) backup() else backing=true}){Text(stringResource(R.string.back_up))}
+                                if(current!=0L || (total ?: 0)>0) TextButton(enabled=total!=null,
+                                    onClick={if(current!=0L && (total ?: 0)<=1) backup() else backing=true}){Text(stringResource(R.string.back_up))}
                                 TextButton(onClick=restore){Text(stringResource(R.string.restore))}
                                 if(current!=0L) TextButton(onClick=duplicate){Text(stringResource(R.string.duplicate))}
                             }
@@ -233,10 +234,11 @@ fun ProjectGallery(store:Projects,current:Long,close:()->Unit,choose:(ProjectEnt
                 }
             }
         }
-        if(backing) AlertDialog(onDismissRequest={backing=false},title={Text(stringResource(R.string.back_up))},
+        val count=total
+        if(backing && count!=null) AlertDialog(onDismissRequest={backing=false},title={Text(stringResource(R.string.back_up))},
             text={Column {
                 if(current!=0L) TextButton(onClick={backing=false;backup()}) { Text(stringResource(R.string.this_project)) }
-                TextButton(onClick={backing=false;backupAll()}) { Text(stringResource(R.string.all_projects,total)) }
+                TextButton(onClick={backing=false;backupAll()}) { Text(stringResource(R.string.all_projects,count)) }
             }},confirmButton={TextButton(onClick={backing=false}) { Text(stringResource(R.string.cancel)) }})
         if(confirm && chosen.isNotEmpty()) {
             val count=chosen.size

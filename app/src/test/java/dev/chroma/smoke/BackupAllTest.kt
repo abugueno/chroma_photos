@@ -24,6 +24,7 @@ import org.robolectric.annotation.Config
 class FakeFolder:ContentProvider() {
     val root get()=File(context!!.cacheDir,"chosen").apply { mkdirs() }
     var onCreateFile:(String)->Unit={}
+    var onOpen:()->Unit={}
     private fun file(uri:Uri)=File(root,DocumentsContract.getDocumentId(uri).removePrefix("root"))
     override fun onCreate()=true
     override fun call(method:String,arg:String?,extras:Bundle?):Bundle {
@@ -35,7 +36,10 @@ class FakeFolder:ContentProvider() {
         return Bundle().apply { putParcelable("uri",
             DocumentsContract.buildDocumentUriUsingTree(uri,"${DocumentsContract.getDocumentId(uri)}/$name")) }
     }
-    override fun openFile(uri:Uri,mode:String):ParcelFileDescriptor = ParcelFileDescriptor.open(file(uri),ParcelFileDescriptor.parseMode(mode))
+    override fun openFile(uri:Uri,mode:String):ParcelFileDescriptor {
+        onOpen()
+        return ParcelFileDescriptor.open(file(uri),ParcelFileDescriptor.parseMode(mode))
+    }
     override fun query(uri:Uri,columns:Array<out String>?,where:String?,args:Array<out String>?,order:String?) =
         MatrixCursor(arrayOf("_display_name")).apply { addRow(arrayOf(file(uri).name)) }
     override fun insert(uri:Uri,values:ContentValues?)=null
@@ -141,5 +145,47 @@ class BackupAllTest {
         studio.backupAll(tree);settle()
         assertEquals(emptyList<String>(),messages())
         assertEquals(0,folder.root.list()!!.size)
+    }
+
+    private fun photos()=File(app.filesDir,"photos").walk().filter { it.isFile }.count()
+    /** Moves everything to the trash, so that no project is open. */
+    private fun empty() {
+        studio.manage(studio.store.entries(true),GalleryAction.DELETE);settle()
+        studio.manage(studio.store.entries(false),GalleryAction.DELETE);settle()
+        assertEquals(0L,studio.project)
+        messages()
+    }
+
+    @Test fun missingPhotosAreToldByProject() {
+        File(studio.album!!.uris[0].path!!).delete()
+        studio.backupAll(tree);settle()
+        val (title,text)=studio.bulkReport!!
+        assertEquals("3 proyectos respaldados",title)
+        assertTrue(text,text.startsWith("No se pudieron leer algunas fotos de: ") && "Lisboa" in text && "Oporto" in text)
+    }
+
+    @Test fun withNothingOpenTheNewestDraftOpensAlsoAfterCancelling() {
+        studio.backupAll(tree);settle()
+        val saved=uris()
+        empty()
+        studio.restore(saved);settle()
+        assertNotEquals(0L,studio.project)
+        empty()
+        // The second file is only read once the first one is saved.
+        var opened=0
+        folder.onOpen={ if(++opened==2) studio.cancelBulk() }
+        val before=photos()
+        studio.restore(saved);settle()
+        assertEquals(1,studio.store.entries(false).size)
+        assertEquals("the cancelled one leaves nothing",before+1,photos())
+        assertNotEquals(0L,studio.project)
+    }
+
+    @Test fun aRestoredProjectThatCannotBeSavedLeavesNoPhotos() {
+        studio.backupAll(tree);settle()
+        val restored=studio.store.restore(uris().first())
+        val before=photos()
+        assertThrows(IllegalStateException::class.java) { studio.store.add(restored) { error("stop") } }
+        assertEquals(before-1,photos())
     }
 }

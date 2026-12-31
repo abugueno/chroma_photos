@@ -355,7 +355,8 @@ private fun ProgressCard(title:String,done:Float?,detail:String?,cancelLabel:Str
 @Composable
 private fun BulkCard(vm:Studio,bulk:BulkProgress) = ProgressCard(
     stringResource(if(bulk.restoring) R.string.restoring_count else R.string.backing_up_count,bulk.current,bulk.total),
-    (bulk.current-1f)/bulk.total,null,stringResource(R.string.cancel),vm::cancelBulk)
+    // With one there is nothing to count, and an empty bar looks stopped.
+    if(bulk.total==1) null else (bulk.current-1f)/bulk.total,null,stringResource(R.string.cancel),vm::cancelBulk)
 
 /** Back leaves the app without stopping the work, and the screen stays on. */
 @Composable

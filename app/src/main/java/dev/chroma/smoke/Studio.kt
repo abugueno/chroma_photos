@@ -343,12 +343,16 @@ class Studio(app: Application) : AndroidViewModel(app) {
         val context = getApplication<Application>()
         // The names start with the date of the project, so the list keeps its order.
         val sorted = withContext(Dispatchers.IO) { files.map { it to context.documentName(it) }.sortedBy { it.second } }
-        oneByOne(true,sorted,{ it.second }) { (file,_),check ->
-            val restored = store.restore(file,check)
-            store.add(restored)
-            restored.album.lost
+        try {
+            oneByOne(true,sorted,{ it.second }) { (file,_),check ->
+                val restored = store.restore(file,check)
+                store.add(restored,check)
+                restored.album.lost
+            }
+        } finally {
+            // Also after cancelling, if some were restored.
+            if (project==0L && viewModelScope.isActive) withContext(NonCancellable) { openNext() }
         }
-        if (project==0L) openNext()
     }
 
     /** Saves every draft and post, each in its own file, inside a new folder with the date. */
@@ -388,14 +392,18 @@ class Studio(app: Application) : AndroidViewModel(app) {
         val job = requireNotNull(currentCoroutineContext()[Job])
         val failed = mutableListOf<Pair<String,Throwable>>()
         var done = 0
-        var lost = 0
+        val lost = mutableListOf<Pair<String,Int>>()
         bulkJob = job
         try {
             withContext(Dispatchers.IO) {
                 items.forEachIndexed { i,item ->
                     job.ensureActive()
                     bulk = BulkProgress(restoring,i+1,items.size)
-                    try { lost += action(item) { job.ensureActive() }; done++ }
+                    try {
+                        val count = action(item) { job.ensureActive() }
+                        done++
+                        if (count>0) lost += name(item) to count
+                    }
                     catch (e: CancellationException) { throw e }
                     catch (e: Exception) { Log.e("CHROMA","Operación fallida",e); failed += name(item) to e }
                     catch (e: OutOfMemoryError) { Log.e("CHROMA","Operación fallida",e); failed += name(item) to e }
@@ -407,10 +415,10 @@ class Studio(app: Application) : AndroidViewModel(app) {
             tellBulk(restoring,done,lost,failed)
         }
     }
-    private fun tellBulk(restoring: Boolean, done: Int, lost: Int, failed: List<Pair<String,Throwable>>) {
+    private fun tellBulk(restoring: Boolean, done: Int, lost: List<Pair<String,Int>>, failed: List<Pair<String,Throwable>>) {
         val resources = getApplication<Application>().resources
         val title = if (restoring) text(R.string.batch_restored,done) else resources.getQuantityString(R.plurals.projects_backed_up,done,done)
-        if (failed.isEmpty() && lost==0) {
+        if (failed.isEmpty() && lost.isEmpty()) {
             if (done>0) inbox.trySend(title)
             return
         }
@@ -420,7 +428,9 @@ class Studio(app: Application) : AndroidViewModel(app) {
                 text(if (restoring) R.string.not_restored else R.string.not_backed_up,list.joinToString { it.first })
             },
             *known.map { (name,e) -> "$name: "+backupProblem(e) }.toTypedArray(),
-            if (lost>0) resources.getQuantityString(R.plurals.photos_unreadable,lost,lost) else null
+            if (lost.isEmpty()) null
+            else if (restoring) lost.sumOf { it.second }.let { resources.getQuantityString(R.plurals.photos_unreadable,it,it) }
+            else text(R.string.backed_up_without_photos,lost.joinToString { it.first })
         ).joinToString("\n\n")
     }
     private fun backupProblem(e: Throwable) = if (e is BackupTooBig) text(R.string.backup_too_big,
