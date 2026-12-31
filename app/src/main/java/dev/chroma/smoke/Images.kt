@@ -244,71 +244,95 @@ internal fun Scene.inkOver(layer:Node,page:Int,image:(Int)->Bitmap):Int {
     } finally { sample.recycle() }
 }
 
+/** Writes the bytes itself: when compress() writes them, Android hides the reason of a failure, such as a full phone. */
+internal fun Bitmap.writeJpeg(output:java.io.OutputStream) {
+    val bytes=java.io.ByteArrayOutputStream()
+    check(compress(Bitmap.CompressFormat.JPEG,95,bytes))
+    bytes.writeTo(output)
+}
+
 /** Saves the pages and returns their files in page order. */
 @androidx.media3.common.util.UnstableApi
-suspend fun Context.export(design: Scene, folder: Uri?, pageIndex:Int?=null, image: (Int)->Bitmap):List<Uri> {
+internal suspend fun Context.export(design: Scene, folder: Uri?, pageIndex:Int?=null,
+    image:(Int)->Bitmap,onProgress:suspend (ExportProgress)->Unit={}):List<Uri> {
     val scene=design.forOutput()
-    val pages=scene.exportPages(pageIndex)
-    pages.forEach { page -> scene.videos[page]?.let { requireSdrVideo(Uri.parse(it.source)) } }
+    val pages=scene.exportSteps(pageIndex)
+    pages.forEach { step -> scene.videos[step.page]?.let { clip ->
+        step.atStage(ExportStage.CHECK) { requireSdrVideo(Uri.parse(clip.source)) }
+    } }
     val resolver=contentResolver
     val batch=System.currentTimeMillis()
-    val result=Bitmap.createBitmap(scene.format.widthPx,scene.format.heightPx,Bitmap.Config.ARGB_8888)
-    val created=mutableListOf<Uri>()
+    var result:Bitmap?=null
+    val created=mutableListOf<Pair<ExportProgress,Uri>>()
     try {
         val stamp=java.text.SimpleDateFormat("yyyy:MM:dd HH:mm:ss",java.util.Locale.US)
-        for(page in pages) {
+        for(step in pages) {
             currentCoroutineContext().ensureActive()
+            onProgress(step)
+            val page=step.page
             val taken=batch-page*1000L
-            val video=page in scene.videos
-            val mime=if(video) "video/mp4" else "image/jpeg"
-            val extension=if(video) "mp4" else "jpg"
+            val mime=if(step.video) "video/mp4" else "image/jpeg"
+            val extension=step.format.lowercase()
             val name="CHROMA_${batch}_${(page+1).toString().padStart(2,'0')}.$extension"
-            val temp=java.io.File.createTempFile("chroma-export-",".$extension",cacheDir)
+            val temp=step.atStage(ExportStage.SAVE) {
+                java.io.File.createTempFile("chroma-export-",".$extension",cacheDir)
+            }
             try {
-                if(video) {
-                    check(temp.delete())
-                    renderVideo(scene,page,temp,image)
-                } else {
-                    renderer.draw(Canvas(result),result.width.toFloat(),scene,page,image)
-                    temp.outputStream().use { check(result.compress(Bitmap.CompressFormat.JPEG,95,it)) }
-                    val time=stamp.format(java.util.Date(taken))
-                    ExifInterface(temp.absolutePath).apply {
-                        setAttribute(ExifInterface.TAG_DATETIME_ORIGINAL,time)
-                        setAttribute(ExifInterface.TAG_DATETIME,time)
-                        saveAttributes()
+                step.atStage(ExportStage.RENDER) {
+                    if(step.video) {
+                        check(temp.delete())
+                        renderVideo(scene,page,temp,image)
+                    } else {
+                        val bitmap=result ?: Bitmap.createBitmap(scene.format.widthPx,scene.format.heightPx,
+                            Bitmap.Config.ARGB_8888).also { result=it }
+                        renderer.draw(Canvas(bitmap),bitmap.width.toFloat(),scene,page,image)
+                        temp.outputStream().use { bitmap.writeJpeg(it) }
+                        val time=stamp.format(java.util.Date(taken))
+                        ExifInterface(temp.absolutePath).apply {
+                            setAttribute(ExifInterface.TAG_DATETIME_ORIGINAL,time)
+                            setAttribute(ExifInterface.TAG_DATETIME,time)
+                            saveAttributes()
+                        }
                     }
                 }
-                val uri=if(Build.VERSION.SDK_INT>=29) {
-                    val collection=if(video) MediaStore.Video.Media.EXTERNAL_CONTENT_URI
-                        else MediaStore.Images.Media.EXTERNAL_CONTENT_URI
-                    resolver.insert(collection,ContentValues().apply {
-                        put(MediaStore.MediaColumns.DISPLAY_NAME,name)
-                        put(MediaStore.MediaColumns.DATE_TAKEN,taken)
-                        put(MediaStore.MediaColumns.MIME_TYPE,mime)
-                        put(MediaStore.MediaColumns.RELATIVE_PATH,if(video) "Movies/CHROMA" else "Pictures/CHROMA")
-                        put(MediaStore.MediaColumns.IS_PENDING,1)
-                    })
-                } else {
-                    val parent=DocumentsContract.buildDocumentUriUsingTree(folder,DocumentsContract.getTreeDocumentId(folder))
-                    DocumentsContract.createDocument(resolver,parent,mime,name)
+                step.atStage(ExportStage.SAVE) {
+                    val uri=if(Build.VERSION.SDK_INT>=29) {
+                        val collection=if(step.video) MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+                            else MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+                        resolver.insert(collection,ContentValues().apply {
+                            put(MediaStore.MediaColumns.DISPLAY_NAME,name)
+                            put(MediaStore.MediaColumns.DATE_TAKEN,taken)
+                            put(MediaStore.MediaColumns.MIME_TYPE,mime)
+                            put(MediaStore.MediaColumns.RELATIVE_PATH,if(step.video) "Movies/CHROMA" else "Pictures/CHROMA")
+                            put(MediaStore.MediaColumns.IS_PENDING,1)
+                        })
+                    } else {
+                        val parent=DocumentsContract.buildDocumentUriUsingTree(folder,DocumentsContract.getTreeDocumentId(folder))
+                        DocumentsContract.createDocument(resolver,parent,mime,name)
+                    }
+                    val output=requireNotNull(uri)
+                    created.add(step to output)
+                    requireNotNull(resolver.openOutputStream(output)).use { out ->
+                        temp.inputStream().use { it.copyTo(out) }
+                    }
                 }
-                val output=requireNotNull(uri)
-                created.add(output)
-                requireNotNull(resolver.openOutputStream(output)).use { out -> temp.inputStream().use { it.copyTo(out) } }
             } finally { temp.delete() }
         }
         currentCoroutineContext().ensureActive()
-        if(Build.VERSION.SDK_INT>=29) created.forEach { uri ->
-            check(resolver.update(uri,ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING,0) },null,null)==1)
+        if(Build.VERSION.SDK_INT>=29) created.forEach { (step,uri) ->
+            currentCoroutineContext().ensureActive()
+            step.atStage(ExportStage.SAVE) {
+                check(resolver.update(uri,ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING,0) },null,null)==1)
+            }
         }
         // Pages are written from last to first.
-        return created.reversed()
+        return created.asReversed().map { it.second }
     } catch(error:Throwable) {
-        created.forEach { uri ->
+        created.forEach { (_,uri) ->
             runCatching { if(folder==null) resolver.delete(uri,null,null) else DocumentsContract.deleteDocument(resolver,uri) }
         }
         throw error
-    } finally { result.recycle() }
+    } finally { result?.recycle() }
 }
 
 private const val ORIGINAL_LIMIT = 3000

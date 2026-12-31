@@ -66,7 +66,12 @@ class Studio(app: Application) : AndroidViewModel(app) {
     }
     private fun failed(e: Throwable) {
         Log.e("CHROMA","Operación fallida",e)
-        message(if(e is UnsupportedHdrVideo) R.string.hdr_unsupported else R.string.operation_failed)
+        when(e) {
+            is PageExportFailure -> message(R.string.export_failed_page,
+                e.progress.page+1,e.progress.format,text(e.reason))
+            is UnsupportedHdrVideo -> message(R.string.hdr_unsupported)
+            else -> message(R.string.operation_failed)
+        }
     }
 
     // A loaded draft is already on disk. Opening it should never rewrite its layers.
@@ -297,7 +302,8 @@ class Studio(app: Application) : AndroidViewModel(app) {
     }
 
     private var exportJob by mutableStateOf<Job?>(null)
-    val exporting get() = exportJob!=null
+    internal var exportProgress by mutableStateOf<ExportProgress?>(null)
+        private set
     fun cancelExport() {
         exportJob?.cancel()
         message(R.string.export_cancelled)
@@ -308,12 +314,19 @@ class Studio(app: Application) : AndroidViewModel(app) {
         val resources = album ?: return@work
         val design = draft ?: return@work
         val context = getApplication<Application>()
+        val firstPage=design.scene.exportSteps(pageIndex).first()
         exportJob=currentCoroutineContext()[Job]
+        exportProgress=firstPage
         val files=try {
             withContext(Dispatchers.IO) {
-                context.export(design.scene,folder,pageIndex,reusing { context.originalPhoto(resources,it) })
+                context.export(design.scene,folder,pageIndex,reusing { context.originalPhoto(resources,it) }) { progress ->
+                    withContext(Dispatchers.Main.immediate) { exportProgress=progress }
+                }
             }
-        } finally { exportJob=null }
+        } finally {
+            exportProgress=null
+            exportJob=null
+        }
         val videos=design.scene.exportPages(pageIndex).count { it in design.scene.videos }
         val copy=if(pageIndex!=null) null else try {
             withContext(Dispatchers.IO) { store.archive(resources,design,true) }

@@ -1,0 +1,3 @@
+• Al exportar, ves la página, el formato y cuántas páginas están listas
+• Si falla la exportación, la app dice en qué página y qué puedes hacer
+• Los proyectos con videos cargan solo las portadas que se ven

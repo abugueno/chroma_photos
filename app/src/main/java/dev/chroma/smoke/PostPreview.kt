@@ -97,7 +97,7 @@ internal fun PostPreview(scene: Scene, album: Album, close: () -> Unit, start:In
                         },beyondViewportPageCount=1) { page ->
                             if(page in scene.videos && page==pager.settledPage) ClipPreview(scene,album,page)
                             else if(page in scene.videos) {
-                                val posters=rememberVideoPosters(scene.copy(videos=mapOf(page to scene.videos.getValue(page))))
+                                val posters=rememberVideoPosters(scene,page..page)
                                 Canvas(Modifier.fillMaxSize()) {
                                     drawVideoPage(drawContext.canvas.nativeCanvas,size.width,scene,page,posters[page],album.images::get)
                                 }

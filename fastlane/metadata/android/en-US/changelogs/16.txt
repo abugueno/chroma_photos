@@ -1,0 +1,3 @@
+• While exporting, you see the page, the format and how many pages are ready
+• If an export fails, the app says on which page and what you can do
+• Projects with videos load only the covers you can see
