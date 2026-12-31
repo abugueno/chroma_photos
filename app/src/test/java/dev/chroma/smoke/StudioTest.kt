@@ -306,4 +306,28 @@ class StudioTest {
         val info = app.packageManager.getActivityInfo(android.content.ComponentName(app,MainActivity::class.java),0)
         assertEquals(android.content.pm.ActivityInfo.LAUNCH_SINGLE_TASK,info.launchMode)
     }
+
+    @Test fun anExportFolderThatArrivesEarlyWaitsForItsProject() {
+        val app=RuntimeEnvironment.getApplication()
+        val id=studio.project
+        val again=Studio(app)
+        again.start()
+        assertEquals("not open yet",0L,again.project)
+        again.export(Uri.parse("content://nowhere/tree/x"),null,id)
+        studio=again
+        settle()
+        val told=mutableListOf<String>()
+        kotlinx.coroutines.runBlocking {
+            kotlinx.coroutines.withTimeoutOrNull(500) { again.messages.collect { told+=it } }
+        }
+        assertEquals(id,again.project)
+        assertTrue("it was tried: $told",again.exported!=null || told.isNotEmpty())
+    }
+
+    @Test fun anExportFolderForAnotherProjectIsIgnored() {
+        studio.export(Uri.parse("content://nowhere/tree/x"),null,studio.project+1)
+        settle()
+        assertNull(studio.exported)
+        assertNull(studio.exportProgress)
+    }
 }

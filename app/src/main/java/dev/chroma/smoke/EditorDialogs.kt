@@ -27,28 +27,29 @@ fun EditorDialogs(editor:Editor):Unit = with<Editor,Unit>(editor) {
             dialog="photos"
         }
     }
-    fun fillWindow(photo:Photo,resources:Album=album) {
-        val updated=scene.fillSlot(index,photo)
+    fun fillWindow(photo:Photo,resources:Album=album,slot:Int=index) {
+        val updated=scene.fillSlot(slot,photo)
         if(updated===scene) return
         vm.save(album)
         vm.album=resources
         vm.draft=draft.copy(scene=updated)
         close()
     }
-    var slotRequest by remember { mutableStateOf<Pair<Long,Node>?>(null) }
+    // Saved, because the phone can be turned while the picker is open.
+    var slotProject by rememberSaveable { mutableLongStateOf(-1L) }
+    var slotIndex by rememberSaveable { mutableIntStateOf(-1) }
     val slotPicker=rememberLauncherForActivityResult(PickVisualMedia()) { uri ->
-        val request=slotRequest
-        slotRequest=null
-        if(uri!=null && request!=null && request.first==vm.project && node===request.second &&
-            editable && album.images.size<24) vm.work(true) {
+        val slot=slotIndex
+        slotIndex=-1
+        if(uri!=null && slotProject==vm.project && scene.nodes.getOrNull(slot)?.let { it.isPhotoSlot && !it.locked }==true &&
+            album.images.size<24) vm.work(true) {
             val imported=withContext(Dispatchers.IO) { store.importAlbum(listOf(uri)) }
-            if(vm.project==request.first && vm.draft===draft && vm.album===album) {
+            if(vm.draft===draft && vm.album===album) {
                 val photo=imported.photos.first().copy(id=album.photos.size)
-                fillWindow(photo,Album(album.images+imported.images,album.sources()+imported.uris,album.photos+photo))
+                fillWindow(photo,Album(album.images+imported.images,album.sources()+imported.uris,album.photos+photo),slot)
             }
         }
     }
-    var pendingClip by remember(vm.project) { mutableStateOf<VideoClip?>(null) }
     var videoPage by rememberSaveable { mutableIntStateOf(-1) }
     var videoProject by rememberSaveable { mutableLongStateOf(-1L) }
     val videoPicker=rememberLauncherForActivityResult(PickVisualMedia()) { uri ->
@@ -60,8 +61,7 @@ fun EditorDialogs(editor:Editor):Unit = with<Editor,Unit>(editor) {
                 throw error
             }
             val previous=scene.videos[videoPage]
-            pendingClip=if(previous==null) clip.copy(layer=scene.nodes.size) else clip.copy(layer=previous.layer,muted=previous.muted)
-            dialog="videoTrim"
+            vm.incoming=videoPage to if(previous==null) clip.copy(layer=scene.nodes.size) else clip.copy(layer=previous.layer,muted=previous.muted)
         }
     }
     fun pickVideo() {
@@ -105,20 +105,20 @@ fun EditorDialogs(editor:Editor):Unit = with<Editor,Unit>(editor) {
     }
     // After a process restart the selection is gone but the open dialog is restored.
     val active=if(node==null && dialog in setOf("edit","swap","draw","effects","focus","ink","slot")) "" else dialog
-    when(active) {
-        "video","videoTrim" -> {
-            val page=if(active=="videoTrim") videoPage else vm.page
+    when(if(vm.incoming!=null) "video" else active) {
+        "video" -> {
+            val page=vm.incoming?.first ?: vm.page
             val existing=scene.videos[page]
-            val incoming=if(active=="videoTrim") pendingClip else null
+            val incoming=vm.incoming?.second
             val clip=incoming ?: existing
             val stops=listOf(0)+scene.nodes.indices.filter { scene.nodes[it].visible(page) }.map { it+1 }
             if(clip!=null && page in 0 until scene.pages) ClipEditor(clip,stops,incoming==null,
-                {pendingClip=null;close()},::pickVideo,{
+                {vm.incoming=null;close()},::pickVideo,{
                     commit(scene.copy(videos=scene.videos-page))
                     close()
                 }) {
                     commit(scene.copy(videos=scene.videos+(page to it),free=true))
-                    pendingClip=null
+                    vm.incoming=null
                     close()
                 }
             else AlertDialog(onDismissRequest=::close,title={Text(stringResource(R.string.add_video))},
@@ -175,7 +175,8 @@ fun EditorDialogs(editor:Editor):Unit = with<Editor,Unit>(editor) {
         }
         "slot" -> if(node!=null && node.isPhotoSlot && editable) {
             ProjectPhotos(album,scene,vm.page,::close,{
-                slotRequest=vm.project to node
+                slotProject=vm.project
+                slotIndex=index
                 slotPicker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
             },{ fillWindow(it) },window=true)
         }

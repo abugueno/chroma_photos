@@ -7,6 +7,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -27,11 +28,11 @@ private fun milliseconds(value:Long):String =
 @Composable
 internal fun ClipEditor(clip:VideoClip,layerStops:List<Int>,existing:Boolean,close:()->Unit,
     replace:()->Unit,remove:()->Unit,save:(VideoClip)->Unit) {
-    var start by remember(clip) { mutableLongStateOf(clip.startMs) }
-    var end by remember(clip) { mutableLongStateOf(clip.endMs) }
-    var muted by remember(clip) { mutableStateOf(clip.muted) }
+    var start by rememberSaveable(clip) { mutableLongStateOf(clip.startMs) }
+    var end by rememberSaveable(clip) { mutableLongStateOf(clip.endMs) }
+    var muted by rememberSaveable(clip) { mutableStateOf(clip.muted) }
     val layers=layerStops.lastIndex
-    var layer by remember(clip,layerStops) { mutableIntStateOf(layerStops.indexOfLast { it<=clip.layer }.coerceAtLeast(0)) }
+    var layer by rememberSaveable(clip,layerStops) { mutableIntStateOf(layerStops.indexOfLast { it<=clip.layer }.coerceAtLeast(0)) }
     val duration=clip.durationMs
     AlertDialog(onDismissRequest=close,title={Text(stringResource(R.string.page_video))},text={
         Column(Modifier.verticalScroll(rememberScrollState())) {

@@ -1,8 +1,8 @@
-• Al exportar, ves la página, el formato y cuántas páginas están listas
-• Si falla la exportación, la app dice en qué página y qué puedes hacer
-• Los proyectos con videos cargan solo las portadas que se ven
-• Un proyecto con una foto dañada ya se puede abrir y respaldar
-• Los respaldos guardan el nombre del proyecto
-• Si no queda espacio, crear otro proyecto ya no descarta el último cambio
-• Un SVG o un respaldo dañado ya no cierra la app
+• Al exportar, ves el avance. Si falla, sabes dónde y qué hacer
+• Atrás ya no cancela una exportación y la pantalla sigue encendida
+• Un proyecto con una foto dañada se abre y se respalda
+• Los respaldos guardan el nombre, y si uno falla no estropea el anterior
+• Girar el teléfono ya no pierde la foto o el video que elegiste
+• Sin espacio, crear otro proyecto conserva el último cambio
+• Un SVG o respaldo dañado ya no cierra la app
 • Dirección artística ya no falla en series largas

@@ -43,6 +43,8 @@ class Studio(app: Application) : AndroidViewModel(app) {
     val history = mutableStateListOf<Pair<Draft,Album>>()
     var pending by mutableStateOf<List<Uri>>(emptyList())
     var opening by mutableStateOf<String?>(null)
+    /** A video that was just chosen and has not been placed yet: its page and the clip. */
+    var incoming by mutableStateOf<Pair<Int,VideoClip>?>(null)
     var reference by mutableStateOf<Pair<Bitmap,Reference>?>(null)
 
     private val inbox = Channel<String>(Channel.UNLIMITED)
@@ -75,6 +77,9 @@ class Studio(app: Application) : AndroidViewModel(app) {
             is PageExportFailure -> message(R.string.export_failed_page,
                 e.progress.page+1,e.progress.format,text(e.reason))
             is UnsupportedHdrVideo -> message(R.string.hdr_unsupported)
+            is BackupTooBig -> message(R.string.backup_too_big,
+                android.text.format.Formatter.formatShortFileSize(getApplication(),e.bytes))
+            is BackupNoSpace -> message(R.string.backup_no_space)
             is UnsavedChanges -> message(R.string.changes_unsaved)
             else -> message(R.string.operation_failed)
         }
@@ -126,6 +131,7 @@ class Studio(app: Application) : AndroidViewModel(app) {
         page = loaded.third
         selected = -1
         reference = null
+        incoming = null
         history.clear(); redo.clear()
     }
     // Nothing else holds the last edit, so every way out of a project goes through here.
@@ -306,6 +312,7 @@ class Studio(app: Application) : AndroidViewModel(app) {
             (listOfNotNull(draft)+history.map { it.first }+redo.map { it.first })
                 .flatMap { it.scene.videos.values }.map { Uri.parse(it.source) }
         withContext(Dispatchers.IO) {
+            store.clearTemporary()
             try { store.sweep(live) }
             catch (e: Exception) { Log.w("CHROMA","No se pudieron revisar las copias sin uso",e) }
         }
@@ -336,7 +343,9 @@ class Studio(app: Application) : AndroidViewModel(app) {
     }
     var exported by mutableStateOf<Exported?>(null)
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
-    fun export(folder: Uri?,pageIndex:Int?=null) = work(true) {
+    /** The folder may arrive before the project is open again, so [from] is checked once it is its turn. */
+    fun export(folder: Uri?,pageIndex:Int?=null,from:Long=project) = work(true) {
+        if (from!=project) return@work
         val resources = album ?: return@work
         val design = draft ?: return@work
         val context = getApplication<Application>()

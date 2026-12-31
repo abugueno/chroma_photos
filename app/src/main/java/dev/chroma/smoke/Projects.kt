@@ -12,6 +12,11 @@ import org.json.JSONObject
 /** A project read from a backup. The name is blank if it had none. */
 data class Restored(val album:Album,val draft:Draft,val page:Int,val name:String)
 
+/** Restoring has the same limit. */
+internal const val MAX_BACKUP_BYTES = 1024L * 1024 * 1024
+internal class BackupTooBig(val bytes:Long):Exception("Respaldo de $bytes bytes")
+internal class BackupNoSpace(cause:Throwable?=null):Exception(cause)
+
 enum class GalleryAction { STAR, UNSTAR, DELETE, RECOVER, PURGE }
 
 class Projects internal constructor(private val context: Context, private val now: () -> Long = System::currentTimeMillis) {
@@ -331,12 +336,13 @@ class Projects internal constructor(private val context: Context, private val no
         if(clips.isNotEmpty()) data.put("videos",encodeVideos(clips.mapValues { (page,clip) -> clip.copy(source="video/$page") }))
         val manifest = data.toString().toByteArray()
         require(manifest.size<=4*1024*1024 && sources.size<=24)
-        require(sources.sumOf { if(it.scheme=="file") File(it.path!!).length() else 0L } + videoFiles.values.sumOf { it.length() } <= 1024L*1024*1024)
+        val total = sources.sumOf { if(it.scheme=="file") File(it.path!!).length() else 0L } + videoFiles.values.sumOf { it.length() }
+        if(total>MAX_BACKUP_BYTES) throw BackupTooBig(total)
         val fonts = fontKeys(data)
         // Check every source before touching the destination.
         require(fonts.all { ImportedFonts.file(it).isFile })
         val lost = sources.count { it.scheme=="file" && picture(it,64)==null }
-        ZipOutputStream(requireNotNull(context.contentResolver.openOutputStream(destination,"wt")).buffered()).use { zip ->
+        writeBackup(destination,total) { out -> ZipOutputStream(out.buffered()).use { zip ->
             zip.putNextEntry(ZipEntry("project.json"))
             zip.write(manifest)
             sources.forEachIndexed { i,uri ->
@@ -355,8 +361,42 @@ class Projects internal constructor(private val context: Context, private val no
                 ImportedFonts.file(key).inputStream().use { it.copyTo(zip) }
             }
             zip.putNextEntry(ZipEntry("complete"))
-        }
+        } }
         return lost
+    }
+
+    // A file that replaces another one is built apart first, so that a failure never spoils the older backup.
+    // A new one is written directly, and removed if it was left halfway.
+    private fun writeBackup(destination:Uri,size:Long,write:(java.io.OutputStream)->Unit) {
+        val resolver=context.contentResolver
+        fun open()=requireNotNull(resolver.openOutputStream(destination,"wt"))
+        val fresh=runCatching { resolver.openFileDescriptor(destination,"r")?.use { it.statSize } }.getOrNull()==0L
+        try {
+            if(fresh) try { open().use(write) } catch(e:Throwable) {
+                runCatching { android.provider.DocumentsContract.deleteDocument(resolver,destination) }
+                throw e
+            } else {
+                val room=16L shl 20
+                if(context.cacheDir.usableSpace<size+room) throw BackupNoSpace()
+                val temp=File.createTempFile("chroma-backup-",".zip",context.cacheDir)
+                try {
+                    temp.outputStream().use(write)
+                    // Both copies are together for a moment. Opening the older one to write empties it, so look first.
+                    val free=runCatching { resolver.openFileDescriptor(destination,"r")?.use {
+                        val disk=android.system.Os.fstatvfs(it.fileDescriptor)
+                        disk.f_bavail*disk.f_frsize+maxOf(it.statSize,0L)
+                    } }.getOrNull()
+                    if(free!=null && free<temp.length()) throw BackupNoSpace()
+                    open().use { out -> temp.inputStream().use { it.copyTo(out) } }
+                } finally { temp.delete() }
+            }
+        } catch(e:Exception) { throw if(e.isFullPhone()) BackupNoSpace(e) else e }
+    }
+
+    /** Files left behind if Android closed the app during an export or a backup. */
+    fun clearTemporary() {
+        context.cacheDir.listFiles { file -> file.name.startsWith("chroma-export-") || file.name.startsWith("chroma-backup-") }
+            ?.forEach { it.delete() }
     }
 
     // Only extract numbered assets into a fresh private directory. Never use an archive path on disk.
@@ -379,12 +419,13 @@ class Projects internal constructor(private val context: Context, private val no
                 require(zip.nextEntry?.name=="project.json")
                 val bytes=java.io.ByteArrayOutputStream()
                 extract(bytes,4194304L)
-                val json=JSONObject(bytes.toString("UTF-8"))
+                val json=try { JSONObject(bytes.toString("UTF-8")) }
+                    catch(e:StackOverflowError) { throw IllegalArgumentException("Respaldo demasiado complejo",e) }
                 val files=json.getJSONArray("files")
                 require(json.getInt("version") in 1..2 && files.length()<=24 && json.getInt("pages") in 1..12)
                 require(json.getInt("page") in 0 until json.getInt("pages"))
                 require(json.getJSONArray("layers").length()<=2048)
-                var remaining=1024L*1024*1024
+                var remaining=MAX_BACKUP_BYTES
                 for(i in 0 until files.length()) {
                     val name=files.getString(i)
                     if(name.matches(Regex("sample:[0-5]"))) continue
