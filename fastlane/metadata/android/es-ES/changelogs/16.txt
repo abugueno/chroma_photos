@@ -1,8 +1,8 @@
-• Al exportar, ves el avance. Si falla, sabes dónde y qué hacer
+• Respalda todos tus proyectos a la vez y restaura varios archivos
+• Al exportar, ves el avance. Si falla, sabes qué hacer
 • Atrás ya no cancela una exportación y la pantalla sigue encendida
-• Un proyecto con una foto dañada se abre y se respalda
-• Los respaldos guardan el nombre, y si uno falla no estropea el anterior
-• Girar el teléfono ya no pierde la foto o el video que elegiste
+• Un proyecto con una foto dañada se puede abrir
+• Los respaldos guardan el nombre. Si uno falla, no estropea el anterior
+• Girar el teléfono ya no pierde la foto o el video elegido
 • Sin espacio, crear otro proyecto conserva el último cambio
 • Un SVG o respaldo dañado ya no cierra la app
-• Dirección artística ya no falla en series largas

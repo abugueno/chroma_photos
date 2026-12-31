@@ -4,6 +4,7 @@ import android.app.Application
 import android.graphics.Bitmap
 import android.content.res.Resources
 import android.net.Uri
+import android.provider.DocumentsContract
 import androidx.annotation.StringRes
 import android.util.Log
 import androidx.compose.runtime.*
@@ -77,9 +78,7 @@ class Studio(app: Application) : AndroidViewModel(app) {
             is PageExportFailure -> message(R.string.export_failed_page,
                 e.progress.page+1,e.progress.format,text(e.reason))
             is UnsupportedHdrVideo -> message(R.string.hdr_unsupported)
-            is BackupTooBig -> message(R.string.backup_too_big,
-                android.text.format.Formatter.formatShortFileSize(getApplication(),e.bytes))
-            is BackupNoSpace -> message(R.string.backup_no_space)
+            is BackupTooBig, is BackupNoSpace -> inbox.trySend(backupProblem(e))
             is UnsavedChanges -> message(R.string.changes_unsaved)
             else -> message(R.string.operation_failed)
         }
@@ -325,14 +324,107 @@ class Studio(app: Application) : AndroidViewModel(app) {
         if (lost==0) message(R.string.backup_saved)
         else inbox.trySend(getApplication<Application>().resources.getQuantityString(R.plurals.backup_incomplete,lost,lost))
     }
-    fun restore(source: Uri) = work(true) {
+    fun restore(files: List<Uri>) = work(true) {
         leave()
-        val restored = withContext(Dispatchers.IO) { store.restore(source) }
-        begin(Triple(restored.album,restored.draft,restored.page))
-        if (restored.name.isNotEmpty()) store.describe(ProjectEntry(project,false,restored.draft.scene.pages,false),restored.name,false)
-        message(R.string.restored_as_new)
-        tellLost(restored.album.lost)
+        if (files.size==1) {
+            val restored = withContext(Dispatchers.IO) { store.restore(files.single()) }
+            if (restored.post) {
+                withContext(Dispatchers.IO) { store.add(restored) }
+                message(R.string.batch_restored,1)
+            } else {
+                begin(Triple(restored.album,restored.draft,restored.page))
+                if (restored.name.isNotEmpty() || restored.favorite)
+                    store.describe(ProjectEntry(project,false,restored.draft.scene.pages,false),restored.name,restored.favorite)
+                message(R.string.restored_as_new)
+            }
+            tellLost(restored.album.lost)
+            return@work
+        }
+        val context = getApplication<Application>()
+        // The names start with the date of the project, so the list keeps its order.
+        val sorted = withContext(Dispatchers.IO) { files.map { it to context.documentName(it) }.sortedBy { it.second } }
+        oneByOne(true,sorted,{ it.second }) { (file,_),check ->
+            val restored = store.restore(file,check)
+            store.add(restored)
+            restored.album.lost
+        }
+        if (project==0L) openNext()
     }
+
+    /** Saves every draft and post, each in its own file, inside a new folder with the date. */
+    fun backupAll(folder: Uri) = work(true) {
+        leave()
+        val context = getApplication<Application>()
+        val entries = withContext(Dispatchers.IO) { store.entries(false)+store.entries(true) }
+        if (entries.isEmpty()) return@work
+        val day = java.text.SimpleDateFormat("yyyy-MM-dd HH.mm",java.util.Locale.ROOT).format(java.util.Date())
+        val target = withContext(Dispatchers.IO) { context.newDocument(context.root(folder),DocumentsContract.Document.MIME_TYPE_DIR,"CHROMA $day") }
+        var saved = 0
+        try {
+            oneByOne(false,entries,{ it.title(context.resources) ?: it.date }) { entry,check ->
+                val file = context.newDocument(target,"application/zip","CHROMA-${entry.id}.zip")
+                try { store.backup(entry.id,file,entry.post,check).also { saved++ } }
+                catch (e: Throwable) {
+                    runCatching { DocumentsContract.deleteDocument(context.contentResolver,file) }
+                    throw e
+                }
+            }
+        } finally {
+            if (saved==0) withContext(NonCancellable+Dispatchers.IO) {
+                runCatching { DocumentsContract.deleteDocument(context.contentResolver,target) }
+            }
+        }
+    }
+
+    private var bulkJob: Job? = null
+    internal var bulk by mutableStateOf<BulkProgress?>(null)
+        private set
+    /** Title and details, only when something went wrong. */
+    var bulkReport by mutableStateOf<Pair<String,String>?>(null)
+    fun cancelBulk() { bulkJob?.cancel() }
+
+    // One that fails does not stop the rest. What is already done stays when the user cancels.
+    private suspend fun <T> oneByOne(restoring: Boolean, items: List<T>, name: (T)->String, action: (T,()->Unit)->Int) {
+        val job = requireNotNull(currentCoroutineContext()[Job])
+        val failed = mutableListOf<Pair<String,Throwable>>()
+        var done = 0
+        var lost = 0
+        bulkJob = job
+        try {
+            withContext(Dispatchers.IO) {
+                items.forEachIndexed { i,item ->
+                    job.ensureActive()
+                    bulk = BulkProgress(restoring,i+1,items.size)
+                    try { lost += action(item) { job.ensureActive() }; done++ }
+                    catch (e: CancellationException) { throw e }
+                    catch (e: Exception) { Log.e("CHROMA","Operación fallida",e); failed += name(item) to e }
+                    catch (e: OutOfMemoryError) { Log.e("CHROMA","Operación fallida",e); failed += name(item) to e }
+                }
+            }
+        } finally {
+            bulk = null
+            bulkJob = null
+            tellBulk(restoring,done,lost,failed)
+        }
+    }
+    private fun tellBulk(restoring: Boolean, done: Int, lost: Int, failed: List<Pair<String,Throwable>>) {
+        val resources = getApplication<Application>().resources
+        val title = if (restoring) text(R.string.batch_restored,done) else resources.getQuantityString(R.plurals.projects_backed_up,done,done)
+        if (failed.isEmpty() && lost==0) {
+            if (done>0) inbox.trySend(title)
+            return
+        }
+        val (known,other) = failed.partition { it.second is BackupTooBig || it.second is BackupNoSpace }
+        bulkReport = title to listOfNotNull(
+            other.takeIf { it.isNotEmpty() }?.let { list ->
+                text(if (restoring) R.string.not_restored else R.string.not_backed_up,list.joinToString { it.first })
+            },
+            *known.map { (name,e) -> "$name: "+backupProblem(e) }.toTypedArray(),
+            if (lost>0) resources.getQuantityString(R.plurals.photos_unreadable,lost,lost) else null
+        ).joinToString("\n\n")
+    }
+    private fun backupProblem(e: Throwable) = if (e is BackupTooBig) text(R.string.backup_too_big,
+        android.text.format.Formatter.formatShortFileSize(getApplication(),e.bytes)) else text(R.string.backup_no_space)
 
     private var exportJob by mutableStateOf<Job?>(null)
     internal var exportProgress by mutableStateOf<ExportProgress?>(null)

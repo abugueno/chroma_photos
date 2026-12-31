@@ -182,6 +182,12 @@
     <string name="backup_saved">Respaldo guardado con sus archivos</string>
     <string name="backup_too_big">Este proyecto es demasiado grande para respaldarlo. Ocupa %1$s y el límite es 1 GB.</string>
     <string name="backup_no_space">No hay espacio para el respaldo. Libera espacio y vuelve a intentarlo.</string>
+    <string name="this_project">Este proyecto</string>
+    <string name="all_projects">Todos los proyectos (%1$d)</string>
+    <string name="backing_up_count">Respaldando %1$d de %2$d</string>
+    <string name="restoring_count">Restaurando %1$d de %2$d</string>
+    <string name="not_backed_up">No se pudieron respaldar: %1$s</string>
+    <string name="not_restored">No se pudieron restaurar: %1$s</string>
     <string name="restored_as_new">Restaurado como proyecto nuevo</string>
     <string name="export_cancelled">Exportación cancelada</string>
     <string name="copy_kept">Hay una copia editable en Mis posts.</string>
@@ -479,6 +485,11 @@
         <item quantity="one">Hay %1$d espacio sin foto y no aparecerá en la exportación.</item>
         <item quantity="many">Hay %1$d espacios sin foto y no aparecerán en la exportación.</item>
         <item quantity="other">Hay %1$d espacios sin foto y no aparecerán en la exportación.</item>
+    </plurals>
+    <plurals name="projects_backed_up">
+        <item quantity="one">%1$d proyecto respaldado</item>
+        <item quantity="many">%1$d proyectos respaldados</item>
+        <item quantity="other">%1$d proyectos respaldados</item>
     </plurals>
     <plurals name="files_saved">
         <item quantity="one">%1$d archivo guardado</item>
