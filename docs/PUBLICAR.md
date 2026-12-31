@@ -66,11 +66,16 @@ Deben aparecer `required_reviewers`, la política `v*` de tipo `tag` y los dos s
 - Puede ejecutar los pasos 2 y 4 con la sesión del propietario.
 - Los pasos 1 y 3 debe hacerlos **una persona en su propia terminal**. La clave y la contraseña no deben pasar por el chat, los registros, los argumentos de un comando ni el repositorio.
 - No debe crear etiquetas `v*` ni aprobar publicaciones sin que el propietario lo pida.
+- Escribe las novedades de cada versión, en español y en inglés:
+  - Parte de todo lo integrado desde la última etiqueta: `git fetch origin --tags` y `git log --first-parent v0.15..origin/main`, con la última etiqueta publicada. Mira los cambios, no solo los títulos de los PR.
+  - Cuenta lo que notará quien usa la app, con palabras sencillas y lo más importante primero. Deja fuera el trabajo interno.
+  - Di siempre lo que se quita y lo que cambia al actualizar.
+  - Justo antes de crear la etiqueta, repite la comparación. Si después se integró algo visible, actualiza primero las novedades y, si hace falta, las capturas.
 
 ## Publicar una versión
 
 1. Aumenta `versionCode` y `versionName` en `app/build.gradle.kts`.
-2. Escribe las novedades en `changelogs/<versionCode>.txt`, dentro de `fastlane/metadata/android/es-ES` y de `en-US`, con un máximo de 500 caracteres. GitHub muestra las de `es-ES`. Si cambia lo que se ve, actualiza también las capturas en los dos idiomas.
+2. Escribe las novedades en `changelogs/<versionCode>.txt`, dentro de `fastlane/metadata/android/es-ES` y de `en-US`, con un máximo de 500 caracteres. Las pruebas fallan si falta un idioma o el texto es más largo. GitHub muestra las de `es-ES`. Si cambia lo que se ve, actualiza también las capturas en los dos idiomas.
 3. Integra los cambios en `main` y crea la etiqueta:
 
 ```sh

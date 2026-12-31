@@ -42,7 +42,11 @@ android {
         // Sin los idiomas de las bibliotecas, que harían elegir el inglés aunque el español sea el segundo idioma del teléfono.
         localeFilters += listOf("en", "es")
     }
-    testOptions { unitTests.isIncludeAndroidResources = true }
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+        // ReleaseNotesTest reads them, so a change there must run the tests again.
+        unitTests.all { it.inputs.dir(rootProject.file("fastlane/metadata/android")) }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
