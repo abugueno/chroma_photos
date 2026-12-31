@@ -309,7 +309,7 @@ class Projects internal constructor(private val context: Context, private val no
         }.distinct().also { require(it.size<=64) }
     }
 
-    /** Returns how many photos could not be read. Their places stay empty, so that the rest can still be restored. */
+    /** Returns how many photos could not be read. A damaged file is copied as it is, and a missing one stays empty. */
     fun backup(id: Long, destination: Uri): Int {
         val data = load(id).put("name",library.getString("name:$id","").orEmpty())
         val files = data.getJSONArray("files")
@@ -335,14 +335,15 @@ class Projects internal constructor(private val context: Context, private val no
         val fonts = fontKeys(data)
         // Check every source before touching the destination.
         require(fonts.all { ImportedFonts.file(it).isFile })
-        val lost = sources.map { it.scheme=="file" && picture(it,64)==null }
+        val lost = sources.count { it.scheme=="file" && picture(it,64)==null }
         ZipOutputStream(requireNotNull(context.contentResolver.openOutputStream(destination,"wt")).buffered()).use { zip ->
             zip.putNextEntry(ZipEntry("project.json"))
             zip.write(manifest)
             sources.forEachIndexed { i,uri ->
                 if(uri.scheme=="file") {
                     zip.putNextEntry(ZipEntry(files.getString(i)))
-                    if(!lost[i]) File(uri.path!!).inputStream().use { it.copyTo(zip) }
+                    val file=File(uri.path!!)
+                    if(file.canRead() && (file.extension!="svg" || file.length()<=MAX_SVG_BYTES)) file.inputStream().use { it.copyTo(zip) }
                 }
             }
             videoFiles.toSortedMap().forEach { (page,file) ->
@@ -355,7 +356,7 @@ class Projects internal constructor(private val context: Context, private val no
             }
             zip.putNextEntry(ZipEntry("complete"))
         }
-        return lost.count { it }
+        return lost
     }
 
     // Only extract numbered assets into a fresh private directory. Never use an archive path on disk.

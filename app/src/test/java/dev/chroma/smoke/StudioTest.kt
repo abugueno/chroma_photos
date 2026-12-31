@@ -272,15 +272,18 @@ class StudioTest {
         assertTrue(studio.store.trashEntries().isEmpty())
     }
 
-    // Everything that opens a new project while the last edit cannot be written.
+    // The ways to open a new project that do not go through a dialog, while the last edit cannot be written.
     @Test fun leavingAProjectNeverDropsAnEditThatCannotBeSaved() {
         val id = studio.project
+        val zip = Uri.fromFile(File(files,"copy.zip"))
+        studio.store.backup(id,zip)
         blockSaving(id)
         studio.save(); studio.draft = studio.draft!!.copy(round=9)
         val image = File(files,"new.png").apply { outputStream().use { sample(0).compress(Bitmap.CompressFormat.PNG,100,it) } }
         val ways = listOf<Pair<String,()->Unit>>(
             "canvas" to { studio.work { studio.create(Album(emptyList(),emptyList()),Scene(1,0,emptyList(),0,Format.SQUARE)) } },
             "photos" to { studio.import(listOf(Uri.fromFile(image))) },
+            "restore" to { studio.restore(zip) },
             "example" to { studio.example() },
             "duplicate" to { studio.duplicate() })
         for ((name,leave) in ways) {

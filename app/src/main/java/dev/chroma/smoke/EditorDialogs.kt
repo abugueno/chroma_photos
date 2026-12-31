@@ -95,7 +95,9 @@ fun EditorDialogs(editor:Editor):Unit = with<Editor,Unit>(editor) {
     }
     vm.reference?.let { (bitmap,analysis) ->
         ReferencePicker(bitmap,analysis,album,scene.format,scene.pages,{vm.reference=null}) { design ->
-            vm.work {
+            // Closed first: it would cover the message if the open project cannot be saved.
+            vm.reference=null
+            vm.work(true) {
                 vm.create(album,design.copy(mode=scene.mode))
                 message(R.string.project_from_reference)
             }

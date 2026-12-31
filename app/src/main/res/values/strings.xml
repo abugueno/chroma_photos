@@ -485,8 +485,8 @@
         <item quantity="other">%1$d photos couldn’t be read. Gray boxes take their place.</item>
     </plurals>
     <plurals name="backup_incomplete">
-        <item quantity="one">Backup saved without %1$d photo that couldn’t be read</item>
-        <item quantity="other">Backup saved without %1$d photos that couldn’t be read</item>
+        <item quantity="one">Backup saved, but %1$d photo couldn’t be read</item>
+        <item quantity="other">Backup saved, but %1$d photos couldn’t be read</item>
     </plurals>
     <plurals name="photo_uses">
         <item quantity="one">Used %1$d time</item>

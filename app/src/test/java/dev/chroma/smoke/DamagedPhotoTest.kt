@@ -46,6 +46,8 @@ class DamagedPhotoTest {
             val restored = store.restore(zip)
             assertEquals(name,1,restored.album.lost)
             assertEquals(name,60,restored.album.images[0].width)
+            val left = File(album.uris[1].path!!).takeIf { it.exists() }?.readBytes() ?: ByteArray(0)
+            assertArrayEquals("$name: the backup keeps whatever was left",left,File(restored.album.uris[1].path!!).readBytes())
             assertEquals(name,"Hola",restored.draft.scene.nodes[2].text)
         }
     }
