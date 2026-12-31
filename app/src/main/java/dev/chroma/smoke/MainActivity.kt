@@ -89,7 +89,13 @@ fun Workspace(vm: Studio) {
         if(folder!=null) vm.export(folder,exportPage,exportProject)
     }
     val backup = rememberLauncherForActivityResult(CreateDocument("application/zip")) { if (it != null) vm.backup(it) }
-    val restore = rememberLauncherForActivityResult(OpenDocument()) { if (it != null) vm.restore(it) }
+    val backupAll = rememberLauncherForActivityResult(OpenDocumentTree()) { if (it != null) vm.backupAll(it) }
+    val restore = rememberLauncherForActivityResult(OpenMultipleDocuments()) { if (it.isNotEmpty()) vm.restore(it) }
+    vm.bulkReport?.let { (title,text) ->
+        AlertDialog(onDismissRequest={vm.bulkReport=null},title={Text(title)},
+            text={Text(text,Modifier.verticalScroll(rememberScrollState()))},
+            confirmButton={TextButton(onClick={vm.bulkReport=null}) { Text(stringResource(R.string.close)) }})
+    }
     val draft = vm.draft
     val album = vm.album
     if(library) ProjectGallery(vm.store,vm.project,
@@ -102,6 +108,7 @@ fun Workspace(vm: Studio) {
         delete=vm::delete,
         archive={vm.store.archive(requireNotNull(vm.album),requireNotNull(vm.draft),false)},
         backup={library=false;backup.launch("CHROMA-${vm.project}.zip")},
+        backupAll={library=false;backupAll.launch(null)},
         restore={library=false;restore.launch(arrayOf("application/zip","application/x-zip-compressed"))},
         duplicate={
             library=false
@@ -125,7 +132,11 @@ fun Workspace(vm: Studio) {
         Scaffold(snackbarHost={SnackbarHost(snackbar)},containerColor=skin.bg) { padding ->
             Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(20.dp),
                 horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
-                if(vm.busy || !vm.ready) CircularProgressIndicator(color=skin.accent)
+                val bulk=vm.bulk
+                if(bulk!=null) {
+                    LongWork()
+                    BulkCard(vm,bulk)
+                } else if(vm.busy || !vm.ready) CircularProgressIndicator(color=skin.accent)
                 else {
                     Text("CHROMA",fontWeight=FontWeight.Black,color=skin.accent,letterSpacing=2.sp)
                     Text(stringResource(R.string.what_to_create),style=MaterialTheme.typography.headlineSmall,
@@ -246,8 +257,7 @@ private fun EditorScreen(editor:Editor,snackbar:SnackbarHostState,automatic:()->
             if(panel!="") panel="" else if(crop) cropTarget=-1 else clear()
         }
         // The progress card covers the editor, so Back has nothing to close there.
-        BackHandler(enabled=vm.exportProgress!=null) { activity?.moveTaskToBack(true) }
-        if(vm.exportProgress!=null) activity?.window?.let { KeepScreenOn(it) }
+        if(vm.exportProgress!=null || vm.bulk!=null) LongWork()
         DisposableEffect(panel) { onDispose { stripDrag=null } }
         val visible=frame()
         val preview=previewImages(album,scene,visible.first,visible.last-visible.first+1,index,visible.unit>visible.w || crop)
@@ -314,24 +324,46 @@ private fun EditorScreen(editor:Editor,snackbar:SnackbarHostState,automatic:()->
             }
             if(busy) Box(Modifier.fillMaxSize().clickable { },contentAlignment=Alignment.Center) {
                 val progress=vm.exportProgress
-                if(progress==null) CircularProgressIndicator()
-                else Surface(shape=androidx.compose.foundation.shape.RoundedCornerShape(20.dp),shadowElevation=3.dp) {
-                    Column(Modifier.widthIn(max=300.dp).padding(20.dp),
-                        horizontalAlignment=Alignment.CenterHorizontally,
-                        verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                        Text(stringResource(R.string.export_progress_page,progress.page+1,progress.format))
-                        // With one page there is nothing to count, and an empty bar looks stopped.
-                        if(progress.total==1) LinearProgressIndicator(Modifier.fillMaxWidth())
-                        else {
-                            LinearProgressIndicator(progress={progress.completed.toFloat()/progress.total},Modifier.fillMaxWidth())
-                            Text(stringResource(R.string.export_progress_count,progress.completed,progress.total))
-                        }
-                        MainButton(onClick=vm::cancelExport) { Text(stringResource(R.string.cancel_export)) }
-                    }
-                }
+                val bulk=vm.bulk
+                if(bulk!=null) BulkCard(vm,bulk)
+                else if(progress==null) CircularProgressIndicator()
+                // With one page there is nothing to count, and an empty bar looks stopped.
+                else ProgressCard(stringResource(R.string.export_progress_page,progress.page+1,progress.format),
+                    if(progress.total==1) null else progress.completed.toFloat()/progress.total,
+                    if(progress.total==1) null else stringResource(R.string.export_progress_count,progress.completed,progress.total),
+                    stringResource(R.string.cancel_export),vm::cancelExport)
             }
         }
     }
+}
+
+@Composable
+private fun ProgressCard(title:String,done:Float?,detail:String?,cancelLabel:String,cancel:()->Unit) {
+    Surface(shape=androidx.compose.foundation.shape.RoundedCornerShape(20.dp),shadowElevation=3.dp) {
+        Column(Modifier.widthIn(max=300.dp).padding(20.dp),
+            horizontalAlignment=Alignment.CenterHorizontally,
+            verticalArrangement=Arrangement.spacedBy(12.dp)) {
+            Text(title)
+            if(done==null) LinearProgressIndicator(Modifier.fillMaxWidth())
+            else LinearProgressIndicator(progress={done},Modifier.fillMaxWidth())
+            if(detail!=null) Text(detail)
+            MainButton(onClick=cancel) { Text(cancelLabel) }
+        }
+    }
+}
+
+@Composable
+private fun BulkCard(vm:Studio,bulk:BulkProgress) = ProgressCard(
+    stringResource(if(bulk.restoring) R.string.restoring_count else R.string.backing_up_count,bulk.current,bulk.total),
+    // With one there is nothing to count, and an empty bar looks stopped.
+    if(bulk.total==1) null else (bulk.current-1f)/bulk.total,null,stringResource(R.string.cancel),vm::cancelBulk)
+
+/** Back leaves the app without stopping the work, and the screen stays on. */
+@Composable
+private fun LongWork() {
+    val activity=androidx.activity.compose.LocalActivity.current
+    BackHandler { activity?.moveTaskToBack(true) }
+    activity?.window?.let { KeepScreenOn(it) }
 }
 
 // Once the screen turns off, Android may pause a long export. It is set on the window and not on a view, because

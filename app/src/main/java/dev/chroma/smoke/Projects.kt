@@ -10,7 +10,10 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** A project read from a backup. The name is blank if it had none. */
-data class Restored(val album:Album,val draft:Draft,val page:Int,val name:String)
+data class Restored(val album:Album,val draft:Draft,val page:Int,val name:String,
+    val post:Boolean=false,val exported:Boolean=false,val favorite:Boolean=false,
+    /** Its photos, in private storage. */
+    val folder:File?=null)
 
 /** Restoring has the same limit. */
 internal const val MAX_BACKUP_BYTES = 1024L * 1024 * 1024
@@ -150,6 +153,21 @@ class Projects internal constructor(private val context: Context, private val no
         return id
     }
 
+    /** Saves a restored project where it came from, without opening it. If that fails, its photos are removed. */
+    fun add(restored:Restored,check:()->Unit={}) {
+        try {
+            migrate()
+            check()
+            val id=if(restored.post) archive(restored.album,restored.draft,restored.exported)
+                else newDraft().also { drafts.write(it,encode(restored.album,restored.draft,restored.page)) }
+            if(restored.name.isNotEmpty() || restored.favorite)
+                describe(ProjectEntry(id,restored.post,restored.draft.scene.pages,restored.exported),restored.name,restored.favorite)
+        } catch(e:Throwable) {
+            restored.folder?.deleteRecursively()
+            throw e
+        }
+    }
+
     private val library=context.getSharedPreferences("library-v1",Context.MODE_PRIVATE)
     fun describe(entry:ProjectEntry,title:String,favorite:Boolean) {
         library.edit().putString("name:${entry.key}",title.trim()).putBoolean("star:${entry.key}",favorite).apply()
@@ -267,6 +285,8 @@ class Projects internal constructor(private val context: Context, private val no
         }.getOrDefault(false)
     }
 
+    fun count():Int { migrate(); return drafts.ids().size+posts.ids().size }
+
     fun entries(posts:Boolean):List<ProjectEntry> {
         migrate()
         val store=if(posts) this.posts else drafts
@@ -316,18 +336,25 @@ class Projects internal constructor(private val context: Context, private val no
         }.distinct().also { require(it.size<=64) }
     }
 
-    /** Returns how many photos could not be read. A damaged file is copied as it is, and a missing one stays empty. */
-    fun backup(id: Long, destination: Uri): Int {
+    /**
+     * Returns how many photos could not be read. A damaged file is copied as it is, and a missing one stays empty.
+     * [check] runs all the time and may throw to stop halfway.
+     */
+    fun backup(id: Long, destination: Uri, post: Boolean=false, check: ()->Unit={}): Int {
         val fresh=runCatching { context.contentResolver.openFileDescriptor(destination,"r")?.use { it.statSize } }.getOrNull()==0L
-        try { return pack(id,destination,fresh) } catch(e:Throwable) {
+        try { return pack(id,destination,post,fresh,check) } catch(e:Throwable) {
             // The picker already created it. Without this, an empty or half-written file would stay there.
             if(fresh) runCatching { android.provider.DocumentsContract.deleteDocument(context.contentResolver,destination) }
             throw e
         }
     }
 
-    private fun pack(id: Long, destination: Uri, fresh: Boolean): Int {
-        val data = load(id).put("name",library.getString("name:$id","").orEmpty())
+    private fun pack(id: Long, destination: Uri, post: Boolean, fresh: Boolean, check: ()->Unit): Int {
+        val key = if(post) "post:$id" else id.toString()
+        val data = load(id,post).put("name",library.getString("name:$key","").orEmpty())
+        // Older versions ignore these two and restore a post as a draft.
+        if(post) data.put("post",true)
+        if(library.getBoolean("star:$key",false)) data.put("favorite",true)
         val files = data.getJSONArray("files")
         val sources = List(files.length()) { Uri.parse(files.getString(it)) }
         val root = photoRoot.canonicalPath + "/"
@@ -353,7 +380,7 @@ class Projects internal constructor(private val context: Context, private val no
         // Check every source before touching the destination.
         require(fonts.all { ImportedFonts.file(it).isFile })
         val lost = sources.count { it.scheme=="file" && picture(it,64)==null }
-        writeBackup(destination,total,fresh) { out -> ZipOutputStream(out.buffered()).use { zip ->
+        writeBackup(destination,total,fresh,check) { out -> ZipOutputStream(Checked(out,check).buffered()).use { zip ->
             zip.putNextEntry(ZipEntry("project.json"))
             zip.write(manifest)
             sources.forEachIndexed { i,uri ->
@@ -376,9 +403,13 @@ class Projects internal constructor(private val context: Context, private val no
         return lost
     }
 
+    private class Checked(out:java.io.OutputStream,private val check:()->Unit):java.io.FilterOutputStream(out) {
+        override fun write(b:ByteArray,off:Int,len:Int) { check();out.write(b,off,len) }
+    }
+
     // A file that replaces another one is built apart first, so that a failure never spoils the older backup.
     // A new one is written directly.
-    private fun writeBackup(destination:Uri,size:Long,fresh:Boolean,write:(java.io.OutputStream)->Unit) {
+    private fun writeBackup(destination:Uri,size:Long,fresh:Boolean,check:()->Unit,write:(java.io.OutputStream)->Unit) {
         val resolver=context.contentResolver
         fun open()=requireNotNull(resolver.openOutputStream(destination,"wt"))
         try {
@@ -399,7 +430,7 @@ class Projects internal constructor(private val context: Context, private val no
                     } }.getOrNull()
                     if(free!=null && free<file.length()) throw BackupNoSpace()
                     file.seek(0)
-                    open().use { out -> java.io.FileInputStream(file.fd).copyTo(out) }
+                    open().use { out -> java.io.FileInputStream(file.fd).copyTo(Checked(out,check)) }
                 }
             }
         } catch(e:Exception) { throw if(e.isFullPhone()) BackupNoSpace(e) else e }
@@ -412,7 +443,7 @@ class Projects internal constructor(private val context: Context, private val no
     }
 
     // Only extract numbered assets into a fresh private directory. Never use an archive path on disk.
-    fun restore(source: Uri): Restored {
+    fun restore(source: Uri, check: ()->Unit={}): Restored {
         val dir = File(photoRoot,java.util.UUID.randomUUID().toString())
         check(dir.mkdirs())
         try {
@@ -421,6 +452,7 @@ class Projects internal constructor(private val context: Context, private val no
                     val buffer = ByteArray(32768)
                     var total=0L
                     while(true) {
+                        check()
                         val count=zip.read(buffer)
                         if(count<0) return total
                         total+=count
@@ -473,8 +505,9 @@ class Projects internal constructor(private val context: Context, private val no
                 require(node.inRange())
             }
             loaded.second.scene.tryDrawing(loaded.first.images::get)
-            return Restored(loaded.first,loaded.second,loaded.third,data.optString("name").trim().take(60))
-        } catch(e:Exception) {
+            return Restored(loaded.first,loaded.second,loaded.third,data.optString("name").trim().take(60),
+                data.optBoolean("post"),data.optBoolean("exported"),data.optBoolean("favorite"),dir)
+        } catch(e:Throwable) {
             dir.deleteRecursively()
             throw e
         }

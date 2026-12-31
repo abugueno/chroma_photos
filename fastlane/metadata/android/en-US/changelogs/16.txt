@@ -1,8 +1,8 @@
-• While exporting, you see each page’s progress. If one fails, you know what to do
+• Back up all your projects at once and restore several files
+• While exporting, you see the progress. If one fails, you know what to do
 • Back no longer cancels an export, and the screen stays on
-• A project with a damaged photo can be opened and backed up
+• A project with a damaged photo can be opened
 • Backups keep the name, and a failed one keeps the older file
 • Turning the phone no longer loses the photo or video you chose
 • With no space, starting another project keeps your last change
 • A damaged SVG or backup no longer closes the app
-• Art direction no longer fails on long series

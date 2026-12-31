@@ -66,7 +66,7 @@ class StudioTest {
         assertEquals(listOf("Borrador 1","Borrador 2"),titles())
         // A backup that cannot be read must not use up a number.
         val broken=File(RuntimeEnvironment.getApplication().cacheDir,"broken.zip").apply { writeText("no") }
-        studio.restore(Uri.fromFile(broken))
+        studio.restore(listOf(Uri.fromFile(broken)))
         settle()
         assertEquals(2,titles().size)
         studio.store.describe(studio.store.entries(false).minBy { it.id },"Lisboa",false)
@@ -283,7 +283,7 @@ class StudioTest {
         val ways = listOf<Pair<String,()->Unit>>(
             "canvas" to { studio.work { studio.create(Album(emptyList(),emptyList()),Scene(1,0,emptyList(),0,Format.SQUARE)) } },
             "photos" to { studio.import(listOf(Uri.fromFile(image))) },
-            "restore" to { studio.restore(zip) },
+            "restore" to { studio.restore(listOf(zip)) },
             "example" to { studio.example() },
             "duplicate" to { studio.duplicate() })
         for ((name,leave) in ways) {

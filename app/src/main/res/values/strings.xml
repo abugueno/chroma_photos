@@ -182,6 +182,13 @@
     <string name="backup_saved">Backup saved with its files</string>
     <string name="backup_too_big">This project is too big to back up. It uses %1$s and the limit is 1 GB.</string>
     <string name="backup_no_space">There isn’t enough space for the backup. Free up space and try again.</string>
+    <string name="this_project">This project</string>
+    <string name="all_projects">All projects (%1$d)</string>
+    <string name="backing_up_count">Backing up %1$d of %2$d</string>
+    <string name="restoring_count">Restoring %1$d of %2$d</string>
+    <string name="not_backed_up">Couldn’t back up: %1$s</string>
+    <string name="backed_up_without_photos">Some photos couldn’t be read in: %1$s</string>
+    <string name="not_restored">Couldn’t restore: %1$s</string>
     <string name="restored_as_new">Restored as a new project</string>
     <string name="export_cancelled">Export cancelled</string>
     <string name="copy_kept">There’s an editable copy in My posts.</string>
@@ -477,6 +484,10 @@
     <plurals name="empty_slots">
         <item quantity="one">%1$d photo slot is empty and won’t appear in the export.</item>
         <item quantity="other">%1$d photo slots are empty and won’t appear in the export.</item>
+    </plurals>
+    <plurals name="projects_backed_up">
+        <item quantity="one">%1$d project backed up</item>
+        <item quantity="other">%1$d projects backed up</item>
     </plurals>
     <plurals name="files_saved">
         <item quantity="one">%1$d file saved</item>
