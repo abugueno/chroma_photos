@@ -4,3 +4,5 @@
 • Un proyecto con una foto dañada ya se puede abrir y respaldar
 • Los respaldos guardan el nombre del proyecto
 • Si no queda espacio, crear otro proyecto ya no descarta el último cambio
+• Un SVG o un respaldo dañado ya no cierra la app
+• Dirección artística ya no falla en series largas

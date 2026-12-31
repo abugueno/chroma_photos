@@ -8,7 +8,11 @@ import kotlin.math.roundToInt
 
 const val MAX_SVG_BYTES = 2 * 1024 * 1024
 
-fun renderVector(file: File, limit: Int): Bitmap {
+// A loop of gradients or very deep groups exhaust the stack, while reading or drawing. Callers only expect exceptions.
+fun renderVector(file: File, limit: Int): Bitmap =
+    try { drawVector(file,limit) } catch (e: StackOverflowError) { throw IllegalArgumentException("SVG demasiado complejo",e) }
+
+private fun drawVector(file: File, limit: Int): Bitmap {
     require(file.length() in 1..MAX_SVG_BYTES.toLong())
     val xml = file.readText(Charsets.UTF_8)
     // Only standalone, static artwork. Do not resolve external documents or embedded media.

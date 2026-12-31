@@ -59,9 +59,12 @@ fun direct(photos: List<Photo>): Brief {
     return Brief(style,why,palette)
 }
 
-private fun editorialCost(scene: Scene): Double {
+private fun Scene.cover()=nodes.filter { it.visible(0) }.maxByOrNull { min(it.w,1f)*it.h }
+
+internal fun editorialCost(scene: Scene): Double {
+    // A blank first page only wins when every option has one.
+    val cover = scene.cover() ?: return Double.POSITIVE_INFINITY
     val reading = scene.nodes.sortedBy { it.x + it.w/2 + it.y*.15f }
-    val cover = scene.nodes.filter { it.visible(0) }.maxBy { min(it.w,1f)*it.h }
     val colorJumps = reading.zipWithNext().sumOf { (a,b) -> distance(a.photo.color,b.photo.color) }
     val crop = scene.nodes.sumOf {
         val ratio = it.w/it.h/it.imageAspect
@@ -112,8 +115,7 @@ fun editorial(photos: List<Photo>, pages: Int, format: Format, style: Editorial,
             val a = old[n.photo.id]
             a != null && abs(a.x-n.x)+abs(a.y-n.y)+abs(a.w-n.w)+abs(a.h-n.h)<.08f
         }
-        val cover=scene.nodes.filter { it.visible(0) }.maxBy { min(it.w,1f)*it.h }
-        val sameLead=if(photos.size>1 && previousCover?.photo?.id==cover.photo.id) 3.5 else 0.0
+        val sameLead=if(photos.size>1 && previousCover?.photo?.id==scene.cover()?.photo?.id) 3.5 else 0.0
         editorialCost(scene)+repeated*1.6+sameLead+loss
     }.first
 }
@@ -141,7 +143,9 @@ private fun featureSpread(photos:List<Photo>,pages:Int,format:Format,seed:Int,ro
             val w=cell*(if(poster) .73f else .93f)
             val h=height*area/rows*(if(poster && i%2==0) .76f else .94f)
             val y=height*(top+area*(row+.5f)/rows)-h/2
-            val x=(i%cols+.5f)*cell-w/2
+            val even=(i%cols+.5f)*cell-w/2
+            // On long series, a single photo beside a mirrored lead would leave the first page blank.
+            val x=if(poster && alternate && rest.size==1 && even>=1f) .135f else even
             nodes+=Node(photo,x,y,w,h,cut=if(poster && i%2==0) Cut.ARCH else Cut.RECT,
                 frame=if(!poster && round.mod(3)==1) Frame.PRINT else Frame.NONE)
         }
