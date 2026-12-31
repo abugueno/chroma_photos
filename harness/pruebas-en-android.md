@@ -14,8 +14,8 @@ Todo cambio de código pasa `bash tests/check.sh`. Además, todas las filas que 
 | Dibujo, geometría o plantillas | `bash tools/compare-render.sh`, como explica [motor.md](motor.md), y mirar una exportación |
 | Exportación | Exportar en el emulador y abrir el resultado |
 | Proyectos guardados | Guardar uno con la versión de `main`, instalar encima la del PR sin borrar datos y abrirlo |
-| Bibliotecas o ProGuard | `:app:assembleRelease` y usar en el emulador lo que dependa de ellas |
-| Barras del sistema, guardar o abrir archivos del teléfono, o código distinto según la versión de Android | Lo mismo en un emulador con una versión anterior afectada |
+| Bibliotecas o ProGuard | `:app:assembleRelease`, firmar ese APK con la clave de depuración (`apksigner`, `~/.android/debug.keystore`), instalarlo en el emulador y usar lo que dependa de ellas |
+| Barras del sistema, guardar o abrir archivos del teléfono, o código distinto según la versión de Android | Esa parte en un emulador con una versión anterior afectada |
 | Códecs de video, gestos nuevos o cambiados, o velocidad y memoria con fotos grandes | Una prueba corta en un teléfono, solo de esa parte |
 
 - **Una vez por PR**, cuando el cambio está terminado. Mientras trabajas, ejecuta solo las pruebas afectadas: `source ./android-env.sh && ./gradlew :app:testDebugUnitTest --tests '*NombreTest'`.
