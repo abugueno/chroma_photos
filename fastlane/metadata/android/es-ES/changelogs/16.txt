@@ -1,5 +1,5 @@
 • Respalda todos tus proyectos a la vez y restaura varios archivos
-• Al exportar, ves el avance. Si falla, sabes por qué
+• Al exportar, ves el avance y cualquier problema
 • Atrás no cancela una exportación y la pantalla sigue encendida
 • Un proyecto con una foto dañada se puede abrir
 • Los respaldos guardan el nombre. Si uno falla, no estropea el anterior
