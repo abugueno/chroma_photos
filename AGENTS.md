@@ -20,7 +20,7 @@ Ejecuta las pruebas y lint, y compila. No necesita emulador. En cada PR, GitHub 
 ## Lo que decide una persona
 
 - Publicar, crear etiquetas `v*` o aprobar una publicación: solo si lo pide el propietario.
-- Integrar un PR: solo si la persona con la que trabajas lo ha pedido o autorizado.
+- Integrar un PR que no abriste tú ni un agente que lanzaste: solo si te lo piden. Los tuyos se integran como dice el paso 5 de abajo.
 - Cambiar nombres visibles, mover botones o cambiar el estilo: propón antes de hacerlo.
 - Añadir una biblioteca, un permiso o cualquier envío de datos fuera del teléfono.
 - Cualquier cambio que pueda perder proyectos ya guardados.
@@ -35,8 +35,11 @@ Ejecuta las pruebas y lint, y compila. No necesita emulador. En cada PR, GitHub 
    - Si hay varios PR, o partes que no dependen entre sí, lanza un revisor para cada uno a la vez.
    - Los revisores solo leen: no cambian archivos ni ramas, no comentan en GitHub y no tocan teléfonos ni emuladores.
    - Pide un veredicto claro («listo» o «corregir antes») y solo problemas comprobados, con archivo y línea. Comprueba lo que digan antes de corregir.
-   - Su veredicto no autoriza a integrar ni a publicar. Eso lo decide una persona.
-5. Se integra cuando la revisión, las pruebas de la tabla y la comprobación de GitHub están bien.
+   - Su veredicto no basta para integrar: falta el resto del paso 5. Tampoco autoriza a publicar.
+5. Integra tu PR, sin volver a preguntar, cuando la revisión y la comprobación de GitHub están bien en su último commit y las pruebas de la tabla están hechas y salieron bien.
+   - Usa `gh pr merge NÚMERO --merge --match-head-commit SHA`. `SHA` es el commit completo que se revisó. Si falla porque hay commits nuevos, se revisan primero.
+   - Pregunta y espera la respuesta si falta una prueba, si incluye algo de «Lo que decide una persona» que ninguna persona ha aprobado o si te han pedido esperar.
+   - Al terminar, di qué se integró y qué quedó sin comprobar.
 
 En el PR separa lo que se comprobó de lo que no. Actualiza el README si cambia algo que describe.
 
