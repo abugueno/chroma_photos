@@ -2,9 +2,26 @@
 
 La compilación de pruebas se llama «CHROMA prueba» (`dev.chroma.photos.debug`) y se instala junto a la publicada, sin tocar sus proyectos.
 
+## Qué probar
+
+| Si el PR cambia… | Prueba |
+|---|---|
+| Solo documentos | Nada más: basta la comprobación de GitHub |
+| Código que no cambia nada visible | `tests/check.sh` |
+| Textos, colores o pantallas | Lo anterior y dos pasadas en el emulador, solo por las pantallas que cambian: en español, modo claro y texto al 130 %; y en inglés, modo oscuro y texto normal. Las dos a 360 dp |
+| Exportación o proyectos guardados | `tests/check.sh` y, en el emulador, exportar o reabrir un proyecto con lo que cambió |
+| Barras del sistema, archivos o código distinto según la versión de Android | Lo que corresponda de arriba y un emulador con una versión anterior afectada |
+| Códecs de video, gestos nuevos, o velocidad y memoria con fotos grandes | Lo que corresponda de arriba y una prueba corta en un teléfono, solo de esa parte |
+
+- **Una vez por PR**, cuando el cambio está terminado. Mientras trabajas, ejecuta solo las pruebas afectadas: `./gradlew :app:testDebugUnitTest --tests '*NombreTest'`.
+- **Después de una corrección**, repite solo lo que esa corrección pudo romper. GitHub vuelve a ejecutar todo en cada push.
+- **No repitas** lo que ya comprobó otra persona o agente en la misma versión del código, si consta en el PR.
+- **El teléfono se prueba en cada versión publicada**, con el paso 5 de [PUBLICAR.md](../docs/PUBLICAR.md#publicar-una-versión). En un PR, solo en el caso de la tabla o si lo pide una persona.
+- Si no puedes hacer una prueba de la tabla, dilo en el PR. Que falte el teléfono no impide pedir la revisión.
+
 ## Emulador
 
-Empieza siempre por aquí. Con `-read-only -no-snapshot` se descarta todo al cerrar. Comprueba con `adb devices` que el puerto 5580 está libre; si no, usa otro número par.
+Con `-read-only -no-snapshot` se descarta todo al cerrar. Comprueba con `adb devices` que el puerto 5580 está libre; si no, usa otro número par.
 
 ```sh
 bash tests/check.sh :app:assembleDebug
