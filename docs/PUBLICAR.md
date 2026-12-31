@@ -84,7 +84,7 @@ git tag v0.12 && git push origin v0.12
 ```
 
 4. Aprueba la publicación en la pestaña **Actions**.
-5. Instala el APK publicado en un teléfono e importa una foto con una cara. **Diseño automático → Dirección artística** debe indicar «Rostros detectados». La reducción de código puede romper el detector sin mostrar errores, y las pruebas automáticas no lo cubren.
+5. Instala el APK publicado en un teléfono e importa una foto con una cara. **Diseño automático → Dirección artística** debe indicar «Rostros detectados». La reducción de código puede romper el detector sin mostrar errores, y las pruebas automáticas no lo cubren. Exporta también una página con foto y otra con video, y ábrelas.
 
 El flujo comprueba que la etiqueta esté en `main` y coincida con la versión, ejecuta las pruebas, compila, firma y publica el APK con su suma SHA-256. El AAB para Google Play queda como archivo `google-play` de la ejecución, disponible según la retención configurada en GitHub.
 

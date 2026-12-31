@@ -6,7 +6,7 @@ CHROMA es una app de Android (Kotlin, Compose) para crear carruseles de fotos. T
 
 - [harness/interfaz.md](harness/interfaz.md): textos, botones, pantallas o accesibilidad.
 - [harness/motor.md](harness/motor.md): dibujo, exportación, geometría o proyectos guardados.
-- [harness/pruebas-en-android.md](harness/pruebas-en-android.md): emulador o teléfono.
+- [harness/pruebas-en-android.md](harness/pruebas-en-android.md): qué probar según el cambio, y cómo hacerlo en el emulador o en un teléfono.
 - [docs/PUBLICAR.md](docs/PUBLICAR.md): versiones. Empieza por «Si lo hace un agente de código».
 
 ## Compilar y probar
@@ -29,15 +29,14 @@ Ejecuta las pruebas y lint, y compila. No necesita emulador. En cada PR, GitHub 
 
 1. Rama propia desde `main` actualizado. Un tema por PR. Conserva los cambios ajenos.
 2. Las pruebas y lint pasan. Un error corregido lleva una prueba que falla sin la corrección.
-3. Si cambia lo que se ve, pruébalo en el emulador en los dos idiomas, a 360 dp y con texto al 130 %.
+3. Prueba solo lo que pide [la tabla](harness/pruebas-en-android.md#qué-probar), una vez por PR y no en cada push. La mayoría de los cambios no necesita teléfono.
 4. Revisión independiente: otro agente lee el código, sin tu opinión, y dice si está listo. Corrige lo que encuentre y pide que revise la corrección.
    - Puedes lanzar tú mismo a los agentes revisores, sin pedir permiso, en cuanto abras el PR y mientras corre la comprobación de GitHub.
    - Si hay varios PR, o partes que no dependen entre sí, lanza un revisor para cada uno a la vez.
    - Los revisores solo leen: no cambian archivos ni ramas, no comentan en GitHub y no tocan teléfonos ni emuladores.
    - Pide un veredicto claro («listo» o «corregir antes») y solo problemas comprobados, con archivo y línea. Comprueba lo que digan antes de corregir.
    - Su veredicto no autoriza a integrar ni a publicar. Eso lo decide una persona.
-5. Si cambia lo que se ve o se toca, prueba en un teléfono real, con permiso de su dueño.
-6. Se integra cuando la revisión, el teléfono y la comprobación de GitHub están bien.
+5. Se integra cuando la revisión, las pruebas de la tabla y la comprobación de GitHub están bien.
 
 En el PR separa lo que se comprobó de lo que no. Actualiza el README si cambia algo que describe.
 
