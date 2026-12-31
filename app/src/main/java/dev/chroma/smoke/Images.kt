@@ -85,6 +85,16 @@ fun sample(id: Int): Bitmap {
     return image
 }
 
+/** Shown in the place of a photo whose file is missing or damaged. The export never uses it. */
+fun unreadable(): Bitmap = Bitmap.createBitmap(600,750,Bitmap.Config.ARGB_8888).also { image ->
+    val c = Canvas(image)
+    c.drawColor(0xff77777b.toInt())
+    val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xffc4c4c8.toInt(); strokeWidth = 12f; style = Paint.Style.STROKE }
+    c.drawRect(6f,6f,594f,744f,p)
+    c.drawLine(0f,0f,600f,750f,p)
+    c.drawLine(600f,0f,0f,750f,p)
+}
+
 fun interface RenderEngine {
     fun draw(canvas: Canvas, width: Float, scene: Scene, page: Int, image: (Int) -> Bitmap)
 }

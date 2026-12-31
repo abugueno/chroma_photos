@@ -9,6 +9,9 @@ import java.util.zip.*
 import org.json.JSONArray
 import org.json.JSONObject
 
+/** A project read from a backup. The name is blank if it had none. */
+data class Restored(val album:Album,val draft:Draft,val page:Int,val name:String)
+
 enum class GalleryAction { STAR, UNSTAR, DELETE, RECOVER, PURGE }
 
 class Projects internal constructor(private val context: Context, private val now: () -> Long = System::currentTimeMillis) {
@@ -81,6 +84,7 @@ class Projects internal constructor(private val context: Context, private val no
                                 out.write(buffer,0,count)
                             }
                         }
+                        out.fd.sync()
                     }
                 }
                 Uri.fromFile(file)
@@ -211,12 +215,12 @@ class Projects internal constructor(private val context: Context, private val no
             for (i in 0 until files.length()) photoKey(Uri.parse(files.getString(i)))?.let(keep::add)
         }
         val time=now()
+        // First, so that a damaged project does not keep the rest of the trash forever.
+        for (post in listOf(false,true)) for ((id,until) in documents(post).removedIds())
+            if(until<=time) purge(ProjectEntry(id,post,0,false,until=until))
         for (post in listOf(false,true)) {
             val store=documents(post)
-            for ((id,until) in store.removedIds()) {
-                if(until<=time) purge(ProjectEntry(id,post,0,false,until=until))
-                else retain(store.readRemoved(id,until))
-            }
+            for ((id,until) in store.removedIds()) retain(store.readRemoved(id,until))
             for (id in store.ids()) retain(store.read(id))
         }
         return sweepPhotos(photoRoot,keep)
@@ -259,16 +263,16 @@ class Projects internal constructor(private val context: Context, private val no
     fun entries(posts:Boolean):List<ProjectEntry> {
         migrate()
         val store=if(posts) this.posts else drafts
-        return store.ids().mapNotNull { id ->
-            val data=runCatching { JSONObject(store.read(id)) }.getOrNull() ?: return@mapNotNull null
-            entry(id,posts,data,0)
+        return store.ids().map { id ->
+            // Damaged ones are listed too, or nobody could remove them.
+            entry(id,posts,runCatching { JSONObject(store.read(id)) }.getOrNull(),0)
         }
     }
 
     private fun entry(id:Long,post:Boolean,data:JSONObject?,until:Long):ProjectEntry {
         val key=if(post) "post:$id" else id.toString()
         return ProjectEntry(id,post,data?.optInt("pages",1) ?: 0,data?.optBoolean("exported")==true,
-            library.getString("name:$key","").orEmpty(),library.getBoolean("star:$key",false),until,library.getInt("number:$key",0))
+            library.getString("name:$key","").orEmpty(),library.getBoolean("star:$key",false),until,library.getInt("number:$key",0),data==null)
     }
 
     private fun load(id:Long,post:Boolean=false):JSONObject {
@@ -290,7 +294,7 @@ class Projects internal constructor(private val context: Context, private val no
                 when {
                     uri==null -> sample(i)
                     uri.scheme=="sample" -> sample(uri.schemeSpecificPart.toInt())
-                    else -> context.decode(uri,width*2)
+                    else -> picture(uri,width*2) ?: unreadable()
                 }
             }
         }
@@ -305,8 +309,9 @@ class Projects internal constructor(private val context: Context, private val no
         }.distinct().also { require(it.size<=64) }
     }
 
-    fun backup(id: Long, destination: Uri) {
-        val data = load(id)
+    /** Returns how many photos could not be read. Their places stay empty, so that the rest can still be restored. */
+    fun backup(id: Long, destination: Uri): Int {
+        val data = load(id).put("name",library.getString("name:$id","").orEmpty())
         val files = data.getJSONArray("files")
         val sources = List(files.length()) { Uri.parse(files.getString(it)) }
         val root = photoRoot.canonicalPath + "/"
@@ -329,14 +334,15 @@ class Projects internal constructor(private val context: Context, private val no
         require(sources.sumOf { if(it.scheme=="file") File(it.path!!).length() else 0L } + videoFiles.values.sumOf { it.length() } <= 1024L*1024*1024)
         val fonts = fontKeys(data)
         // Check every source before touching the destination.
-        require(sources.all { it.scheme!="file" || File(it.path!!).isFile } && fonts.all { ImportedFonts.file(it).isFile })
+        require(fonts.all { ImportedFonts.file(it).isFile })
+        val lost = sources.map { it.scheme=="file" && picture(it,64)==null }
         ZipOutputStream(requireNotNull(context.contentResolver.openOutputStream(destination,"wt")).buffered()).use { zip ->
             zip.putNextEntry(ZipEntry("project.json"))
             zip.write(manifest)
             sources.forEachIndexed { i,uri ->
                 if(uri.scheme=="file") {
                     zip.putNextEntry(ZipEntry(files.getString(i)))
-                    File(uri.path!!).inputStream().use { it.copyTo(zip) }
+                    if(!lost[i]) File(uri.path!!).inputStream().use { it.copyTo(zip) }
                 }
             }
             videoFiles.toSortedMap().forEach { (page,file) ->
@@ -349,10 +355,11 @@ class Projects internal constructor(private val context: Context, private val no
             }
             zip.putNextEntry(ZipEntry("complete"))
         }
+        return lost.count { it }
     }
 
     // Only extract numbered assets into a fresh private directory. Never use an archive path on disk.
-    fun restore(source: Uri): Triple<Album,Draft,Int> {
+    fun restore(source: Uri): Restored {
         val dir = File(photoRoot,java.util.UUID.randomUUID().toString())
         check(dir.mkdirs())
         try {
@@ -384,13 +391,13 @@ class Projects internal constructor(private val context: Context, private val no
                     require(zip.nextEntry?.name==name)
                     val svg=name.endsWith(".svg")
                     val file=File(dir,if(svg) "$i.svg" else "$i")
-                    remaining-=file.outputStream().use { extract(it,if(svg) minOf(remaining,MAX_SVG_BYTES.toLong()) else remaining) }
+                    remaining-=file.outputStream().use { out -> extract(out,if(svg) minOf(remaining,MAX_SVG_BYTES.toLong()) else remaining).also { out.fd.sync() } }
                     files.put(i,Uri.fromFile(file).toString())
                 }
                 val videos=decodeVideos(json).toSortedMap().mapValues { (page,clip) ->
                     require(clip.source=="video/$page" && zip.nextEntry?.name==clip.source)
                     val file=File(dir,"clip-$page")
-                    remaining-=file.outputStream().use { extract(it,minOf(remaining,MAX_VIDEO_BYTES)) }
+                    remaining-=file.outputStream().use { out -> extract(out,minOf(remaining,MAX_VIDEO_BYTES)).also { out.fd.sync() } }
                     val actual=context.inspectVideo(Uri.fromFile(file))
                     require(clip.endMs<=actual.durationMs)
                     actual.copy(startMs=clip.startMs,endMs=clip.endMs,muted=clip.muted,layer=clip.layer)
@@ -413,7 +420,7 @@ class Projects internal constructor(private val context: Context, private val no
                 require(node.x.isFinite() && node.y.isFinite() && node.tilt.isFinite())
                 require(node.zoom.isFinite() && node.zoom>0 && node.panX.isFinite() && node.panY.isFinite())
             }
-            return loaded
+            return Restored(loaded.first,loaded.second,loaded.third,data.optString("name").trim().take(60))
         } catch(e:Exception) {
             dir.deleteRecursively()
             throw e
@@ -424,17 +431,22 @@ class Projects internal constructor(private val context: Context, private val no
 
     fun open(id: Long) = parse(load(id))
 
+    // Null when the file is missing or damaged. Running out of memory is not that, so it is not caught.
+    private fun picture(uri:Uri,limit:Int):Bitmap? = try { context.decode(uri,limit) }
+        catch(e:Exception) { android.util.Log.w("CHROMA","Foto ilegible",e); null }
+
     private fun parse(data:JSONObject,metadataOnly:Boolean=false): Triple<Album,Draft,Int> {
         require(data.getInt("version") in 1..2)
         val files = data.getJSONArray("files")
         val uris = List(files.length()) { Uri.parse(files.getString(it)) }
+        var lost = 0
         val album = if(metadataOnly) Album(emptyList(),uris,List(if(uris.isEmpty()) 6 else uris.size) {
             Photo(it,1f,0)
         }) else Album(when {
             data.optBoolean("empty") -> emptyList()
             uris.isEmpty() -> List(6,::sample)
-            else -> uris.map { if(it.scheme=="sample") sample(it.schemeSpecificPart.toInt()) else context.decode(it,900) }
-        },uris)
+            else -> uris.map { if(it.scheme=="sample") sample(it.schemeSpecificPart.toInt()) else picture(it,900) ?: unreadable().also { lost++ } }
+        },uris).copy(lost=lost)
         val layers = data.getJSONArray("layers")
         val nodes = List(layers.length()) { index ->
             val a = layers.getJSONArray(index)

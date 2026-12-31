@@ -70,7 +70,7 @@ fun EditorDialogs(editor:Editor):Unit = with<Editor,Unit>(editor) {
         videoPicker.launch(PickVisualMediaRequest(PickVisualMedia.VideoOnly))
     }
     var pendingTemplate by rememberSaveable { mutableStateOf<String?>(null) }
-    fun createTemplate(preset:Preset,resources:Album) {
+    suspend fun createTemplate(preset:Preset,resources:Album) {
         vm.create(resources,preset.build(resources.photos,scene.format).copy(mode=scene.mode))
         message(R.string.new_project_named,vm.text(preset.title))
     }
@@ -95,8 +95,10 @@ fun EditorDialogs(editor:Editor):Unit = with<Editor,Unit>(editor) {
     }
     vm.reference?.let { (bitmap,analysis) ->
         ReferencePicker(bitmap,analysis,album,scene.format,scene.pages,{vm.reference=null}) { design ->
-            vm.create(album,design.copy(mode=scene.mode))
-            message(R.string.project_from_reference)
+            vm.work {
+                vm.create(album,design.copy(mode=scene.mode))
+                message(R.string.project_from_reference)
+            }
         }
     }
     // After a process restart the selection is gone but the open dialog is restored.
@@ -145,7 +147,6 @@ fun EditorDialogs(editor:Editor):Unit = with<Editor,Unit>(editor) {
             if(resource.category==ResourceCategory.TEMPLATE) {
                 close()
                 vm.work {
-                    vm.persist()
                     vm.create(album,resource.newTemplate(scene.format,scene.mode))
                     message(R.string.new_project_named,vm.text(resource.title))
                 }
@@ -165,10 +166,10 @@ fun EditorDialogs(editor:Editor):Unit = with<Editor,Unit>(editor) {
             if(album.images.isEmpty()) {
                 pendingTemplate=preset
                 templatePhotos.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
-            } else if(preset.startsWith("custom:")) {
-                val design=store.layout(preset.removePrefix("custom:"),album.photos)
-                vm.create(album,design)
-            } else createTemplate(Preset.valueOf(preset),album)
+            } else vm.work {
+                if(preset.startsWith("custom:")) vm.create(album,store.layout(preset.removePrefix("custom:"),album.photos))
+                else createTemplate(Preset.valueOf(preset),album)
+            }
         }
         "slot" -> if(node!=null && node.isPhotoSlot && editable) {
             ProjectPhotos(album,scene,vm.page,::close,{

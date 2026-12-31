@@ -22,7 +22,9 @@ import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.*
 import kotlinx.coroutines.*
 
-data class ProjectEntry(val id:Long,val post:Boolean,val pages:Int,val exported:Boolean,val name:String="",val favorite:Boolean=false,val until:Long=0L,val number:Int=0) : java.io.Serializable {
+data class ProjectEntry(val id:Long,val post:Boolean,val pages:Int,val exported:Boolean,val name:String="",val favorite:Boolean=false,val until:Long=0L,val number:Int=0,
+    /** Its file cannot be read. It can only be moved to the trash. */
+    val damaged:Boolean=false) : java.io.Serializable {
     /** The name given by the user or the draft number, or null for posts and older drafts without a name. */
     fun title(resources:android.content.res.Resources):String? = name.ifBlank {
         if(number>0) resources.getString(R.string.draft_number,number) else null
@@ -170,7 +172,7 @@ fun ProjectGallery(store:Projects,current:Long,close:()->Unit,choose:(ProjectEnt
                                     .combinedClickable(enabled=!busy && !saving,
                                         onLongClickLabel=stringResource(R.string.select),
                                         onLongClick={ toggle(entry) },
-                                        onClick={if(selecting) toggle(entry) else selected=entry})) {
+                                        onClick={if(selecting) toggle(entry) else if(entry.damaged) editing=entry else selected=entry})) {
                                     Column {
                                         Box {
                                             Cover(store,entry,0,false,Modifier.fillMaxWidth().aspectRatio(1f))
@@ -185,6 +187,7 @@ fun ProjectGallery(store:Projects,current:Long,close:()->Unit,choose:(ProjectEnt
                                         }
                                         Column(Modifier.padding(10.dp)) {
                                             val label=when {
+                                                entry.damaged -> stringResource(R.string.label_damaged)
                                                 entry.exported -> stringResource(R.string.label_exported)
                                                 entry.post -> stringResource(R.string.label_saved)
                                                 entry.id==current -> stringResource(R.string.label_current)
@@ -195,7 +198,7 @@ fun ProjectGallery(store:Projects,current:Long,close:()->Unit,choose:(ProjectEnt
                                                     Modifier.weight(1f),fontSize=13.sp,color=skin.accent,maxLines=2)
                                                 if(!selecting) TextButton(onClick={editing=entry},contentPadding=PaddingValues(0.dp),modifier=Modifier.width(48.dp).described(R.string.organize)){ Text("•••") }
                                             }
-                                            Text(pluralStringResource(R.plurals.page_count_short,entry.pages,entry.pages)+" · $label",fontSize=11.sp)
+                                            Text(if(entry.damaged) label else pluralStringResource(R.plurals.page_count_short,entry.pages,entry.pages)+" · $label",fontSize=11.sp)
                                             Text(entry.date,fontSize=11.sp)
                                         }
                                     }
@@ -247,6 +250,7 @@ fun ProjectGallery(store:Projects,current:Long,close:()->Unit,choose:(ProjectEnt
                 text={
                     if(deleting) Text(stringResource(R.string.move_to_trash_note))
                     else Column {
+                        if(entry.damaged) Text(stringResource(R.string.damaged_note),Modifier.padding(bottom=8.dp))
                         OutlinedTextField(name,{name=it.take(60)},singleLine=true,label={Text(stringResource(R.string.name))})
                         TextButton(onClick={favorite=!favorite}) { Text(if(favorite) stringResource(R.string.star_favorite) else stringResource(R.string.star_add_favorite)) }
                         TextButton(onClick={deleting=true}) { Text(stringResource(R.string.move_to_trash)) }

@@ -376,6 +376,8 @@
     <string name="label_exported">Exportado</string>
     <string name="label_saved">Guardado</string>
     <string name="label_current">Actual</string>
+    <string name="label_damaged">Dañado</string>
+    <string name="damaged_note">El archivo de este proyecto está dañado y no se puede abrir. Puedes moverlo a la papelera.</string>
     <string name="organize">Organizar</string>
     <string name="star_favorites">★ Favoritos</string>
     <string name="trash_count">Papelera (%1$d)</string>
@@ -480,6 +482,16 @@
         <item quantity="one">%1$d archivo guardado</item>
         <item quantity="many">%1$d archivos guardados</item>
         <item quantity="other">%1$d archivos guardados</item>
+    </plurals>
+    <plurals name="photos_unreadable">
+        <item quantity="one">No se pudo leer %1$d foto. En su lugar ves un recuadro gris.</item>
+        <item quantity="many">No se pudieron leer %1$d fotos. En su lugar ves recuadros grises.</item>
+        <item quantity="other">No se pudieron leer %1$d fotos. En su lugar ves recuadros grises.</item>
+    </plurals>
+    <plurals name="backup_incomplete">
+        <item quantity="one">Respaldo guardado sin %1$d foto que no se pudo leer</item>
+        <item quantity="many">Respaldo guardado sin %1$d fotos que no se pudieron leer</item>
+        <item quantity="other">Respaldo guardado sin %1$d fotos que no se pudieron leer</item>
     </plurals>
     <plurals name="photo_uses">
         <item quantity="one">%1$d uso</item>

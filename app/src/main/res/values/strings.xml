@@ -376,6 +376,8 @@
     <string name="label_exported">Exported</string>
     <string name="label_saved">Saved</string>
     <string name="label_current">Current</string>
+    <string name="label_damaged">Damaged</string>
+    <string name="damaged_note">This project’s file is damaged and can’t be opened. You can move it to the trash.</string>
     <string name="organize">Organize</string>
     <string name="star_favorites">★ Favorites</string>
     <string name="trash_count">Trash (%1$d)</string>
@@ -477,6 +479,14 @@
     <plurals name="files_saved">
         <item quantity="one">%1$d file saved</item>
         <item quantity="other">%1$d files saved</item>
+    </plurals>
+    <plurals name="photos_unreadable">
+        <item quantity="one">%1$d photo couldn’t be read. A gray box takes its place.</item>
+        <item quantity="other">%1$d photos couldn’t be read. Gray boxes take their place.</item>
+    </plurals>
+    <plurals name="backup_incomplete">
+        <item quantity="one">Backup saved without %1$d photo that couldn’t be read</item>
+        <item quantity="other">Backup saved without %1$d photos that couldn’t be read</item>
     </plurals>
     <plurals name="photo_uses">
         <item quantity="one">Used %1$d time</item>

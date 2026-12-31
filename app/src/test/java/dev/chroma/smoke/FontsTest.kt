@@ -54,6 +54,6 @@ class FontsTest {
         val restored=store.restore(zip)
         assertTrue(ImportedFonts.file(key).isFile)
         assertNotNull(ImportedFonts[key])
-        assertEquals(key,restored.second.scene.nodes.single().typeKey)
+        assertEquals(key,restored.draft.scene.nodes.single().typeKey)
     }
 }

@@ -105,8 +105,7 @@ fun Workspace(vm: Studio) {
         restore={library=false;restore.launch(arrayOf("application/zip","application/x-zip-compressed"))},
         duplicate={
             library=false
-            vm.activate(vm.store.newDraft(),Triple(requireNotNull(album),requireNotNull(draft),vm.page))
-            vm.message(R.string.copy_created)
+            vm.duplicate()
         })
     vm.opening?.let { title ->
         androidx.activity.compose.BackHandler { }
@@ -120,7 +119,7 @@ fun Workspace(vm: Studio) {
     }
     if(create) NewStudio({create=false}) { format,pages,mode ->
         create=false
-        vm.create(Album(emptyList(),emptyList()),Scene(pages,0xfffffcf4.toInt(),emptyList(),0,format,free=true,mode=mode))
+        vm.work(true) { vm.create(Album(emptyList(),emptyList()),Scene(pages,0xfffffcf4.toInt(),emptyList(),0,format,free=true,mode=mode)) }
     }
     if(draft==null || album==null) {
         Scaffold(snackbarHost={SnackbarHost(snackbar)},containerColor=skin.bg) { padding ->
