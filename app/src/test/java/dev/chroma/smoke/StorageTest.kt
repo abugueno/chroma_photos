@@ -345,6 +345,62 @@ class StorageTest {
         return Uri.fromFile(copy)
     }
 
+    @Test fun aBackupThatFailsHalfwayKeepsTheOlderFile() {
+        val clip = File(File(context.filesDir,"photos/half").apply { mkdirs() },"clip").apply { writeBytes(ByteArray(5000)) }
+        val scene = Scene(1,7,emptyList(),0,Format.STORY,mode=ProjectMode.STORY,
+            videos=mapOf(0 to VideoClip(Uri.fromFile(clip).toString(),9000,1f,false)))
+        store.save(60,Album(emptyList(),emptyList(),emptyList()),Draft(scene,0,0),0)
+        val zip = File(context.cacheDir,"older.zip")
+        store.backup(60,Uri.fromFile(zip))
+        val older = zip.readBytes()
+        assertTrue(clip.setReadable(false))
+        try { assertThrows(java.io.IOException::class.java) { store.backup(60,Uri.fromFile(zip)) } }
+        finally { clip.setReadable(true) }
+        assertArrayEquals(older,zip.readBytes())
+        assertTrue(context.cacheDir.list()!!.none { it.startsWith("chroma-backup-") })
+        store.backup(60,Uri.fromFile(zip))
+        java.util.zip.ZipFile(zip).use { assertNotNull("it can be replaced later",it.getEntry("complete")) }
+    }
+
+    @Test fun aProjectOverTheLimitSaysSoAndKeepsTheOlderFile() {
+        val album = store.importAlbum(listOf(picture("big")))
+        store.save(61,album,design(album),0)
+        java.io.RandomAccessFile(album.uris[0].path!!,"rw").use { it.setLength(MAX_BACKUP_BYTES+1) }
+        val zip = File(context.cacheDir,"limit.zip").apply { writeText("older") }
+        assertThrows(BackupTooBig::class.java) { store.backup(61,Uri.fromFile(zip)) }
+        assertEquals("older",zip.readText())
+        File(album.uris[0].path!!).delete()
+    }
+
+    @Test fun aFullDestinationIsReportedAsLackOfSpace() {
+        val album = store.importAlbum(listOf(picture("full")))
+        store.save(62,album,design(album),0)
+        val destination = Uri.parse("content://full/backup.zip")
+        org.robolectric.Shadows.shadowOf(context.contentResolver).registerOutputStream(destination,object:java.io.OutputStream() {
+            override fun write(b:Int):Unit = throw java.io.IOException("write failed: ENOSPC (No space left on device)")
+        })
+        assertThrows(BackupNoSpace::class.java) { store.backup(62,destination) }
+    }
+
+    @Test fun aBackupWithEndlessListsIsRejected() {
+        val zip = File(context.cacheDir,"deep.zip")
+        java.util.zip.ZipOutputStream(zip.outputStream()).use {
+            it.putNextEntry(java.util.zip.ZipEntry("project.json"))
+            it.write(("{\"a\":"+"[".repeat(100_000)).toByteArray())
+        }
+        val before = File(context.filesDir,"photos").list().orEmpty().size
+        assertThrows(IllegalArgumentException::class.java) { store.restore(Uri.fromFile(zip)) }
+        assertEquals(before,File(context.filesDir,"photos").list().orEmpty().size)
+    }
+
+    @Test fun leftoversOfAnInterruptedExportAreRemoved() {
+        val left = File(context.cacheDir,"chroma-export-1.mp4").apply { writeText("x") }
+        val other = File(context.cacheDir,"other").apply { writeText("x") }
+        store.clearTemporary()
+        assertFalse(left.exists())
+        assertTrue(other.exists())
+    }
+
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Test fun aBackupThatCannotBeDrawnIsRejected() {
         val album = store.importAlbum(listOf(picture("a")))

@@ -86,7 +86,7 @@ fun Workspace(vm: Studio) {
     var exportProject by rememberSaveable { mutableLongStateOf(-1L) }
     var exportPage by rememberSaveable { mutableStateOf<Int?>(null) }
     val tree = rememberLauncherForActivityResult(OpenDocumentTree()) { folder ->
-        if(folder!=null && exportProject==vm.project) vm.export(folder,exportPage)
+        if(folder!=null) vm.export(folder,exportPage,exportProject)
     }
     val backup = rememberLauncherForActivityResult(CreateDocument("application/zip")) { if (it != null) vm.backup(it) }
     val restore = rememberLauncherForActivityResult(OpenDocument()) { if (it != null) vm.restore(it) }
@@ -239,9 +239,15 @@ private fun EditorScreen(editor:Editor,snackbar:SnackbarHostState,automatic:()->
         val insert=rememberLauncherForActivityResult(PickVisualMedia()) { insertResource(it,false) }
         val vectorPicker=rememberLauncherForActivityResult(OpenDocument()) { insertResource(it,true) }
         EditorDialogs(editor)
+        // As newer Android versions do. On older ones Back closed the screen and cancelled the work.
+        val activity=androidx.activity.compose.LocalActivity.current
+        BackHandler(enabled=busy) { activity?.moveTaskToBack(true) }
         BackHandler(enabled=panel!="" || node!=null) {
             if(panel!="") panel="" else if(crop) cropTarget=-1 else clear()
         }
+        // The progress card covers the editor, so Back has nothing to close there.
+        BackHandler(enabled=vm.exportProgress!=null) { activity?.moveTaskToBack(true) }
+        if(vm.exportProgress!=null) activity?.window?.let { KeepScreenOn(it) }
         DisposableEffect(panel) { onDispose { stripDrag=null } }
         val visible=frame()
         val preview=previewImages(album,scene,visible.first,visible.last-visible.first+1,index,visible.unit>visible.w || crop)
@@ -325,6 +331,16 @@ private fun EditorScreen(editor:Editor,snackbar:SnackbarHostState,automatic:()->
                 }
             }
         }
+    }
+}
+
+// Once the screen turns off, Android may pause a long export. It is set on the window and not on a view, because
+// leaving the app and coming back made the flag of a view stay forever.
+@Composable
+private fun KeepScreenOn(window:android.view.Window) {
+    DisposableEffect(window) {
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        onDispose { window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
     }
 }
 

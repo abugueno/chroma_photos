@@ -18,13 +18,7 @@ internal class PageExportFailure(val progress:ExportProgress,val stage:ExportSta
         return when {
             error is UnsupportedHdrVideo -> R.string.hdr_unsupported
             error is OutOfMemoryError -> R.string.export_memory
-            generateSequence(error) { it.cause }.take(12).any {
-                (it is ErrnoException && it.errno==OsConstants.ENOSPC) ||
-                    it.message?.let { message ->
-                        message.contains("ENOSPC",ignoreCase=true) ||
-                            message.contains("No space left on device",ignoreCase=true)
-                    }==true
-            } -> R.string.export_no_space
+            error?.isFullPhone()==true -> R.string.export_no_space
             stage==ExportStage.CHECK -> R.string.export_source
             // From Android 10 the app chooses the folder.
             stage==ExportStage.SAVE -> if(Build.VERSION.SDK_INT>=29) R.string.export_save else R.string.export_save_folder
@@ -32,6 +26,14 @@ internal class PageExportFailure(val progress:ExportProgress,val stage:ExportSta
             else -> R.string.export_image_render
         }
     }
+}
+
+internal fun Throwable.isFullPhone()=generateSequence(this) { it.cause }.take(12).any {
+    (it is ErrnoException && it.errno==OsConstants.ENOSPC) ||
+        it.message?.let { message ->
+            message.contains("ENOSPC",ignoreCase=true) ||
+                message.contains("No space left on device",ignoreCase=true)
+        }==true
 }
 
 internal inline fun <T> ExportProgress.atStage(stage:ExportStage,action:()->T):T {
