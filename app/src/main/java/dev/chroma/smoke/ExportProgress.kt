@@ -1,5 +1,6 @@
 package dev.chroma.smoke
 
+import android.os.Build
 import android.system.ErrnoException
 import android.system.OsConstants
 import kotlinx.coroutines.CancellationException
@@ -25,7 +26,8 @@ internal class PageExportFailure(val progress:ExportProgress,val stage:ExportSta
                     }==true
             } -> R.string.export_no_space
             stage==ExportStage.CHECK -> R.string.export_source
-            stage==ExportStage.SAVE -> R.string.export_save
+            // From Android 10 the app chooses the folder.
+            stage==ExportStage.SAVE -> if(Build.VERSION.SDK_INT>=29) R.string.export_save else R.string.export_save_folder
             progress.video -> R.string.export_video_render
             else -> R.string.export_image_render
         }

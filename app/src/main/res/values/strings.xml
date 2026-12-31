@@ -68,7 +68,8 @@
     <string name="export_no_space">Free up space and try again.</string>
     <string name="export_memory">The phone ran out of memory.</string>
     <string name="export_source">Check that the video can be opened.</string>
-    <string name="export_save">Check the destination folder and available space.</string>
+    <string name="export_save">Check the available space and try again.</string>
+    <string name="export_save_folder">Check the destination folder and available space.</string>
     <string name="export_video_render">Check the video in Preview and try again.</string>
     <string name="export_image_render">Check the photos and layers on this page.</string>
     <string name="cancel_export">Cancel export</string>

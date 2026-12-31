@@ -310,13 +310,17 @@ private fun EditorScreen(editor:Editor,snackbar:SnackbarHostState,automatic:()->
             if(busy) Box(Modifier.fillMaxSize().clickable { },contentAlignment=Alignment.Center) {
                 val progress=vm.exportProgress
                 if(progress==null) CircularProgressIndicator()
-                else Surface(shape=androidx.compose.foundation.shape.RoundedCornerShape(20.dp)) {
+                else Surface(shape=androidx.compose.foundation.shape.RoundedCornerShape(20.dp),shadowElevation=3.dp) {
                     Column(Modifier.widthIn(max=300.dp).padding(20.dp),
                         horizontalAlignment=Alignment.CenterHorizontally,
                         verticalArrangement=Arrangement.spacedBy(12.dp)) {
                         Text(stringResource(R.string.export_progress_page,progress.page+1,progress.format))
-                        LinearProgressIndicator(progress={progress.completed.toFloat()/progress.total},Modifier.fillMaxWidth())
-                        Text(stringResource(R.string.export_progress_count,progress.completed,progress.total))
+                        // With one page there is nothing to count, and an empty bar looks stopped.
+                        if(progress.total==1) LinearProgressIndicator(Modifier.fillMaxWidth())
+                        else {
+                            LinearProgressIndicator(progress={progress.completed.toFloat()/progress.total},Modifier.fillMaxWidth())
+                            Text(stringResource(R.string.export_progress_count,progress.completed,progress.total))
+                        }
                         MainButton(onClick=vm::cancelExport) { Text(stringResource(R.string.cancel_export)) }
                     }
                 }

@@ -101,7 +101,7 @@ internal fun rememberVideoPosters(scene:Scene,visible:IntRange):Map<Int,Bitmap?>
     val requests=scene.posterRequests(visible)
     val artwork by produceState(emptyMap<PosterKey,VideoPoster>(),requests,cache) {
         val clips=requests.entries.associate { (page,key) -> key to scene.videos.getValue(page) }
-        val visiblePosters=clips.keys.mapNotNull { key -> cache[key]?.let { key to it } }.toMap().toMutableMap()
+        val visiblePosters=clips.keys.mapNotNull { key -> (cache[key] ?: value[key])?.let { key to it } }.toMap().toMutableMap()
         value=visiblePosters.toMap()
         for((key,clip) in clips) {
             if(key in visiblePosters) continue

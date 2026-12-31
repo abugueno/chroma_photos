@@ -68,7 +68,8 @@
     <string name="export_no_space">Libera espacio y vuelve a intentarlo.</string>
     <string name="export_memory">El teléfono se quedó sin memoria.</string>
     <string name="export_source">Comprueba que el video pueda abrirse.</string>
-    <string name="export_save">Comprueba la carpeta de destino y el espacio disponible.</string>
+    <string name="export_save">Comprueba el espacio disponible y vuelve a intentarlo.</string>
+    <string name="export_save_folder">Comprueba la carpeta de destino y el espacio disponible.</string>
     <string name="export_video_render">Revisa el video en Vista previa y vuelve a intentarlo.</string>
     <string name="export_image_render">Revisa las fotos y las capas de esta página.</string>
     <string name="cancel_export">Cancelar exportación</string>

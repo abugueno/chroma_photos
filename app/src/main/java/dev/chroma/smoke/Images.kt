@@ -244,6 +244,13 @@ internal fun Scene.inkOver(layer:Node,page:Int,image:(Int)->Bitmap):Int {
     } finally { sample.recycle() }
 }
 
+/** Writes the bytes itself: when compress() writes them, Android hides the reason of a failure, such as a full phone. */
+internal fun Bitmap.writeJpeg(output:java.io.OutputStream) {
+    val bytes=java.io.ByteArrayOutputStream()
+    check(compress(Bitmap.CompressFormat.JPEG,95,bytes))
+    bytes.writeTo(output)
+}
+
 /** Saves the pages and returns their files in page order. */
 @androidx.media3.common.util.UnstableApi
 internal suspend fun Context.export(design: Scene, folder: Uri?, pageIndex:Int?=null,
@@ -279,7 +286,7 @@ internal suspend fun Context.export(design: Scene, folder: Uri?, pageIndex:Int?=
                         val bitmap=result ?: Bitmap.createBitmap(scene.format.widthPx,scene.format.heightPx,
                             Bitmap.Config.ARGB_8888).also { result=it }
                         renderer.draw(Canvas(bitmap),bitmap.width.toFloat(),scene,page,image)
-                        temp.outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.JPEG,95,it)) }
+                        temp.outputStream().use { bitmap.writeJpeg(it) }
                         val time=stamp.format(java.util.Date(taken))
                         ExifInterface(temp.absolutePath).apply {
                             setAttribute(ExifInterface.TAG_DATETIME_ORIGINAL,time)
