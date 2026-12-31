@@ -417,10 +417,9 @@ class Projects internal constructor(private val context: Context, private val no
             for(node in loaded.second.scene.nodes) {
                 require(node.kind!=Kind.PHOTO || node.photo.id in loaded.first.images.indices)
                 require(node.kind!=Kind.TEXT || node.font in Lettering.entries.indices)
-                require(node.w>0 && node.h>0 && node.w<=64 && node.h<=64)
-                require(node.x.isFinite() && node.y.isFinite() && node.tilt.isFinite())
-                require(node.zoom.isFinite() && node.zoom>0 && node.panX.isFinite() && node.panY.isFinite())
+                require(node.inRange())
             }
+            loaded.second.scene.tryDrawing(loaded.first.images::get)
             return Restored(loaded.first,loaded.second,loaded.third,data.optString("name").trim().take(60))
         } catch(e:Exception) {
             dir.deleteRecursively()

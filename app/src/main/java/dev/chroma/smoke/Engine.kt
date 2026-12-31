@@ -60,6 +60,14 @@ data class Node(val photo: Photo, val x: Float, val y: Float, val w: Float, val 
         y = (y + dy).coerceIn(-h * .85f, format.height - h * .15f)
     )
 }
+
+/** Limits for restored layers, wider than what the editor makes. A thinner or farther layer is lost in float rounding. */
+internal fun Node.inRange() = min(w,h)>=1e-5f && max(w,h)<=64f && abs(x)<=100f && abs(y)<=100f && abs(tilt)<=1e5f &&
+    zoom in .1f..16f && abs(panX)<=1f && abs(panY)<=1f && abs(clipMin)<=1000f && abs(clipMax)<=1000f &&
+    listOf(strength,grain,vignette,leak,opacity,finish.shadow,finish.border,finish.radius).all { it in 0f..1f } &&
+    listOf(finish.exposure,finish.contrast,finish.warmth).all { it in -1f..1f } &&
+    (manual==null || abs(manual.x)<=100f && abs(manual.y)<=100f)
+
 enum class ProjectMode { CAROUSEL, STORY }
 
 data class Scene(val pages: Int, val background: Int, val nodes: List<Node>, val seed: Int, val format: Format, val collage: Boolean = false, val strip: Boolean = false, val free: Boolean = false,

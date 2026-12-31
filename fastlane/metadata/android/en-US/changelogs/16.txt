@@ -4,3 +4,5 @@
 • A project with a damaged photo can now be opened and backed up
 • Backups keep the project’s name
 • With no free space, starting another project no longer discards your last change
+• A damaged SVG or backup no longer closes the app
+• Art direction no longer fails on long series

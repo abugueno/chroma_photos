@@ -237,6 +237,15 @@ val renderer = RenderEngine { canvas, width, scene, page, image ->
     canvas.restore()
 }
 
+/** Draws every page in small, hidden layers included, and throws if one cannot be drawn. */
+internal fun Scene.tryDrawing(image:(Int)->Bitmap) {
+    val side=32
+    val shown=copy(nodes=nodes.map { it.copy(hidden=false) })
+    val sample=Bitmap.createBitmap(side,ceil(side*format.height).toInt(),Bitmap.Config.ARGB_8888)
+    try { repeat(pages) { drawVideoPage(Canvas(sample),side.toFloat(),shown,it,null,image) } }
+    finally { sample.recycle() }
+}
+
 /** Ink that reads well over whatever is already drawn where the layer will go, not only over the page color. */
 internal fun Scene.inkOver(layer:Node,page:Int,image:(Int)->Bitmap):Int {
     val side=64

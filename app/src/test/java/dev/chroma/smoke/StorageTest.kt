@@ -11,6 +11,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 class StorageTest {
@@ -326,5 +327,73 @@ class StorageTest {
         val zip = Uri.fromFile(File(context.cacheDir,"named.zip"))
         store.backup(60,zip)
         assertEquals("Lisboa",store.restore(zip).name)
+    }
+
+    /** Copies a backup after changing its project data. */
+    private fun altered(zip: Uri, change: (org.json.JSONObject) -> Unit): Uri {
+        val copy = File(context.cacheDir,"altered.zip")
+        java.util.zip.ZipInputStream(File(zip.path!!).inputStream()).use { from ->
+            java.util.zip.ZipOutputStream(copy.outputStream()).use { to ->
+                generateSequence { from.nextEntry }.forEach { item ->
+                    to.putNextEntry(java.util.zip.ZipEntry(item.name))
+                    val bytes = from.readBytes()
+                    to.write(if(item.name!="project.json") bytes else
+                        org.json.JSONObject(String(bytes)).also(change).toString().toByteArray())
+                }
+            }
+        }
+        return Uri.fromFile(copy)
+    }
+
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test fun aBackupThatCannotBeDrawnIsRejected() {
+        val album = store.importAlbum(listOf(picture("a")))
+        store.save(50,album,Draft(Scene(2,7,listOf(Node(album.photos[0],.1f,.1f,.4f,.3f)),0,Format.SQUARE),0,0),0)
+        val zip = Uri.fromFile(File(context.cacheDir,"whole.zip"))
+        store.backup(50,zip)
+        val before = files()
+        fun broken(vararg values: Pair<Int,Any>) = altered(zip) { data ->
+            val layer = data.getJSONArray("layers").getJSONArray(0)
+            values.forEach { (field,value) -> layer.put(field,value) }
+        }
+        // Positions in the saved layer: 1 to 5 are x, y, w, h and zoom, 17 is the light leak and 26 hides it.
+        val cases = listOf(arrayOf<Pair<Int,Any>>(3 to 1e-9,17 to 1),arrayOf(3 to 1e-9,17 to 1,26 to true),
+            arrayOf(4 to 1e-9),arrayOf(3 to 65),arrayOf(1 to 1e9),arrayOf(2 to "NaN"),arrayOf(5 to 1e9),arrayOf(8 to 3),
+            arrayOf(10 to 1e30),arrayOf(14 to "NaN"),arrayOf(17 to 2),arrayOf(25 to -1),arrayOf(32 to "NaN"),
+            arrayOf(30 to org.json.JSONArray(listOf("NaN"))))
+        for(case in cases) assertThrows(case.joinToString(),IllegalArgumentException::class.java) { store.restore(broken(*case)) }
+        assertEquals("nothing is left behind",before,files())
+        store.restore(broken())
+    }
+
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test fun aRichBackupStillRestores() {
+        val svg = File(context.cacheDir,"art.svg").apply { writeText("""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><circle cx="4" cy="4" r="4"/></svg>""") }
+        val photo = store.importAlbum(listOf(picture("a")))
+        val album = Album(photo.images+store.importAlbum(listOf(Uri.fromFile(svg)),true).images,
+            photo.uris+store.importAlbum(listOf(Uri.fromFile(svg)),true).uris)
+        val node = Node(album.photos[0],.1f,.1f,.4f,.3f,zoom=4f,turns=3,panX=-1f,panY=1f,look=Look.MONO,strength=.5f,
+            grain=1f,vignette=1f,leak=1f,opacity=.5f,manual=Focus(.2f,1f),finish=Finish(-1f,1f,-1f,1f,1f,1f,8))
+        val nodes = Frame.entries.map { node.copy(frame=it,tilt=1085f) }+Cut.entries.map { node.copy(cut=it) }+listOf(
+            node.copy(photo=album.photos[1],x=-.3f,w=12f,h=6f),
+            // A small layer inside a group that was made much smaller.
+            node.copy(w=.00025f,h=.0001f,group=1),
+            node.copy(x=2.5f,hidden=true,opacity=0f), node.copy(x=-60f,w=64f),
+            node.copy(clipMin=.1f,clipMax=.3f,contour=listOf(Vertex(.1f,.1f),Vertex(.9f,.2f),Vertex(.5f,.9f))),
+            node.copy(photo=graphic,kind=Kind.TEXT,text="ñ\nHola",font=Lettering.entries.lastIndex),
+            node.copy(photo=graphic,kind=Kind.PAPER,font=2), node.copy(photo=graphic,kind=Kind.SLOT,typeKey="chroma.photo-slot"))
+        val scene = Scene(2,7,nodes,0,Format.STORY,free=true,backgrounds=mapOf(1 to 9)).insertResource(WinterCollection.entries.last(),1)
+        store.save(51,album,Draft(scene,4,5),1)
+        val zip = Uri.fromFile(File(context.cacheDir,"rich.zip"))
+        store.backup(51,zip)
+        val draft = store.restore(zip).draft
+        assertEquals(scene.nodes.map { it.copy(photo=graphic) },draft.scene.nodes.map { it.copy(photo=graphic) })
+        // The first versions only saved the photo, its place, the zoom and the turns.
+        val old = store.restore(altered(zip) { data ->
+            val layers = data.getJSONArray("layers")
+            for(i in 0 until layers.length()) layers.put(i,org.json.JSONArray(listOf(0,.1,.1,.4,.3,1,1)))
+        }).draft.scene.nodes
+        assertEquals(scene.nodes.size,old.size)
+        assertTrue(old.all { it.opacity==1f && it.turns==1 })
     }
 }

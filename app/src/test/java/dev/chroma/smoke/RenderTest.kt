@@ -146,4 +146,46 @@ class RenderTest {
         assertTrue((0 until 200).any { Color.red(out.getPixel(199,it))<240 })
         assertEquals(Color.WHITE,out.getPixel(100,100))
     }
+
+    private fun vector(body:String)=File(context.cacheDir,"art.svg").apply {
+        writeText("""<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 10 10">$body</svg>""")
+    }
+
+    private val shape="""<rect width="10" height="10" fill="%s"/>"""
+
+    // A fixed stack, similar to the one of a background thread on a phone.
+    private fun assertTooComplex(file:File) {
+        // Java prepares this on first use. If that happens with the stack full, it stays broken for the other tests.
+        Throwable().stackTrace
+        var failure:Throwable?=null
+        Thread(null,{ failure=runCatching { renderVector(file,40) }.exceptionOrNull() },"svg",512L*1024).apply { start(); join() }
+        assertTrue("$failure",failure is IllegalArgumentException && failure?.cause is StackOverflowError)
+    }
+
+    @Test fun aLoopOfGradientsFailsLikeAnyOtherBadFile() {
+        val loop=listOf("a" to "b","b" to "c","c" to "b").joinToString("") { (id,next) ->
+            """<linearGradient id="$id" xlink:href="#$next"/>""" }
+        assertTooComplex(vector(loop+shape.format("url(#a)")))
+    }
+
+    @Test fun thousandsOfNestedGroupsFailLikeAnyOtherBadFile() {
+        fun nested(levels:Int)=vector("<g>".repeat(levels)+shape.format("#f00")+"</g>".repeat(levels))
+        assertEquals(Color.RED,renderVector(nested(20),40).getPixel(20,20))
+        assertTooComplex(nested(5900))
+    }
+
+    @Test fun theSmallestRestoredLayersCanBeDrawnAtAnySize() {
+        val red=Bitmap.createBitmap(10,10,Bitmap.Config.ARGB_8888).apply { eraseColor(Color.RED) }
+        val node=Node(Photo(0,1f,0),11.9f,1.2f,1e-5f,1e-5f,grain=1f,vignette=1f,leak=1f,text="Hola",
+            finish=Finish(shadow=1f,border=1f,radius=1f))
+        val nodes=Frame.entries.map { node.copy(frame=it) }+Cut.entries.map { node.copy(cut=it) }+
+            Kind.entries.map { node.copy(kind=it) }+node.copy(y=-100f)+node.copy(y=100f)+node.copy(x=-52f,w=64f,y=99f)
+        assertTrue(nodes.all { it.inRange() })
+        val scene=Scene(12,0,nodes,0,Format.STORY)
+        scene.tryDrawing { red }
+        for(width in listOf(333f,1080f,3000f)) renderer.draw(Canvas(red.copy(Bitmap.Config.ARGB_8888,true)),width,scene,11) { red }
+        for(hidden in listOf(false,true)) assertThrows(IllegalArgumentException::class.java) {
+            scene.copy(nodes=listOf(node.copy(w=1e-9f,hidden=hidden))).tryDrawing { red }
+        }
+    }
 }
