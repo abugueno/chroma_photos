@@ -36,7 +36,7 @@ Ejecuta las pruebas y lint, y compila. No necesita emulador. En cada PR, GitHub 
    - Los revisores solo leen: no cambian archivos ni ramas, no comentan en GitHub y no tocan teléfonos ni emuladores.
    - Pide un veredicto claro («listo» o «corregir antes») y solo problemas comprobados, con archivo y línea. Comprueba lo que digan antes de corregir.
    - Su veredicto no basta para integrar: falta el resto del paso 5. Tampoco autoriza a publicar.
-5. Integra tu PR, sin volver a preguntar, cuando la revisión y la comprobación de GitHub están bien en su último commit y las pruebas de la tabla están hechas.
+5. Integra tu PR, sin volver a preguntar, cuando la revisión y la comprobación de GitHub están bien en su último commit y las pruebas de la tabla están hechas y salieron bien.
    - Usa `gh pr merge NÚMERO --merge --match-head-commit SHA`. `SHA` es el commit completo que se revisó. Si falla porque hay commits nuevos, se revisan primero.
    - Pregunta y espera la respuesta si falta una prueba, si incluye algo de «Lo que decide una persona» que ninguna persona ha aprobado o si te han pedido esperar.
    - Al terminar, di qué se integró y qué quedó sin comprobar.
