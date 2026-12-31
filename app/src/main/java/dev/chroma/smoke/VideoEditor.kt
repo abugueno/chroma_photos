@@ -25,14 +25,25 @@ import kotlinx.coroutines.sync.withLock
 private fun milliseconds(value:Long):String =
     String.format(java.util.Locale.ROOT,"%.2f s",value/1000.0)
 
+internal class Trim(val start:MutableLongState,val end:MutableLongState,val muted:MutableState<Boolean>,val layer:MutableIntState)
+
+/** Survives turning the phone. The clip is part of the key, because saved values must never reach a different one. */
+@Composable
+internal fun rememberTrim(clip:VideoClip,layerStops:List<Int>):Trim = key(clip,layerStops) {
+    Trim(rememberSaveable { mutableLongStateOf(clip.startMs) },rememberSaveable { mutableLongStateOf(clip.endMs) },
+        rememberSaveable { mutableStateOf(clip.muted) },
+        rememberSaveable { mutableIntStateOf(layerStops.indexOfLast { it<=clip.layer }.coerceAtLeast(0)) })
+}
+
 @Composable
 internal fun ClipEditor(clip:VideoClip,layerStops:List<Int>,existing:Boolean,close:()->Unit,
     replace:()->Unit,remove:()->Unit,save:(VideoClip)->Unit) {
-    var start by rememberSaveable(clip) { mutableLongStateOf(clip.startMs) }
-    var end by rememberSaveable(clip) { mutableLongStateOf(clip.endMs) }
-    var muted by rememberSaveable(clip) { mutableStateOf(clip.muted) }
+    val trim=rememberTrim(clip,layerStops)
+    var start by trim.start
+    var end by trim.end
+    var muted by trim.muted
+    var layer by trim.layer
     val layers=layerStops.lastIndex
-    var layer by rememberSaveable(clip,layerStops) { mutableIntStateOf(layerStops.indexOfLast { it<=clip.layer }.coerceAtLeast(0)) }
     val duration=clip.durationMs
     AlertDialog(onDismissRequest=close,title={Text(stringResource(R.string.page_video))},text={
         Column(Modifier.verticalScroll(rememberScrollState())) {

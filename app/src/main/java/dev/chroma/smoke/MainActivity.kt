@@ -247,7 +247,7 @@ private fun EditorScreen(editor:Editor,snackbar:SnackbarHostState,automatic:()->
         }
         // The progress card covers the editor, so Back has nothing to close there.
         BackHandler(enabled=vm.exportProgress!=null) { activity?.moveTaskToBack(true) }
-        if(vm.exportProgress!=null) KeepScreenOn()
+        if(vm.exportProgress!=null) activity?.window?.let { KeepScreenOn(it) }
         DisposableEffect(panel) { onDispose { stripDrag=null } }
         val visible=frame()
         val preview=previewImages(album,scene,visible.first,visible.last-visible.first+1,index,visible.unit>visible.w || crop)
@@ -334,13 +334,13 @@ private fun EditorScreen(editor:Editor,snackbar:SnackbarHostState,automatic:()->
     }
 }
 
-// Once the screen turns off, Android may pause a long export.
+// Once the screen turns off, Android may pause a long export. It is set on the window and not on a view, because
+// leaving the app and coming back made the flag of a view stay forever.
 @Composable
-private fun KeepScreenOn() {
-    val view=androidx.compose.ui.platform.LocalView.current
-    DisposableEffect(view) {
-        view.keepScreenOn=true
-        onDispose { view.keepScreenOn=false }
+private fun KeepScreenOn(window:android.view.Window) {
+    DisposableEffect(window) {
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        onDispose { window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
     }
 }
 

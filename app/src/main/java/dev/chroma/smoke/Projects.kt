@@ -14,6 +14,8 @@ data class Restored(val album:Album,val draft:Draft,val page:Int,val name:String
 
 /** Restoring has the same limit. */
 internal const val MAX_BACKUP_BYTES = 1024L * 1024 * 1024
+/** Space once the older file is replaced, or null when unknown: a cloud app may answer with a pipe, which says 0. */
+internal fun spaceFor(older:Long,blocks:Long,free:Long):Long? = if(older<0 || blocks<=0) null else free+older
 internal class BackupTooBig(val bytes:Long):Exception("Respaldo de $bytes bytes")
 internal class BackupNoSpace(cause:Throwable?=null):Exception(cause)
 
@@ -376,26 +378,31 @@ class Projects internal constructor(private val context: Context, private val no
                 runCatching { android.provider.DocumentsContract.deleteDocument(resolver,destination) }
                 throw e
             } else {
-                val room=16L shl 20
-                if(context.cacheDir.usableSpace<size+room) throw BackupNoSpace()
+                if(context.cacheDir.usableSpace<size+(16L shl 20)) throw BackupNoSpace()
+                // Its name is removed at once. Nobody can delete or empty it meanwhile, and nothing is left if the app closes.
                 val temp=File.createTempFile("chroma-backup-",".zip",context.cacheDir)
-                try {
-                    temp.outputStream().use(write)
+                java.io.RandomAccessFile(temp,"rw").use { file ->
+                    check(temp.delete())
+                    write(object:java.io.FilterOutputStream(java.io.FileOutputStream(file.fd)) {
+                        override fun write(b:ByteArray,off:Int,len:Int)=out.write(b,off,len)
+                        override fun close()=flush()
+                    })
                     // Both copies are together for a moment. Opening the older one to write empties it, so look first.
                     val free=runCatching { resolver.openFileDescriptor(destination,"r")?.use {
                         val disk=android.system.Os.fstatvfs(it.fileDescriptor)
-                        disk.f_bavail*disk.f_frsize+maxOf(it.statSize,0L)
+                        spaceFor(it.statSize,disk.f_blocks,disk.f_bavail*disk.f_frsize)
                     } }.getOrNull()
-                    if(free!=null && free<temp.length()) throw BackupNoSpace()
-                    open().use { out -> temp.inputStream().use { it.copyTo(out) } }
-                } finally { temp.delete() }
+                    if(free!=null && free<file.length()) throw BackupNoSpace()
+                    file.seek(0)
+                    open().use { out -> java.io.FileInputStream(file.fd).copyTo(out) }
+                }
             }
         } catch(e:Exception) { throw if(e.isFullPhone()) BackupNoSpace(e) else e }
     }
 
-    /** Files left behind if Android closed the app during an export or a backup. */
+    /** Files left behind if Android closed the app during an export. */
     fun clearTemporary() {
-        context.cacheDir.listFiles { file -> file.name.startsWith("chroma-export-") || file.name.startsWith("chroma-backup-") }
+        context.cacheDir.listFiles { file -> file.name.startsWith("chroma-export-") }
             ?.forEach { it.delete() }
     }
 
