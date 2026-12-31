@@ -82,7 +82,11 @@ internal fun Context.videoPoster(clip:VideoClip):Bitmap? = runCatching {
         val width=(height*clip.aspect).toInt().coerceIn(1,640)
         if(android.os.Build.VERSION.SDK_INT>=27) reader.getScaledFrameAtTime(clip.startMs*1000,
             MediaMetadataRetriever.OPTION_CLOSEST_SYNC,width,height)
-        else reader.getFrameAtTime(clip.startMs*1000,MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+        else reader.getFrameAtTime(clip.startMs*1000,MediaMetadataRetriever.OPTION_CLOSEST_SYNC)?.let { full ->
+            val scaled=Bitmap.createScaledBitmap(full,width,height,true)
+            if(scaled!==full) full.recycle()
+            scaled
+        }
     } finally { reader.release() }
 }.getOrNull()
 

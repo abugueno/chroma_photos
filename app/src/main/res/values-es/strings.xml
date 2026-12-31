@@ -62,6 +62,15 @@
     <string name="guides">Cuadrícula</string>
     <string name="fit">Ajustar</string>
     <string name="layers">Capas</string>
+    <string name="export_progress_page">Exportando página %1$d · %2$s</string>
+    <string name="export_progress_count">%1$d de %2$d páginas listas</string>
+    <string name="export_failed_page">No se pudo exportar la página %1$d (%2$s). %3$s</string>
+    <string name="export_no_space">Libera espacio y vuelve a intentarlo.</string>
+    <string name="export_memory">El teléfono se quedó sin memoria.</string>
+    <string name="export_source">Comprueba que el video pueda abrirse.</string>
+    <string name="export_save">Comprueba la carpeta de destino y el espacio disponible.</string>
+    <string name="export_video_render">Revisa el video en Vista previa y vuelve a intentarlo.</string>
+    <string name="export_image_render">Revisa las fotos y las capas de esta página.</string>
     <string name="cancel_export">Cancelar exportación</string>
     <string name="reorder_hint">Mantén pulsada una página y arrástrala</string>
     <string name="reorder_locked">Desbloquea las capas para reordenar</string>

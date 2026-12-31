@@ -67,18 +67,36 @@ internal fun ClipEditor(clip:VideoClip,layerStops:List<Int>,existing:Boolean,clo
     } },dismissButton={ TextButton(onClick=close) { Text(stringResource(R.string.cancel)) } })
 }
 
+internal data class PosterKey(val source:String,val startMs:Long,val aspect:Float)
+private fun VideoClip.posterKey()=PosterKey(source,startMs,aspect)
+
+internal fun Scene.posterRequests(visible:IntRange):Map<Int,PosterKey> =
+    videos.filterKeys { it in visible }.mapValues { (_,clip) -> clip.posterKey() }
+
+private data class VideoPoster(val bitmap:Bitmap?)
+
 @Composable
-internal fun rememberVideoPosters(scene:Scene):Map<Int,Bitmap?> {
+internal fun rememberVideoPosters(scene:Scene,visible:IntRange):Map<Int,Bitmap?> {
     val context=LocalContext.current
-    val requests=scene.videos.mapValues { (_,clip) -> clip.source to clip.startMs }
-    return key(requests) {
-        val artwork by produceState(emptyMap<Int,Bitmap?>()) {
-            if(requests.isNotEmpty()) value=withContext(Dispatchers.IO) {
-                scene.videos.mapValues { (_,clip) -> context.videoPoster(clip) }
-            }
+    val cache=remember(context) {
+        object:android.util.LruCache<PosterKey,VideoPoster>(8*1024*1024) {
+            override fun sizeOf(key:PosterKey,value:VideoPoster)=value.bitmap?.allocationByteCount ?: 64
         }
-        artwork
     }
+    val requests=scene.posterRequests(visible)
+    val artwork by produceState(emptyMap<PosterKey,VideoPoster>(),requests,cache) {
+        val clips=requests.entries.associate { (page,key) -> key to scene.videos.getValue(page) }
+        val visiblePosters=clips.keys.mapNotNull { key -> cache.get(key)?.let { key to it } }.toMap().toMutableMap()
+        value=visiblePosters.toMap()
+        for((key,clip) in clips) {
+            if(key in visiblePosters) continue
+            val poster=withContext(Dispatchers.IO) { VideoPoster(context.videoPoster(clip)) }
+            cache.put(key,poster)
+            visiblePosters[key]=poster
+            value=visiblePosters.toMap()
+        }
+    }
+    return requests.mapValues { (_,key) -> artwork[key]?.bitmap ?: cache.get(key)?.bitmap }
 }
 
 @androidx.annotation.OptIn(UnstableApi::class)

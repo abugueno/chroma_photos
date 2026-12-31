@@ -30,7 +30,6 @@ import kotlin.math.*
 @Composable
 fun BoxScope.CarouselCanvas(editor:Editor,preview:(Int)->Bitmap,modifier:Modifier=Modifier) {
     with(editor) {
-        val videoPosters=rememberVideoPosters(scene)
         val cropMode by rememberUpdatedState(crop)
         val swapping=panel=="exchange" && node?.kind==Kind.PHOTO && !node.locked
         var swapTarget by remember(swapping) { mutableIntStateOf(-1) }
@@ -65,6 +64,8 @@ fun BoxScope.CarouselCanvas(editor:Editor,preview:(Int)->Bitmap,modifier:Modifie
             }
         }
         val currentFrame by rememberUpdatedState<()->CarouselFrame> { frame() }
+        val visible by remember { derivedStateOf { currentFrame().let { it.first..it.last } } }
+        val videoPosters=rememberVideoPosters(scene,visible)
         val key=scene.pages to scene.format
         val onPage=scene.nodes.count { it.visible(vm.page) && !it.hidden }
         val description=stringResource(R.string.canvas_description,vm.page+1,scene.pages,
