@@ -318,6 +318,15 @@ class Projects internal constructor(private val context: Context, private val no
 
     /** Returns how many photos could not be read. A damaged file is copied as it is, and a missing one stays empty. */
     fun backup(id: Long, destination: Uri): Int {
+        val fresh=runCatching { context.contentResolver.openFileDescriptor(destination,"r")?.use { it.statSize } }.getOrNull()==0L
+        try { return pack(id,destination,fresh) } catch(e:Throwable) {
+            // The picker already created it. Without this, an empty or half-written file would stay there.
+            if(fresh) runCatching { android.provider.DocumentsContract.deleteDocument(context.contentResolver,destination) }
+            throw e
+        }
+    }
+
+    private fun pack(id: Long, destination: Uri, fresh: Boolean): Int {
         val data = load(id).put("name",library.getString("name:$id","").orEmpty())
         val files = data.getJSONArray("files")
         val sources = List(files.length()) { Uri.parse(files.getString(it)) }
@@ -344,7 +353,7 @@ class Projects internal constructor(private val context: Context, private val no
         // Check every source before touching the destination.
         require(fonts.all { ImportedFonts.file(it).isFile })
         val lost = sources.count { it.scheme=="file" && picture(it,64)==null }
-        writeBackup(destination,total) { out -> ZipOutputStream(out.buffered()).use { zip ->
+        writeBackup(destination,total,fresh) { out -> ZipOutputStream(out.buffered()).use { zip ->
             zip.putNextEntry(ZipEntry("project.json"))
             zip.write(manifest)
             sources.forEachIndexed { i,uri ->
@@ -368,16 +377,12 @@ class Projects internal constructor(private val context: Context, private val no
     }
 
     // A file that replaces another one is built apart first, so that a failure never spoils the older backup.
-    // A new one is written directly, and removed if it was left halfway.
-    private fun writeBackup(destination:Uri,size:Long,write:(java.io.OutputStream)->Unit) {
+    // A new one is written directly.
+    private fun writeBackup(destination:Uri,size:Long,fresh:Boolean,write:(java.io.OutputStream)->Unit) {
         val resolver=context.contentResolver
         fun open()=requireNotNull(resolver.openOutputStream(destination,"wt"))
-        val fresh=runCatching { resolver.openFileDescriptor(destination,"r")?.use { it.statSize } }.getOrNull()==0L
         try {
-            if(fresh) try { open().use(write) } catch(e:Throwable) {
-                runCatching { android.provider.DocumentsContract.deleteDocument(resolver,destination) }
-                throw e
-            } else {
+            if(fresh) open().use(write) else {
                 if(context.cacheDir.usableSpace<size+(16L shl 20)) throw BackupNoSpace()
                 // Its name is removed at once. Nobody can delete or empty it meanwhile, and nothing is left if the app closes.
                 val temp=File.createTempFile("chroma-backup-",".zip",context.cacheDir)

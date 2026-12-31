@@ -66,6 +66,20 @@ class BackupFileTest {
         assertTrue(documents.deleted)
     }
 
+    @Test fun aNewFileForAProjectOverTheLimitIsRemoved() {
+        documents.file.writeText("")
+        val album=store.importAlbum(listOf(Uri.fromFile(File(context.cacheDir,"p.png").apply {
+            outputStream().use { android.graphics.Bitmap.createBitmap(9,9,android.graphics.Bitmap.Config.ARGB_8888)
+                .compress(android.graphics.Bitmap.CompressFormat.PNG,100,it) }
+        })))
+        store.save(2,album,Draft(Scene(1,7,emptyList(),0,Format.SQUARE),0,0),0)
+        val photo=File(album.uris[0].path!!)
+        java.io.RandomAccessFile(photo,"rw").use { it.setLength(MAX_BACKUP_BYTES+1) }
+        assertThrows(BackupTooBig::class.java) { store.backup(2,destination) }
+        photo.delete()
+        assertTrue(documents.deleted)
+    }
+
     @Test fun anOlderFileSurvivesAFailureAndCanBeReplaced() {
         documents.file.writeText("older")
         failing()
