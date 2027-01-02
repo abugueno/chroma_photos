@@ -2,8 +2,8 @@
 • While exporting, you see the progress and any problem
 • Back no longer cancels an export, and the screen stays on
 • A project with a damaged photo can be opened
-• Backups keep the name, and a failed one keeps the older file
+• Backups keep the name and are safer
 • Turning the phone no longer loses the photo or video you chose
 • With no space, starting another project keeps your last change
-• A damaged SVG or backup no longer closes the app
+• Art direction, or a damaged SVG or backup, no longer closes the app
 • The icon has new colors
