@@ -2,8 +2,8 @@
 • Al exportar, ves el avance y cualquier problema
 • Atrás no cancela una exportación y la pantalla sigue encendida
 • Un proyecto con una foto dañada se puede abrir
-• Los respaldos guardan el nombre. Si uno falla, no estropea el anterior
+• Los respaldos guardan el nombre y son más seguros
 • Girar el teléfono no pierde la foto o el video elegido
 • Sin espacio, crear otro proyecto conserva tu último cambio
-• Un SVG o respaldo dañado ya no cierra la app
+• Dirección artística, o un SVG o respaldo dañado, ya no cierra la app
 • El icono estrena colores
